@@ -1,0 +1,100 @@
+# Politique de sécurité
+
+## Versions prises en charge
+
+Seule la dernière version publiée reçoit des correctifs de sécurité.
+
+| Version | Prise en charge |
+|---|---|
+| 5.1.x (dernière version) | Oui |
+| Plus ancienne que 5.1 | Non |
+
+## Signaler une vulnérabilité
+
+**Ne pas ouvrir d'issue publique pour une faille de sécurité.**
+
+Utilise le rapport privé de GitHub :
+
+1. Ouvre l'onglet **Security** du dépôt : https://github.com/Simonc44/gemma/security
+2. Clique sur **Report a vulnerability** (*Signaler une vulnérabilité*).
+3. Décris le problème dans le formulaire privé.
+
+Lien direct : https://github.com/Simonc44/gemma/security/advisories/new
+
+Un rapport utile contient :
+
+- la version de Gemma et de Python, et la version de Windows ;
+- les étapes pour reproduire le problème ;
+- le résultat obtenu et le résultat attendu ;
+- l'impact possible (fuite de donnée, exécution de code, etc.) ;
+- une preuve ou un exemple de code, si possible ;
+- une piste de correction, si tu en as une.
+
+**Délais.** Le dépôt est maintenu par une seule personne, sans équipe de sécurité
+et sans programme de prime. Objectif : accusé de réception sous 7 jours ouvrés.
+Aucun délai de correction n'est garanti.
+
+**Divulgation coordonnée.** Merci de ne pas publier les détails avant qu'un
+correctif ou une version atténuée soit disponible. Le rapport et la correction
+sont discutés dans l'avis de sécurité privé. Le nom du rapporteur est cité dans
+l'avis publié, sauf demande contraire.
+
+## Périmètre
+
+Sont dans le périmètre :
+
+- le stockage de la clé API NVIDIA (`securite.py`) et son enveloppe ;
+- le filtre de données personnelles (`filtre_sensible.py`) et tout contournement
+  qui envoie une donnée personnelle vers un service en ligne ;
+- l'envoi de données vers NVIDIA ou la recherche web sans action de l'utilisateur ;
+- la mise à jour automatique (`mise_a_jour.py`) : hôtes autorisés, chemins,
+  archives, remplacement de fichiers ;
+- l'exécution de code ou de commandes locales (calculs, contrôle d'applications,
+  capture d'écran, presse-papiers) ;
+- l'affichage de contenu non fiable (Markdown, réponses web) et l'injection de
+  HTML ou de commandes ;
+- l'accès aux notes locales (`Memoire/`) et aux fichiers du poste.
+
+Ne sont pas dans le périmètre :
+
+- la qualité ou l'exactitude des réponses du modèle, sauf si elles entraînent un
+  problème de sécurité ;
+- un accès local qui suppose déjà une session Windows ouverte ou des droits
+  administrateur ;
+- les failles des services tiers (LM Studio, NVIDIA, DuckDuckGo, Wikipédia) et des
+  dépendances : signale-les à leur éditeur ;
+- les données que l'utilisateur choisit d'envoyer lui-même à un modèle en ligne
+  après confirmation.
+
+## Comportement attendu du produit
+
+Ces points sont des choix de conception, pas des failles :
+
+- En mode « Automatique », une question sans donnée personnelle détectée part vers
+  un modèle NVIDIA. Le filtre est heuristique : il peut manquer une donnée.
+- NVIDIA (essai) conserve les échanges envoyés. Le mode « Jamais » et `/local`
+  gardent tout en local.
+- Les mises à jour ne sont pas signées : la confiance repose sur le compte GitHub
+  `Simonc44`.
+- Le modèle local et les notes restent sur la machine ; `Memoire/` et `.env` ne
+  sont jamais versionnés.
+
+## Mesures déjà en place
+
+- Filtre de données personnelles à trois points du parcours, épuration de
+  l'historique avant envoi (`filtre_sensible.epurer`).
+- Clé API stockée chiffrée : ML-KEM-1024 (FIPS 203), HKDF-SHA256, AES-256-GCM,
+  clé ML-KEM scellée par DPAPI, préfixe `pq:`.
+- Mise à jour limitée à HTTPS vers les hôtes GitHub, archive refusée sans
+  `gemma.pyw`, sauvegarde dans `.sauvegarde/`.
+- Calculs dans un processus séparé, plafond de 15 s.
+- `.gitignore` exclut `.env`, `Memoire/`, `.venv/`, `.sauvegarde/` et les logs.
+- Suite de tests (73 tests) lancée par la CI GitHub à chaque envoi sur `main`.
+
+## Bonnes pratiques pour l'utilisateur
+
+- Ne pas mettre de données personnelles dans une question envoyée en ligne.
+- Garder le mode « Jamais » ou « Demander à chaque fois » pour un usage sensible.
+- Ne pas partager le dossier `Memoire/`, le fichier `.env` ni une capture d'écran
+  qui les contient.
+- Mettre à jour vers la dernière version publiée.

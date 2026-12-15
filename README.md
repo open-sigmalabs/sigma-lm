@@ -4,9 +4,24 @@
 
 <h1 align="center">Gemma</h1>
 
-**Version 5.1** · Windows 10/11 · Python 3.12 · Licence MIT
+<p align="center">
+  <b>Assistant IA personnel pour Windows, local d'abord : réponses par LM Studio, maths exactes avec SymPy et confidentialité des données.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Simonc44/gemma/actions/workflows/ci.yml"><img src="https://github.com/Simonc44/gemma/actions/workflows/ci.yml/badge.svg?branch=main" alt="État de la CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue.svg" alt="Licence MIT"></a>
+  <img src="https://img.shields.io/badge/version-5.1-success.svg" alt="Version 5.1">
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6.svg" alt="Windows 10 et 11">
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
+</p>
 
 ---
+
+Gemma est un assistant IA de bureau pour Windows 10 et 11. Il répond en local avec
+LM Studio quand la question est simple ou contient une donnée personnelle. Les
+mathématiques passent par SymPy, pas par un modèle. Le cloud (NVIDIA) est
+facultatif et demande ton accord.
 
 ## En bref
 
@@ -19,6 +34,38 @@
 | Confidentialité | les données personnelles ne partent jamais |
 | Coût | aucun abonnement ; seul le compte NVIDIA est facultatif |
 | Licence | MIT |
+
+## Démarrage rapide
+
+### Prérequis
+
+1. **Python 3.12** (testé avec 3.12.10).
+2. **LM Studio** avec le modèle `gemma-3-1b-it`, serveur local sur `http://127.0.0.1:1234`.
+3. *(Facultatif)* une **clé API NVIDIA** pour les modèles distants et la vision.
+
+### Installation
+
+Double-clique sur `installer.bat` : il crée un environnement `.venv`, installe les
+dépendances et pose un raccourci « Gemma » sur le Bureau. À la main :
+
+```bat
+py -3.12 -m pip install -r requirements.txt
+```
+
+Dépendances : PySide6, pygments, ddgs, sympy, numpy, psutil, cryptography
+(voir `requirements.txt`).
+
+### Lancement
+
+```bat
+pythonw gemma.pyw
+```
+
+- `pythonw gemma.pyw --no-splash` : sans l'écran de démarrage.
+- La barre se bascule avec `Ctrl+Alt+G` ; une icône reste dans la zone de notification.
+- Une seule instance tourne à la fois : relancer le raccourci ramène la fenêtre au premier plan.
+- Démarrage automatique : menu → « Démarrage auto ».
+- Sans interface : `ia.py "ta question"` (ou `ia.cmd`).
 
 ## Ce qu'il sait faire
 
@@ -39,6 +86,23 @@
 - **Protéger la clé.** Enveloppe post-quantique pour la clé NVIDIA : ML-KEM-1024 (FIPS 203),
   HKDF-SHA256, AES-256-GCM, clé ML-KEM scellée par DPAPI.
 
+## Utilisation
+
+| Geste | Effet |
+|---|---|
+| `Ctrl+Alt+G` | montrer ou masquer la barre |
+| `Ctrl+Maj+S` | capturer une zone de l'écran pour la joindre |
+| `Entrée` | envoyer |
+| `Échap` | arrêter la génération ou interrompre un calcul |
+| `/web ta question` | forcer une recherche web |
+| `/local ta question` | forcer le modèle local |
+| « Étapes » | déplier le détail d'une réponse de maths |
+
+- « 100 euros en dollars » : taux de référence réel, jamais deviné.
+- « restaurants près de Clisson » : recherche sur la carte.
+- Le menu propose : joindre une image, recherche web (auto / toujours / jamais),
+  choix du modèle NVIDIA, clé, diagnostics, démarrage auto, actions rapides, export Markdown.
+
 ## Comment il choisit qui répond
 
 1. **Les outils exacts d'abord** : applications, maths, cartes, taux, texte.
@@ -57,51 +121,7 @@
 
 Même en mode automatique, un avis est montré au premier envoi.
 
-## Installation
-
-1. **Python 3.12** (testé avec 3.12.10).
-2. **LM Studio** avec le modèle `gemma-3-1b-it`, serveur local sur `http://127.0.0.1:1234`.
-3. *(Facultatif)* une **clé API NVIDIA** pour les modèles distants et la vision.
-
-Puis double-clique sur `installer.bat` : il crée un environnement `.venv`, installe les
-dépendances et pose un raccourci « Gemma » sur le Bureau. À la main :
-
-```bat
-py -3.12 -m pip install -r requirements.txt
-```
-
-Dépendances : PySide6, pygments, ddgs, sympy, numpy, psutil, cryptography.
-
-## Lancement
-
-```bat
-pythonw gemma.pyw
-```
-
-- `pythonw gemma.pyw --no-splash` : sans l'écran de démarrage.
-- La barre se bascule avec `Ctrl+Alt+G` ; une icône reste dans la zone de notification.
-- Une seule instance tourne à la fois : relancer le raccourci ramène la fenêtre au premier plan.
-- Démarrage automatique : menu → « Démarrage auto ».
-- Sans interface : `ia.py "ta question"` (ou `ia.cmd`).
-
-## Utilisation
-
-| Geste | Effet |
-|---|---|
-| `Ctrl+Alt+G` | montrer ou masquer la barre |
-| `Ctrl+Maj+S` | capturer une zone de l'écran pour la joindre |
-| `Entrée` | envoyer |
-| `Échap` | arrêter la génération ou interrompre un calcul |
-| `/web ta question` | forcer une recherche web |
-| `/local ta question` | forcer le modèle local |
-| « Étapes » | déplier le détail d'une réponse de maths |
-
-- « 100 euros en dollars » : taux de référence réel, jamais deviné.
-- « restaurants près de Clisson » : recherche sur la carte.
-- Le menu propose : joindre une image, recherche web (auto / toujours / jamais),
-  choix du modèle NVIDIA, clé, diagnostics, démarrage auto, actions rapides, export Markdown.
-
-## Confidentialité
+## Confidentialité et sécurité
 
 - Les notes de mémoire ne quittent jamais la machine.
 - Une question contenant une donnée personnelle reste locale, même si tu demandes NVIDIA
@@ -112,6 +132,25 @@ pythonw gemma.pyw
   sans les échanges marqués privés ni les notes de mémoire.
 - NVIDIA (essai) enregistre les échanges : n'y mets rien de personnel.
 - La clé API est stockée chiffrée (préfixe `pq:`), jamais en clair sur le disque.
+- Les mises à jour ne sont pas signées : la confiance repose sur le compte GitHub
+  `Simonc44`.
+
+**Signaler une faille : ne pas ouvrir d'issue publique.** Utilise le formulaire privé
+de GitHub décrit dans [SECURITY.md](SECURITY.md) :
+https://github.com/Simonc44/gemma/security/advisories/new
+
+## Limites connues
+
+- Le modèle local (1 milliard de paramètres) est faible en culture générale : il est
+  utile pour les maths, le code et les tâches cadrées.
+- La vision passe obligatoirement par NVIDIA (le modèle local ne voit pas les images),
+  donc elle est indisponible hors ligne.
+- Aucune pièce jointe de document (PDF, Word, texte) : seules les images et le texte
+  de la barre sont acceptés.
+- La recherche web prend 1,5 à 4 s et ne vérifie pas le contenu des pages.
+- `installer.bat` suppose Python 3.12 et LM Studio déjà installés.
+- Le rendu des racines est limité aux racines carrées et cubiques
+  (`x^4 - 2` affiche encore `2^(1/4)`).
 
 ## Architecture
 
@@ -146,24 +185,11 @@ py -3.12 -m unittest tests_assistant
 La suite compte **73 tests** : solveurs, sécurité, filtre, routage, quota, vision,
 recherche web, historique, démarrage, rendu hors écran et mise à jour.
 
-Le workflow `.github/workflows/ci.yml` compile tous les fichiers et lance la suite
-sur `windows-latest` à chaque `push` sur `main` et à chaque `pull_request`.
-`tests_corpus.tsv` liste des phrases et l'outil attendu : ajoute toute phrase mal
-aiguillée avant de la corriger. `verif_windows.py` contrôle le chiffrement,
-`pythonw`, la fermeture d'applications, la capture et le rendu.
-
-## Limites connues
-
-- Le modèle local (1 milliard de paramètres) est faible en culture générale : il est
-  utile pour les maths, le code et les tâches cadrées.
-- La vision passe obligatoirement par NVIDIA (le modèle local ne voit pas les images),
-  donc elle est indisponible hors ligne.
-- Aucune pièce jointe de document (PDF, Word, texte) : seules les images et le texte
-  de la barre sont acceptés.
-- La recherche web prend 1,5 à 4 s et ne vérifie pas le contenu des pages.
-- `installer.bat` suppose Python 3.12 et LM Studio déjà installés.
-- Le rendu des racines est limité aux racines carrées et cubiques
-  (`x^4 - 2` affiche encore `2^(1/4)`).
+Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compile tous les
+fichiers et lance la suite sur `windows-latest` à chaque `push` sur `main` et à
+chaque `pull_request`. `tests_corpus.tsv` liste des phrases et l'outil attendu :
+ajoute toute phrase mal aiguillée avant de la corriger. `verif_windows.py` contrôle
+le chiffrement, `pythonw`, la fermeture d'applications, la capture et le rendu.
 
 ## Mises à jour
 
@@ -175,10 +201,24 @@ ta clé (`.env`) et ton environnement (`.venv`) ne sont jamais touchés. Il n'y 
 signature : la confiance repose sur ton compte GitHub.
 
 Pour publier, crée une *release* dont l'étiquette (ex. `v5.2`) est supérieure à `VERSION`.
+Versions publiées : https://github.com/Simonc44/gemma/releases
+
+## Aide et contribution
+
+- **Questions et bugs** : ouvre une [issue](https://github.com/Simonc44/gemma/issues).
+  Donne la version de Gemma, la version de Python, la version de Windows et les étapes
+  pour reproduire le problème.
+- **Faille de sécurité** : ne pas ouvrir d'issue. Voir [SECURITY.md](SECURITY.md) et
+  utiliser le signalement privé GitHub.
+- **Contribuer** : duplique le dépôt (*fork*), crée une branche, fais des commits
+  courts et ouvre une *pull request*. La CI doit rester verte.
+  Les tests se lancent avec `py -3.12 -m unittest tests_assistant`.
+- **Historique** : les changements sont listés dans [CHANGELOG.md](CHANGELOG.md).
+- **Mainteneur** : [Simonc44](https://github.com/Simonc44).
 
 ## Licence et crédits
 
-Le code est sous licence **MIT** (voir `LICENSE`).
+Le code est sous licence **MIT** (voir [LICENSE](LICENSE)).
 
 - `fonts/` : police fournie avec son propre `OFL.txt` — cette licence s'applique à la police, pas au code.
 - `assets/leaflet.*` : Leaflet, licence BSD-2-Clause.
