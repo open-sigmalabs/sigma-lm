@@ -4,8 +4,6 @@
 
 <h1 align="center">Gemma</h1>
 
-<p align="center"><strong>Assistant personnel pour Windows : local d'abord, maths exactes, cloud seulement quand tu le demandes.</strong></p>
-
 **Version 5.1** · Windows 10/11 · Python 3.12 · Licence MIT
 
 ---
