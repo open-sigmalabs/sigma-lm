@@ -3,10 +3,11 @@
 Toutes les évolutions notables de Gemma. Les dates correspondent aux étapes
 réellement enregistrées ; les cycles antérieurs n'ont pas de date fiable.
 
-## [Non publié]
+## [5.1] — 2026-12-16
 
 ### Ajouté
 
+- Dépôt git initialisé sur `main` et CI GitHub verte (73 tests sur `windows-latest`).
 - **Mises à jour GitHub** (`mise_a_jour.py`, `fenetre_maj.py`) : Gemma repère une version plus récente,
   l'annonce avec un bouton « Mettre à jour », sauvegarde l'ancienne version dans `.sauvegarde/` et ne touche
   jamais à `Memoire/`, `.env` ni `.venv`. Menu : recherche manuelle, vérification au démarrage (une fois par jour).
