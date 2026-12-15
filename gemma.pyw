@@ -1,0 +1,1202 @@
+"""Gemma : barre flottante hybride (mode local, outils NumWorks/Maps/Apps et relais NVIDIA)."""
+import base64
+import json
+import math
+import queue
+import re
+import sys
+import threading
+import time
+import urllib.request
+from PySide6.QtCore import (
+    QPointF,
+    QRectF,
+    QSettings,
+    QTimer,
+    Qt,
+)
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontDatabase,
+    QIcon,
+    QKeySequence,
+    QPainter,
+    QPen,
+    QPixmap,
+    QShortcut,
+)
+from PySide6.QtNetwork import (
+    QLocalServer,
+    QLocalSocket,
+)
+from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QSystemTrayIcon,
+    QWidget,
+)
+from pathlib import (
+    Path,
+)
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import calcul
+import capture
+import demarrage
+import devises
+import en_fond
+import en_ligne
+import etapes
+import filtre_sensible
+import maths_numworks
+import memoire_obsidian
+import routage
+import routeur_gemini
+import routeur_nim
+import securite
+import verificateur
+import web
+from config import (
+    ACTIONS,
+    LIMITE_PRESSE_PAPIERS,
+    MEMOIRE,
+    MEMOIRE_LOCALE,
+    MODEL,
+    SYSTEM,
+    URL,
+    VERSION,
+)
+from fenetre_cloud import (
+    Cloud,
+)
+from fenetre_maj import (
+    MiseAJour,
+)
+from fenetre_reglages import (
+    Reglages,
+)
+from interface import (
+    BLEU,
+    BORD,
+    Bouton,
+    DOSSIER,
+    DOUX,
+    ECART,
+    FOND,
+    GRIS,
+    H_BARRE,
+    H_MAX,
+    H_MIN,
+    LARGEUR,
+    LIGNES_MAX,
+    MARGE,
+    POLICE,
+    RAYON,
+    ROUGE,
+    ROUGE_FOND,
+    Raccourci,
+    Saisie,
+    TEXTE,
+)
+from markdown_vue import (
+    Vue as Reponse,
+    decouper,
+    formater_latex,
+)
+from theme import (
+    c,
+)
+
+
+def demander(messages, stop, modele, temperature=0.4):
+    """Genere la reponse morceau par morceau (streaming SSE)."""
+    body = json.dumps({
+        "model": modele,
+        "messages": messages,
+        "max_tokens": 1500,
+        "temperature": temperature,
+        "repeat_penalty": 1.1,  # limite les redites des petits modeles
+        "stream": True,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        URL, data=body, headers={"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(req, timeout=300) as r:  # 1er chargement du modele long
+        for ligne in r:
+            if stop.is_set():
+                return
+            ligne = ligne.decode("utf-8", "replace").strip()
+            if not ligne.startswith("data:"):
+                continue
+            contenu = ligne[5:].strip()
+            if contenu == "[DONE]":
+                return
+            data = json.loads(contenu)
+            if "error" in data:
+                raise RuntimeError(data["error"])
+            for choix in data.get("choices", []):
+                morceau = choix.get("delta", {}).get("content")
+                if morceau:
+                    yield morceau
+
+
+def texte_a_copier(markdown):
+    """Retire la mise en forme du texte, sans jamais toucher au code."""
+    morceaux = decouper(markdown)
+    sortie = []
+    for m in morceaux:
+        if m[0] == "code":
+            # un bloc seul se colle directement, sans les ```
+            sortie.append(m[2] if len(morceaux) == 1
+                          else "```%s\n%s\n```" % (m[1], m[2]))
+        elif m[0] == "table":  # colle en colonnes dans un tableur
+            sortie.append("\n".join(
+                "\t".join(sans_style(c) for c in r) for r in [m[1]] + m[2]))
+        elif m[0] == "map":
+            url = m[1].get("url", "")
+            if url:
+                sortie.append(url)
+        elif m[0] == "formule":
+            sortie.append(sans_style(formater_latex("$$%s$$" % m[1])))
+        elif m[0] == "graph":
+            titre = m[1].get("titre", "")
+            if titre:
+                sortie.append(f"[Graphique : {titre}]")
+        else:
+            sortie.append(sans_style(m[1]))
+    return "\n\n".join(sortie).strip()
+
+
+def sans_style(texte):
+    parties = re.split(r"(`[^`\n]*`)", texte)  # les impairs sont du code
+    for i, p in enumerate(parties):
+        if i % 2:
+            parties[i] = p[1:-1]
+        else:
+            p = re.sub(r"\*\*(.+?)\*\*", r"\1", p)
+            p = re.sub(r"(?m)^(\s*)[*-] ", "\\1• ", p)
+            parties[i] = re.sub(r"(?m)^#{1,6} ", "", p)
+    return "".join(parties)
+
+
+class Gemma(Reglages, Cloud, MiseAJour, QWidget):
+    def __init__(self, quota=None):
+        super().__init__(
+            None,
+            Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool,
+        )
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_QuitOnClose)
+        self.setWindowTitle(f"Gemma {VERSION}")
+
+        self.busy = False
+        self.ouvert = False
+        self.coupe = False
+        self.historique = []  # {role, content, prive}
+        self.image = None
+        self.image_nom = ""
+        self._image_utilisee = False
+        self.recu = ""
+        self.question = ""
+        self.statut = ""
+        self.file = queue.Queue()
+        self.stop = threading.Event()
+        self.h_reponse = H_MIN
+        self.phase = 0.0
+        self.glisse = None
+        self.h_barre = H_BARRE
+        self.demande = None  # (systeme, texte envoye, avec_historique)
+        self.demande_en_attente = None
+        self.quota_nim = quota or routeur_nim.quota_defaut()
+        self.rapport_demarrage = []
+        self.rapport_memoire = {}
+        self._messages = None
+        self._locaux = None
+        self._maj_info = None
+        self._cloud_utilise = False
+        self._reessai_cloud = False
+        self._note_routage = ""
+        self._note_memoire = ""
+        self._note_reprise = ""
+        self._note_verif = ""
+        self._outil_exact = False
+        self._outil = ""
+        self._interrompu = False
+        self._detail = self._court = ""
+        self._detail_ouvert = False
+        self.attente = en_fond.Attente()
+        self._modeles = []
+        self._selection = None
+        self._reessai_local = False
+        self._cle_nim_invalide = False
+        self._etiquette_source = ""
+        self._ignore_clipboard = False
+        self._clipboard_ts = 0.0
+        self.sources = []
+        self.hors_ligne = False
+        self.puces = []
+        self.logo = QPixmap(str(DOSSIER / "logo.png"))
+
+        self.champ = Saisie(self, self.envoyer, self.rappeler)
+        self.champ.textChanged.connect(self.etat_bouton)
+        self.champ.textChanged.connect(self.ajuster_saisie)
+        self.champ.document().documentLayout().documentSizeChanged.connect(
+            self.ajuster_saisie)
+
+        self.b_envoi = Bouton(self, "envoyer")
+        self.b_envoi.clicked.connect(self.action)
+        self.b_fermer = Bouton(
+            self, "fermer", fond_survol=ROUGE_FOND, encre_survol=ROUGE)
+        self.b_fermer.clicked.connect(self.close)
+        self.b_fermer.setToolTip("Quitter")
+
+        self.reponse = Reponse(self)
+        self.reponse.taille_changee.connect(self._adapter_hauteur_reponse)
+        self.b_copier = Bouton(self, "copier", "Copier")
+        self.b_copier.clicked.connect(self.copier)
+        self.b_nouveau = Bouton(self, "nouveau", "Nouvelle discussion")
+        self.b_nouveau.clicked.connect(self.nouveau)
+        self.b_refaire = Bouton(self, "refaire", "Régénérer")
+        self.b_refaire.clicked.connect(self.regenerer)
+        self.b_etapes = Bouton(self, "resumer", "Étapes")
+        self.b_etapes.clicked.connect(self.basculer_etapes)
+        self.b_voir = Bouton(self, "resumer", "Voir l'envoi")
+        self.b_voir.clicked.connect(self.basculer_apercu)
+
+        self.b_confirmer = Bouton(
+            self, "ok", "Utiliser NVIDIA",
+            fond=BLEU, fond_survol=c("#1a6fe8"), encre="white", encre_survol="white")
+        self.b_confirmer.clicked.connect(self.accepter_confirmation)
+        self.b_annuler = Bouton(self, "fermer", "Mode standard")
+        self.b_annuler.clicked.connect(self.refuser_confirmation)
+
+        QShortcut(QKeySequence("Escape"), self, self.echap)
+        QShortcut(QKeySequence("Ctrl+N"), self, self.nouveau)
+        QShortcut(QKeySequence("Ctrl+Shift+S"), self, self.capturer)
+
+        self.lecteur = QTimer(self, interval=60, timeout=self.lire)
+        self.pulsation = QTimer(self, interval=16, timeout=self.pulser)
+        # consolidation de la memoire quand Gemma est au repos
+        self.minuteur_memoire = QTimer(self, singleShot=True, interval=90000)
+        self.minuteur_memoire.timeout.connect(self.consolider_memoire)
+        self.minuteur_memoire.start()
+
+        for action_id, icone, libelle, systeme, demande in ACTIONS:
+            puce = Bouton(self, icone, libelle, fond=FOND, fond_survol=GRIS)
+            puce.setToolTip(
+                f"{libelle} : sélection → presse-papiers récent → saisie → dernier message")
+            puce.clicked.connect(
+                lambda _=False, aid=action_id, lib=libelle, s=systeme, d=demande:
+                self.action_rapide(aid, lib, s, d))
+            self.puces.append(puce)
+        if QApplication.clipboard().text().strip():
+            self._clipboard_ts = time.time()
+        QApplication.clipboard().dataChanged.connect(self._sur_clipboard)
+
+        ecran = QApplication.primaryScreen().availableGeometry()
+        self.px_x = ecran.center().x() - (LARGEUR + 2 * MARGE) // 2
+        self.bas = ecran.bottom() - 40
+        # on retrouve la position precedente si elle est encore a l'ecran
+        self.reglages = QSettings("Gemma", "barre")
+        self._migrer_cle()
+        # processus de calcul pret avant la premiere question
+        self.calcul = calcul.Calculateur(self)
+        self.calcul.demarrer()
+        # precharge l'index memoire pendant que la fenetre s'installe
+        threading.Thread(
+            target=memoire_obsidian.precharger, daemon=True).start()
+        self.modele = self.reglages.value("modele", MODEL)
+        self.modele_nim = self.reglages.value("modele_nim", "auto")
+        self.mode_web = self.reglages.value("web", "auto")
+        mode = str(self.reglages.value("en_ligne", "auto"))
+        self.mode_en_ligne = mode if mode in en_ligne.MODES else "auto"
+        self.avis_en_ligne = str(
+            self.reglages.value("avis_en_ligne", False)).lower() in ("true", "1")
+        filtre_sensible.regler_mots_prives(
+            [m for m in str(self.reglages.value("mots_prives", "") or "").split(";")
+             if m.strip()])
+        x = self.reglages.value("x", type=int)
+        bas = self.reglages.value("bas", type=int)
+        if (self.reglages.contains("bas") and QApplication.screenAt(
+                QPointF(x + LARGEUR / 2, bas - H_BARRE).toPoint())):
+            self.px_x, self.bas = x, bas
+        self.etat_bouton()
+        self.placer()
+        self.actualiser_modeles()
+
+    # ---------- mise en page ----------
+    def ajuster_saisie(self, *_):
+        ligne = self.champ.fontMetrics().lineSpacing()
+        n = min(LIGNES_MAX, self.champ.lignes())
+        h = H_BARRE + (n - 1) * ligne
+        self.champ.setVerticalScrollBarPolicy(
+            Qt.ScrollBarAsNeeded if self.champ.lignes() > LIGNES_MAX
+            else Qt.ScrollBarAlwaysOff)
+        self.h_barre = h
+        self.placer()
+
+    def _sur_clipboard(self):
+        if self._ignore_clipboard:
+            self._ignore_clipboard = False
+            return
+        if QApplication.clipboard().text().strip():
+            self._clipboard_ts = time.time()
+        self.placer()
+
+    def _adapter_hauteur_reponse(self):
+        if not self.ouvert:
+            return
+        h = self.reponse.hauteur() + 90
+        self.h_reponse = max(H_MIN, min(H_MAX, h))
+        self.placer()
+
+    def puces_visibles(self):
+        return not self.ouvert and not self.busy and self.demande_en_attente is None
+
+    def placer(self):
+        larg = LARGEUR + 2 * MARGE
+        ecran = (QApplication.screenAt(self.geometry().center())
+                 or QApplication.primaryScreen()).availableGeometry()
+        h = self.h_barre + 2 * MARGE
+        if self.ouvert:
+            self.h_reponse = min(
+                self.h_reponse, ecran.height() - self.h_barre - ECART - 2 * MARGE)
+            h += self.h_reponse + ECART
+        puces = self.puces_visibles()
+        if puces:
+            h += 40 + ECART
+        self.setFixedSize(larg, h)
+        self.move(self.px_x, max(ecran.top(), self.bas - h))
+
+        yb = h - MARGE - self.h_barre     # haut de la barre
+        bas = yb + self.h_barre           # les boutons restent en bas
+        ligne = self.champ.fontMetrics().lineSpacing()
+        haut_champ = self.h_barre - H_BARRE + ligne + 6
+        self.champ.setGeometry(
+            MARGE + 74, yb + (self.h_barre - haut_champ) // 2,
+            LARGEUR - 188, haut_champ)
+        self.b_envoi.setGeometry(MARGE + LARGEUR - 102, bas - 58, 44, 44)
+        self.b_fermer.setGeometry(MARGE + LARGEUR - 52, bas - 56, 40, 40)
+
+        x = MARGE + 14
+        for puce, large in zip(self.puces, (108, 108, 118)):
+            puce.setVisible(puces)
+            puce.setGeometry(x, MARGE, large, 40)
+            x += large + 8
+
+        en_confirm = self.ouvert and self.demande_en_attente is not None
+        self.reponse.setVisible(self.ouvert)
+        self.b_copier.setVisible(self.ouvert and not en_confirm)
+        self.b_nouveau.setVisible(self.ouvert and not en_confirm)
+        self.b_refaire.setVisible(
+            self.ouvert and not en_confirm and not self.busy and self.demande is not None)
+        self.b_confirmer.setVisible(en_confirm)
+        self.b_annuler.setVisible(en_confirm)
+        self.b_voir.setVisible(
+            en_confirm and self.demande_en_attente.get("type") not in ("app_fermeture", "maj"))
+        self.b_etapes.setVisible(
+            self.ouvert and not en_confirm and not self.busy and bool(self._detail))
+        if self.ouvert:
+            self.reponse.setGeometry(
+                MARGE + 28, MARGE + 22, LARGEUR - 46, self.h_reponse - 86)
+            yf = MARGE + self.h_reponse - 52
+            if en_confirm:
+                if self.demande_en_attente.get("type") == "app_fermeture":
+                    self.b_confirmer.setText("Confirmer la fermeture")
+                    self.b_annuler.setText("Annuler")
+                    self.b_confirmer.setGeometry(MARGE + 16, yf, 206, 36)
+                    self.b_annuler.setGeometry(MARGE + 230, yf, 118, 36)
+                elif self.demande_en_attente.get("type") == "maj":
+                    self.b_confirmer.setText("Mettre à jour")
+                    self.b_annuler.setText("Plus tard")
+                    self.b_confirmer.setGeometry(MARGE + 16, yf, 176, 36)
+                    self.b_annuler.setGeometry(MARGE + 200, yf, 128, 36)
+                else:
+                    self.b_confirmer.setText("Utiliser NVIDIA")
+                    self.b_annuler.setText("Mode standard")
+                    self.b_confirmer.setGeometry(MARGE + 16, yf, 176, 36)
+                    self.b_annuler.setGeometry(MARGE + 192, yf, 152, 36)
+                    self.b_voir.setText("Masquer l'envoi" if self.demande_en_attente.get("deplie")
+                                        else "Voir l'envoi")
+                    self.b_voir.setGeometry(MARGE + 352, yf, 170, 36)
+            else:
+                self.b_copier.setGeometry(MARGE + 16, yf, 96, 36)
+                self.b_nouveau.setGeometry(MARGE + 118, yf, 180, 36)
+                self.b_refaire.setGeometry(MARGE + 304, yf, 118, 36)
+                self.b_etapes.setText("Réduire" if self._detail_ouvert else "Étapes")
+                self.b_etapes.setGeometry(MARGE + 428, yf, 112, 36)
+        self.update()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        yb = self.height() - MARGE - self.h_barre
+        if self.puces_visibles():
+            for puce in self.puces:
+                self.carte(p, QRectF(puce.geometry()), 20)
+        if self.ouvert:
+            self.carte(p, QRectF(MARGE, MARGE, LARGEUR, self.h_reponse), RAYON)
+            # le texte d'etat prend la place que laissent les boutons
+            if self.statut and self.b_voir.isHidden():
+                f = QFont(POLICE)
+                f.setPixelSize(12)
+                p.setFont(f)
+                p.setPen(QColor(DOUX))
+                gauche = 430 if self.b_etapes.isHidden() else 546
+                zone = QRectF(MARGE + gauche, MARGE + self.h_reponse - 52,
+                              LARGEUR - gauche - 16, 36)
+                p.drawText(zone, Qt.AlignRight | Qt.AlignVCenter,
+                           p.fontMetrics().elidedText(
+                               self.statut, Qt.ElideRight, int(zone.width())))
+        if self.ouvert and self.busy and not self.recu:  # trois points
+            p.setPen(Qt.NoPen)
+            for i in range(3):
+                saut = max(0.0, math.sin(self.phase * 1.6 - i * 0.9))
+                p.setBrush(QColor(BLEU))
+                p.setOpacity(0.35 + 0.65 * saut)
+                p.drawEllipse(
+                    QPointF(MARGE + 34 + i * 17, MARGE + 36 - 6 * saut), 5, 5)
+            p.setOpacity(1)
+        # barre en forme de pilule
+        self.carte(p, QRectF(MARGE, yb, LARGEUR, self.h_barre), H_BARRE / 2)
+        t = 38.0
+        if self.busy:
+            t *= 0.88 + 0.12 * math.cos(self.phase)
+        centre = QPointF(MARGE + 41, yb + self.h_barre - H_BARRE / 2)
+        p.drawPixmap(
+            QRectF(centre.x() - t / 2, centre.y() - t / 2, t, t),
+            self.logo, QRectF(self.logo.rect()))
+
+    def carte(self, p, r, rayon):
+        p.setPen(Qt.NoPen)
+        for i in range(12, 0, -1):        # ombre douce
+            p.setBrush(QColor(20, 30, 60, 3))
+            p.drawRoundedRect(
+                r.adjusted(-i, -i + 4, i, i + 4), rayon + i, rayon + i)
+        p.setBrush(QColor(FOND))
+        p.setPen(QPen(QColor(BORD), 1))
+        p.drawRoundedRect(r, rayon, rayon)
+
+    def pulser(self):
+        self.phase += 0.11
+        self.update()
+
+    # ---------- deplacement ----------
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.glisse = e.globalPosition().toPoint() - self.pos()
+
+    def mouseMoveEvent(self, e):
+        if self.glisse is not None:
+            pos = e.globalPosition().toPoint() - self.glisse
+            self.move(pos)
+            self.px_x = pos.x()
+            self.bas = pos.y() + self.height()
+
+    def mouseReleaseEvent(self, e):
+        self.glisse = None
+        self.memoriser()
+
+    def memoriser(self):
+        self.reglages.setValue("x", self.px_x)
+        self.reglages.setValue("bas", self.bas)
+
+    def closeEvent(self, e):
+        self.memoriser()
+        self.calcul.annuler()
+        self.calcul.arreter()
+        super().closeEvent(e)
+
+    def basculer(self):
+        """Ctrl+Alt+G : montre ou cache la barre."""
+        if self.isVisible() and self.isActiveWindow():
+            self.hide()
+        else:
+            self.montrer()
+
+    # ---------- actions ----------
+    def etat_bouton(self):
+        if self.busy:
+            self.b_envoi.icone = "stop"
+            self.b_envoi.couleurs = (TEXTE, c("#444746"), FOND, FOND)
+            actif, aide = True, "Arrêter (Échap)"
+        else:
+            actif = bool(self.champ.text().strip())
+            self.b_envoi.icone = "envoyer"
+            self.b_envoi.couleurs = (
+                (BLEU, c("#1a6fe8"), "white", "white") if actif
+                else (GRIS, GRIS, c("#a8adb4"), c("#a8adb4")))
+            aide = "Envoyer (Entrée)"
+        self.b_envoi.setEnabled(actif)
+        self.b_envoi.setToolTip(aide)
+        self.b_envoi.update()
+
+    def action(self):
+        if self.busy:
+            self.arreter()
+        else:
+            self.envoyer()
+
+    def copier(self):
+        texte = texte_a_copier(self.recu.strip())
+        if not texte:
+            return False
+        self._ignore_clipboard = True
+        QApplication.clipboard().setText(texte)
+        self.b_copier.icone = "ok"
+        self.b_copier.update()
+        QTimer.singleShot(1500, self.reset_copier)
+        return True
+
+    def reset_copier(self):
+        self.b_copier.icone = "copier"
+        self.b_copier.update()
+
+    def echap(self):
+        """Echap : arrete, puis annule confirmation ou referme la reponse, puis quitte."""
+        if self.busy:
+            self.arreter()
+        elif self.demande_en_attente is not None:
+            self.demande_en_attente = None
+            self.ouvert = False
+            self.placer()
+        elif self.ouvert:
+            self.ouvert = False
+            self.placer()
+        else:
+            self.close()
+
+    def nouveau(self):
+        if self.busy:
+            self.arreter()
+        self.demande_en_attente = None
+        self.historique.clear()
+        self.recu = ""
+        self.sources = []
+        self.question = ""
+        self.ouvert = False
+        self.demande = None
+        self.image = None
+        self.image_nom = ""
+        self._detail = ""
+        self.champ.clear()
+        self.champ.setFocus()
+        self.placer()
+
+    def basculer_etapes(self):
+        if not self._detail:
+            return
+        self._detail_ouvert = not self._detail_ouvert
+        self.afficher(self._detail if self._detail_ouvert else self._court, statut=self.statut)
+
+    def rappeler(self):
+        """Fleche haut : reprend la derniere question."""
+        if self.question:
+            self.champ.setText(self.question)
+
+    def regenerer(self):
+        if self.busy or not self.demande:
+            return
+        # on oublie l'echange precedent avant de reposer la question
+        if (len(self.historique) >= 2
+                and self.historique[-2]["content"] == re.sub(
+                    r"(?i)^/(web|local) ", "", self.demande[1])
+                and self.historique[-1]["content"] == self.recu.strip()):
+            del self.historique[-2:]
+        self.lancer(*self.demande)
+
+    def action_rapide(self, action_id, libelle, systeme, demande):
+        if self.busy:
+            return
+        self.demande_en_attente = None
+        selection = (
+            self.champ.textCursor().selectedText().replace("\u2029", "\n").strip()
+            or self.reponse.texte_selectionne()
+        )
+        presse_papiers = QApplication.clipboard().text()
+        pp_recent = (
+            bool(presse_papiers.strip())
+            and (time.time() - self._clipboard_ts <= routeur_gemini.AGE_PRESSE_PAPIERS_RECENT)
+        )
+        cible = routeur_gemini.resoudre_cible_texte(
+            action_id,
+            selection=selection,
+            presse_papiers=presse_papiers,
+            presse_papiers_recent=pp_recent,
+            texte_champ=self.champ.text(),
+            historique=self.historique,
+        )
+        if cible is None:
+            self.recu = ""
+            self.sources = []
+            self.afficher(
+                routeur_gemini.message_cible_absente(libelle),
+                DOUX,
+                statut="Aucun texte ciblé",
+            )
+            return
+
+        self.question = ""
+        if cible.source == "champ":
+            self.champ.clear()
+        self.coupe = len(cible.texte) > LIMITE_PRESSE_PAPIERS
+        self._etiquette_source = f"Cible : {cible.libelle_source}"
+        self.lancer(
+            systeme,
+            demande + "\n\n" + cible.texte[:LIMITE_PRESSE_PAPIERS],
+            False,
+            texte_analyse=cible.texte,
+        )
+
+    def montrer(self):
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.champ.setFocus()
+
+    # ---------- question / reponse ----------
+    def afficher(self, texte, couleur=TEXTE, statut="", suivre=False):
+        barre = self.reponse.verticalScrollBar()
+        position = barre.value()
+        en_bas = position >= barre.maximum() - 4
+        self.statut = statut
+        self.reponse.regler_largeur(LARGEUR - 54)
+        self.reponse.rendre(
+            texte, couleur, self.sources if self.recu else ())
+        h = self.reponse.hauteur() + 90
+        self.ouvert = True
+        self.h_reponse = max(H_MIN, min(H_MAX, h))
+        self.placer()
+        if suivre:
+            QApplication.sendPostedEvents()  # met a jour la taille defilable
+            barre.setValue(barre.maximum() if en_bas else position)
+
+    def joindre_image(self):
+        """Joint une image : seul le modele vision de NVIDIA peut la lire."""
+        if self.busy:
+            return
+        chemin, _ = QFileDialog.getOpenFileName(
+            self, "Joindre une image", "",
+            "Images (*.png *.jpg *.jpeg *.webp *.gif)")
+        if not chemin:
+            return
+        try:
+            octets = Path(chemin).read_bytes()
+        except OSError as exc:
+            self.afficher(f"Image illisible : {exc}", statut="Image refusée")
+            return
+        if len(octets) > 8 * 1024 * 1024:
+            self.afficher("Image trop lourde (8 Mo maximum).", statut="Image refusée")
+            return
+        extension = Path(chemin).suffix.lower().lstrip(".") or "png"
+        type_mime = "jpeg" if extension in ("jpg", "jpeg") else extension
+        self.image = (f"data:image/{type_mime};base64,"
+                      + base64.b64encode(octets).decode("ascii"))
+        self.image_nom = Path(chemin).name
+        self.afficher(f"Image jointe : **{self.image_nom}**", DOUX,
+                      statut="Image prête · appuie sur Entrée")
+
+    def capturer(self):
+        """Fige l'ecran, laisse tracer une zone et la joint a la prochaine question."""
+        if self.busy or self._selection:
+            return
+        ecran = (QApplication.screenAt(self.geometry().center())
+                 or QApplication.primaryScreen())
+        self.hide()  # la barre ne doit pas figurer sur la capture
+
+        def ouvrir():
+            self._selection = capture.Selection(ecran)
+            self._selection.terminee.connect(self._capture_terminee)
+            self._selection.show()
+            self._selection.activateWindow()
+
+        QTimer.singleShot(180, ouvrir)
+
+    def _capture_terminee(self, image):
+        self._selection = None
+        self.montrer()
+        if image is None or image.isNull():
+            return
+        self.image = capture.en_data_url(image)
+        self.image_nom = "Capture d'écran"
+        self.recu = ""
+        self.afficher(f"Zone capturée : {image.width()} × {image.height()} pixels. "
+                      "Pose ta question, ou appuie sur Entrée pour la faire décrire.",
+                      DOUX, statut="Image prête")
+
+    def envoyer(self):
+        question = self.champ.text().strip()
+        if not question and self.image:  # « appuie sur Entree » doit suffire
+            question = "Décris cette image en détail."
+        if self.busy or not question:
+            return
+        self.question = question
+        self.coupe = False
+        self.lancer(SYSTEM, question, True)
+
+    def consolider_memoire(self):
+        """Au repos : range la memoire (vecteurs, doublons, dechets) en tache de fond."""
+        if self.busy:
+            self.minuteur_memoire.start()
+            return
+
+        def _travail():
+            try:
+                self.rapport_memoire = memoire_obsidian.consolider()
+            except Exception:
+                pass
+            finally:
+                self._note_memoire = ""
+
+        threading.Thread(target=_travail, daemon=True).start()
+
+    def _patienter(self, statut):
+        """Affiche l'attente seulement si la reponse tarde."""
+        def montrer():
+            self.busy = True
+            self.etat_bouton()
+            self.afficher("", DOUX, f"{statut} · Échap pour arrêter")
+        return montrer
+
+    def _liberer(self):
+        if self.busy:
+            self.busy = False
+            self.etat_bouton()
+
+    def _calculer(self, question):
+        """Solveur mathematique dans son processus : la barre reste utilisable."""
+        etat, reponse = self.calcul.calculer(question, self._patienter("Calcul…"))
+        self._liberer()
+        if etat == "panne":  # processus indisponible : calcul direct, comme avant
+            return "ok", maths_numworks.repondre(question)
+        return etat, reponse
+
+    def _taux(self, de, vers):
+        """Taux de change reel ; None si le web est coupe ou injoignable."""
+        if self.mode_web == "jamais":
+            return None
+        _etat, taux = self.attente.attendre(
+            lambda: devises.lire_taux(de, vers), 8, self._patienter("Taux de change…"))
+        self._liberer()
+        return taux
+
+    def lancer(self, systeme, contenu, avec_historique, texte_analyse=None):
+        self.demande_en_attente = None
+        self._reessai_cloud = False
+        self._cloud_utilise = False
+        try:
+            self.minuteur_memoire.stop()
+        except Exception:
+            pass
+        if not texte_analyse:
+            self._etiquette_source = ""
+        self._note_routage = ""
+        self._note_reprise = ""
+        self._note_verif = ""
+        self._outil_exact = False
+        self._outil = ""
+        self._reessai_local = False
+        self.demande = (systeme, contenu, avec_historique)
+        self._locaux = None
+        self._prive = False
+        forcer_local = False
+        trouve = re.match(r"(?is)/local\s+(.+)", contenu)
+        if trouve:  # « /local ... » : cette question ne quitte pas la machine
+            forcer_local = True
+            contenu = trouve.group(1).strip()
+            self.demande = (systeme, "/local " + contenu, avec_historique)
+            self._prive = True
+        elif filtre_sensible.detecter(contenu)[0]:
+            self._prive = True  # cet echange ne rejoindra jamais un envoi en ligne
+        self.recu = ""
+        self._detail = ""
+        self.sources = []
+        self.hors_ligne = False
+        self._image_utilisee = False
+        image, self.image = self.image, None
+
+        # 0. Image jointe : le modele local ne voit pas les images
+        if image:
+            messages = [
+                {"role": "system", "content": systeme},
+                {"role": "user", "content": [
+                    {"type": "text",
+                     "text": contenu or "Décris cette image en détail."},
+                    {"type": "image_url", "image_url": {"url": image}},
+                ]},
+            ]
+            self._image_utilisee = True
+            self._note_routage = "Image · NVIDIA Nemotron VL"
+            sensible, pourquoi = filtre_sensible.detecter(contenu)
+            if sensible:
+                self.afficher(
+                    f"Ta demande contient des données personnelles ({pourquoi}) : "
+                    "l'image n'est pas envoyée. Reformule sans elles et joins-la à nouveau.",
+                    statut="Image non envoyée")
+                return
+            if not self.cle_nim():
+                self.afficher(
+                    "Une image demande le modèle vision : configure la clé "
+                    "NVIDIA (menu → Configurer la clé API NVIDIA…).",
+                    statut="Vision : clé requise")
+                return
+            etat_image = self.quota_nim.etat()
+            if not etat_image.disponible:
+                self.afficher(
+                    f"{etat_image.raison_blocage or 'Quota atteint'} : "
+                    "réessaie dans un instant.", statut="Vision : quota")
+                return
+            self._proposer_cloud(
+                "vision",
+                "Cette demande contient une image : le modèle local ne la voit pas.",
+                etat_image, messages, contenu, False)
+            return
+
+        # 0. Question courte (« et pour x^5 ? ») : on reprend le fil de la memoire
+        if avec_historique and not contenu.startswith("/"):
+            try:
+                suite, sujet = memoire_obsidian.reformuler(contenu)
+            except Exception:
+                suite, sujet = contenu, ""
+            if sujet and suite != contenu:
+                self._note_reprise = f"Reprise : {sujet}"[:70]
+                contenu = suite
+                self.demande = (systeme, contenu, avec_historique)
+
+        # 1. Outils locaux deterministes : un seul aiguillage, teste par le corpus
+        if avec_historique:
+            self._interrompu = False
+            route = routage.aiguiller(contenu, self._calculer, self._taux)
+            if self._interrompu or route.etat == "annule":
+                return
+            if route.etat == "trop_long":
+                self.afficher(
+                    f"Ce calcul dépasse {calcul.DELAI:.0f} secondes : je l'ai arrêté.",
+                    statut="Calcul arrêté")
+                return
+            if route.outil == "refus":
+                self.afficher(
+                    "Ce calcul produit un nombre beaucoup trop grand : je ne le lance pas.",
+                    statut="Calcul refusé")
+                return
+            if route.application is not None and route.application.requiert_confirmation:
+                self.demande_en_attente = {
+                    "type": "app_fermeture",
+                    "cible": route.application.cible,
+                }
+                self.afficher(route.reponse, statut="Confirmation requise")
+                return
+            if route.outil != "modele":
+                self.busy = True
+                self._outil_exact = True
+                self._outil = route.outil
+                self.recu = route.reponse
+                self.fini()
+                return
+
+        messages = [{"role": "system", "content": systeme}]
+        self._note_memoire = ""
+        if avec_historique:
+            if MEMOIRE > 0:
+                # un petit modele suit mieux avec un historique court
+                messages += [
+                    {"role": m["role"], "content": m["content"][:800]}
+                    for m in self.historique[-2 * MEMOIRE:]]
+            try:
+                extraits = memoire_obsidian.chercher(contenu)
+            except Exception:
+                extraits = []
+            if extraits:
+                messages.append({
+                    "role": "system",
+                    "content": memoire_obsidian.texte_contexte(extraits),
+                })
+                self._note_memoire = f"Mémoire : {len(extraits)} note(s)"
+        messages.append({"role": "user", "content": contenu})
+
+        self._locaux = messages
+
+        # 2. Qui repond ? local (simple, personnel), sinon grand modele en ligne
+        action, motif = en_ligne.decider(
+            contenu,
+            mode=self.mode_en_ligne,
+            cle=bool(self.cle_nim()),
+            cle_refusee=self._cle_nim_invalide,
+            quota=self.quota_nim.etat(),
+            forcer_local=forcer_local,
+            externe=texte_analyse is not None,
+            texte_supplementaire=texte_analyse or "",
+        )
+        if action == "local":
+            self._note_routage = motif[:90]
+            self._demarrer_execution(
+                messages, contenu, avec_historique, utiliser_cloud=False)
+            return
+        en_ligne_msgs = self._messages_en_ligne(systeme, contenu, avec_historique)
+        premier = action == "en_ligne" and not self.avis_en_ligne
+        if action == "demander" or premier:
+            if premier:
+                motif = ("**Premier envoi en mode automatique.** Désormais, ce qui n'est "
+                         "ni simple, ni personnel, ni un calcul exact part vers les grands "
+                         "modèles sans te redemander. Tu peux changer cela dans le menu "
+                         "→ Modèle en ligne.")
+            self._proposer_cloud(
+                "relais", motif, self.quota_nim.etat(), en_ligne_msgs, contenu,
+                avec_historique, locaux=messages, avis=premier)
+            return
+        self._lancer_en_ligne({
+            "type": "relais", "messages": en_ligne_msgs, "locaux": messages,
+            "contenu": contenu, "avec_historique": avec_historique})
+
+    def _demarrer_execution(self, messages, contenu, avec_historique, utiliser_cloud=False):
+        self.busy = True
+        self.recu = ""
+        self._messages = messages
+        self._cloud_utilise = utiliser_cloud
+        self.sources = []
+        self.hors_ligne = False
+        self.file = queue.Queue()
+        self.stop = threading.Event()
+        recherche = None
+        if avec_historique:
+            oui, question = web.faut_chercher(contenu, self.mode_web)
+            messages[-1]["content"] = question
+            if oui:
+                anciennes = [m["content"] for m in self.historique
+                             if m["role"] == "user"]
+                recherche = (question, web.requete(
+                    question, anciennes[-1] if anciennes else ""))
+        self.etat_bouton()
+        statut_init = ("NVIDIA · Échap pour arrêter" if utiliser_cloud
+                       else "Échap pour arrêter")
+        self.afficher("", DOUX, statut_init)
+        threading.Thread(
+            target=self.travailler,
+            args=(messages, self.file, self.stop, recherche, utiliser_cloud),
+            daemon=True,
+        ).start()
+        self.lecteur.start()
+        self.pulsation.start()
+
+    def travailler(self, messages, file, stop, recherche=None, utiliser_cloud=False):
+        # ce fil ne touche jamais a Qt : tout passe par la file
+        temperature = None if utiliser_cloud else 0.4
+        profil = web.EN_LIGNE if utiliser_cloud else web.LOCAL
+        if recherche:
+            file.put(("statut", "Recherche sur le web…"))
+            try:
+                resultats = web.chercher(recherche[1], profil)
+            except Exception:
+                resultats = []
+                file.put(("hors_ligne", None))
+            if stop.is_set():
+                return
+            if resultats:
+                file.put(("statut", "Lecture des pages…"))
+                liens = web.enrichir(resultats, recherche[1], profil)
+                if stop.is_set():
+                    return
+                if utiliser_cloud:
+                    messages = web.messages_en_ligne(recherche[0], resultats, messages)
+                    temperature = 0.2
+                else:
+                    messages = web.messages(recherche[0], resultats)
+                    temperature = 0.1
+                file.put(("sources", liens))
+            file.put(("statut", "Échap pour arrêter"))
+        try:
+            if utiliser_cloud:
+                cle = self.cle_nim()
+                sans_notes = self._preparer_envoi(messages)
+                choix = None if self.modele_nim in ("", "auto") else self.modele_nim
+                for morceau in routeur_nim.demander_nim(
+                        sans_notes, stop, cle, choix, temperature=temperature):
+                    file.put(("texte", morceau))
+            else:
+                for morceau in demander(
+                        messages, stop, self.modele, temperature):
+                    file.put(("texte", morceau))
+            file.put(("fin", None))
+        except Exception as e:
+            file.put(("erreur", str(e)))
+
+    def lire(self):
+        nouveau, fin = False, None
+        while not self.file.empty():
+            genre, valeur = self.file.get()
+            if genre == "texte":
+                self.recu += valeur
+                nouveau = True
+            elif genre == "statut":
+                self.statut = valeur
+                self.update()
+            elif genre == "sources":
+                self.sources = valeur
+            elif genre == "hors_ligne":
+                self.hors_ligne = True
+            else:
+                fin = (genre, valeur)
+        if fin:
+            self.fini(erreur=fin[1])
+        elif nouveau:
+            self.afficher(
+                securite.neutraliser_blocs(self.recu),
+                statut="Échap pour arrêter", suivre=True)
+
+    def arreter(self):
+        if self.calcul.en_cours or self.attente.en_cours:
+            self._interrompu = True
+            self.calcul.annuler()
+            self.attente.annuler()
+            self._liberer()
+            self.afficher("Arrêté.", DOUX, statut="Arrêté")
+            return
+        self.stop.set()
+        self.fini(arrete=True)
+
+    def fini(self, erreur=None, arrete=False):
+        self.busy = False
+        self.lecteur.stop()
+        self.pulsation.stop()
+        self.etat_bouton()
+        if not self._outil_exact:
+            self.recu = securite.neutraliser_blocs(self.recu)
+        rep = self.recu.strip()
+
+        # NVIDIA en echec (cle refusee, reseau) : on ne laisse pas l'utilisateur sans reponse
+        if erreur is not None and self._cloud_utilise and self.demande:
+            texte = str(erreur)
+            if re.search(r"API key not valid|API_KEY_INVALID|401|403|PERMISSION_DENIED|"
+                         r"UNAUTHENTICATED|Autorisation NVIDIA", texte):
+                self._cle_nim_invalide = True
+            if (not self._reessai_local and (self._locaux or self._messages)
+                    and not self._image_utilisee):
+                self._reessai_local = True
+                self._note_routage = "NVIDIA indisponible · reprise en local"
+                self._demarrer_execution(
+                    self._locaux or self._messages, self.demande[1], False,
+                    utiliser_cloud=False)
+                return
+
+        if erreur is not None:
+            msg = ("**Service indisponible.**\n\nVérifie le serveur local puis "
+                   "réessaie (`lms server start`).\n\n```\n" + erreur + "\n```")
+            if rep:
+                msg = rep + "\n\n" + msg
+            self.afficher(msg, ROUGE)
+        elif not rep:
+            self.afficher("Arrêté." if arrete else "Réponse vide.", DOUX)
+        else:
+            if not self._image_utilisee:  # un tour avec image ne sert pas de fil
+                self.historique += [
+                    {"role": "user", "prive": self._prive,
+                     "content": re.sub(r"(?i)^/(web|local) ", "", self.demande[1])},
+                    {"role": "assistant", "prive": self._prive, "content": rep},
+                ]
+            del self.historique[:-2 * MEMOIRE_LOCALE]
+            if (self.demande and self.demande[2] and not arrete and not self.coupe
+                    and not self._image_utilisee
+                    and self._outil != "devise"  # un taux perime ne sert pas de memoire
+                    and len(rep) >= 60 and len(self.demande[1]) >= 6):
+                memoire_obsidian.enregistrer(
+                    re.sub(r"(?i)^/(web|local)\s+", "", self.demande[1]), rep)
+            try:
+                self.minuteur_memoire.start()
+            except Exception:
+                pass
+            copie = not arrete and self.copier()
+            statut = "Arrêté" if arrete else "Copié" if copie else ""
+            if self._note_routage:
+                statut = self._note_routage
+            elif self._etiquette_source:
+                statut = self._etiquette_source
+            elif self._note_memoire:
+                statut = self._note_memoire
+            elif self._note_reprise:
+                statut = self._note_reprise
+
+            # garde-fou anti-invention : on recalcule ce qui est verifiable
+            affichage = rep
+            if not self._outil_exact:
+                souci = verificateur.controler(affichage)
+                if souci:
+                    affichage = affichage + "\n\n" + verificateur.bloc_alerte(souci)
+                    self._note_verif = verificateur.resume(souci)
+                    statut = f"{statut} · vérification" if statut else "Calculs corrigés"
+                elif not self._note_memoire and verificateur.contient_affirmations(affichage):
+                    affichage = affichage + "\n\n" + verificateur.pied_non_verifie()
+
+            if self.coupe:
+                statut = "Texte tronqué"
+            if self.hors_ligne:
+                statut = "Hors ligne · sans web"
+            self._detail, self._detail_ouvert = "", False
+            if self._outil == "maths":
+                self._court = etapes.resumer(affichage)
+                if self._court != affichage:
+                    self._detail, affichage = affichage, self._court
+            self.afficher(affichage, statut=statut, suivre=True)
+            self.placer()
+            self._proposer_reprise(arrete)
+
+        self.champ.selectAll()
+        self.champ.setFocus()
+        if not arrete:
+            QApplication.beep()
+
+
+def charger_police(app):
+    for fichier in sorted((DOSSIER / "fonts").glob("*.ttf")):
+        QFontDatabase.addApplicationFont(str(fichier))
+    police = QFont(POLICE)
+    police.setPixelSize(15)
+    app.setFont(police)
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+
+    # une seule fenetre : relancer le raccourci la remet au premier plan
+    nom = "gemma-barre-" + Path.home().name
+    client = QLocalSocket()
+    client.connectToServer(nom)
+    if client.waitForConnected(200):
+        sys.exit(0)
+    QLocalServer.removeServer(nom)
+    serveur = QLocalServer()
+    serveur.listen(nom)
+
+    charger_police(app)
+    app.setWindowIcon(QIcon(str(DOSSIER / "logo.ico")))
+    quota_global = routeur_nim.quota_defaut()
+    fenetre = Gemma(quota=quota_global)
+    serveur.newConnection.connect(fenetre.montrer)
+
+    if "--no-splash" in sys.argv:
+        fenetre.show()
+        fenetre.activateWindow()
+        fenetre.champ.setFocus()
+    else:
+        ecran_demarrage = demarrage.EcranDemarrage(quota=quota_global)
+        ecran_demarrage.termine.connect(fenetre.demarrer_apres_diagnostics)
+        ecran_demarrage.show()
+        ecran_demarrage.lancer_tests()
+
+    icone = QSystemTrayIcon(QIcon(str(DOSSIER / "logo.ico")), app)
+    icone.setToolTip("Gemma (Ctrl+Alt+G)")
+
+    def clic(raison):
+        if raison == QSystemTrayIcon.Trigger:
+            fenetre.montrer()
+        elif raison == QSystemTrayIcon.Context:
+            fenetre.ouvrir_menu()
+
+    icone.activated.connect(clic)
+    icone.show()
+    QTimer.singleShot(5000, fenetre.verifier_maj_auto)
+    raccourci = Raccourci(fenetre.basculer)
+    app.installNativeEventFilter(raccourci)
+    sys.exit(app.exec())

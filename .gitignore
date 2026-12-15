@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.sauvegarde/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Constructions
+build/
+dist/
+*.exe
+*.msi
+
+# Donnees personnelles : la memoire contient les notes de l'utilisateur
+Memoire/
+*.sqlite
+*.sqlite3
+*.db
+
+# Secrets et configuration locale
+.env
+.env.*
+*.pem
+*.key
+
+# Journaux et fichiers temporaires
+*.log
+lancement.err
+lancement.out
+*.bak
+*.tmp
+
+# Editeurs et systeme
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Essais locaux
+.venv/
+verif_formules.png

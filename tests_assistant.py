@@ -1,0 +1,1303 @@
+"""Suite de tests automatises pour Gemma Assistant (headless / sans effet de bord)."""
+from __future__ import annotations
+
+import base64
+import datetime
+import io
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+import re
+import unittest
+from unittest.mock import patch
+
+from PySide6.QtCore import QTimer
+from pathlib import Path
+from unittest import mock
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+import apps_controle  # noqa: E402
+import cartes  # noqa: E402
+import demarrage  # noqa: E402
+import importlib.machinery  # noqa: E402
+import importlib.util  # noqa: E402
+import markdown_vue  # noqa: E402
+import memoire_obsidian  # noqa: E402
+import filtre_sensible  # noqa: E402
+import calcul
+import devises
+import routage
+import maths_numworks  # noqa: E402
+import formules
+import outils  # noqa: E402
+import problemes_texte  # noqa: E402
+import routeur_gemini  # noqa: E402
+import routeur_nim  # noqa: E402
+import securite  # noqa: E402
+import verificateur  # noqa: E402
+import web  # noqa: E402
+
+
+# les tests n'ecrivent jamais dans la vraie memoire
+_BAC = Path(tempfile.mkdtemp(prefix="gemma-tests-"))
+memoire_obsidian.VAULT = _BAC
+memoire_obsidian.BASE = _BAC / ".memoire.db"
+memoire_obsidian.CORBEILLE = _BAC / ".corbeille.md"
+
+
+def charger_gemma_module():
+    chemin = ROOT / "gemma.pyw"
+    loader = importlib.machinery.SourceFileLoader("gemma_app", str(chemin))
+    spec = importlib.util.spec_from_loader("gemma_app", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+class TestMathsNumWorks(unittest.TestCase):
+    def test_equations_et_systemes(self):
+        rep = maths_numworks.repondre("résous l'équation x^2 - 5x + 6 = 0")
+        self.assertIsNotNone(rep)
+        self.assertNotIn("NumWorks", rep)
+        self.assertIn("On calcule le discriminant", rep)
+        self.assertIn("2", rep)
+        self.assertIn("3", rep)
+        self.assertIn("```gemma-graph", rep)
+        rendu_txt = markdown_vue.formater_latex(rep)
+        self.assertNotIn(r"\frac", rendu_txt)
+        self.assertIn("Δ", rendu_txt)
+        self.assertIn("√", rendu_txt)
+
+        sys_rep = maths_numworks.repondre("résous le système x + y = 5; x - y = 1")
+        self.assertIsNotNone(sys_rep)
+        self.assertIn("3", sys_rep)
+        self.assertIn("2", sys_rep)
+        self.assertIn("```gemma-graph", sys_rep)
+
+    def test_derivees_et_tangente(self):
+        rep = maths_numworks.repondre("dérivée de x^3 - 3x + 1")
+        self.assertIsNotNone(rep)
+        self.assertIn("3 x^{2} - 3", rep)
+        self.assertIn("```gemma-graph", rep)
+
+        tan = maths_numworks.repondre("tangente à x^2 en x = 2")
+        self.assertIsNotNone(tan)
+        self.assertIn("y = 4 x - 4", tan)
+
+    def test_racines_mal_ecrites(self):
+        # une faute d'orthographe ne doit pas transformer le mot en variables
+        for question, attendu in (("racine carée de 25", "5"),
+                                  ("racine carre de 25", "5"),
+                                  ("racine caré de 16", "4")):
+            rep = maths_numworks.repondre(question)
+            self.assertIsNotNone(rep, question)
+            self.assertNotIn("exp(", rep, question)
+            self.assertIn("\\sqrt", rep, question)
+            self.assertIn(attendu, rep, question)
+        self.assertIn("\\sqrt{25}", maths_numworks.repondre("racine carée de 25"))
+        self.assertIn("(27)^{1/3}", maths_numworks.repondre("racine cubik de 27"))
+
+    def test_integrales_et_limites(self):
+        integ = maths_numworks.repondre("intégrale de x^2 de 0 à 3")
+        self.assertIsNotNone(integ)
+        self.assertIn("9", integ)
+        self.assertIn("```gemma-graph", integ)
+
+        prim = maths_numworks.repondre("primitive de cos(x)")
+        self.assertIsNotNone(prim)
+        self.assertIn("sin(x)", prim)
+
+        lim = maths_numworks.repondre("limite de sin(x)/x quand x tend vers 0")
+        self.assertIsNotNone(lim)
+        self.assertIn("1", lim)
+        self.assertIn("```gemma-graph", lim)
+
+    def test_suites_matrices_stats_et_etude(self):
+        suite_exp = maths_numworks.repondre("suite u_n = (2n + 1)/(n + 1)")
+        self.assertIsNotNone(suite_exp)
+        self.assertIn("2", suite_exp)
+        self.assertIn("```gemma-graph", suite_exp)
+
+        suite_rec = maths_numworks.repondre("u0 = 1, u_{n+1} = 0.5*u_n + 2")
+        self.assertIsNotNone(suite_rec)
+        self.assertIn("2,5", suite_rec)
+
+        mat = maths_numworks.repondre("matrice [[1, 2], [3, 4]]")
+        self.assertIsNotNone(mat)
+        self.assertIn("-2", mat)
+        self.assertIn("```gemma-graph", mat)
+
+        mat_mul = maths_numworks.repondre("[[1, 2], [3, 4]] * [[2, 0], [0, 2]]")
+        self.assertIsNotNone(mat_mul)
+        self.assertIn("8", mat_mul)
+
+        stats = maths_numworks.repondre("statistiques [10, 12, 14, 16, 18]")
+        self.assertIsNotNone(stats)
+        self.assertIn("14", stats)
+        self.assertIn("```gemma-graph", stats)
+
+        bino = maths_numworks.repondre("loi binomiale B(10, 0.5) P(X = 5)")
+        self.assertIsNotNone(bino)
+        self.assertIn("0,246094", bino)
+
+        norm = maths_numworks.repondre("loi normale N(0, 1) P(X <= 0)")
+        self.assertIsNotNone(norm)
+        self.assertIn("0,5", norm)
+
+        etude = maths_numworks.repondre("étude de f(x) = x^2 - 4")
+        self.assertIsNotNone(etude)
+        self.assertIn("paire", etude)
+        self.assertIn("```gemma-graph", etude)
+
+
+class TestArithmetique(unittest.TestCase):
+    def test_pgcd_et_ppcm(self):
+        cas = (
+            ("PGCD de 48 et 36", "12"),
+            ("pgcd(48, 36)", "12"),
+            ("pgcd 48 36", "12"),
+            ("plus grand commun diviseur de 48 et 36", "12"),
+            ("PPCM de 4 et 6", "12"),
+            ("ppcm(21, 6)", "42"),
+            ("plus petit commun multiple de 8 et 12", "24"),
+        )
+        for question, attendu in cas:
+            rep = maths_numworks.repondre(question)
+            self.assertTrue(rep, question)
+            self.assertIn(attendu, rep.replace(" ", ""), question)
+
+        # l'algorithme d'Euclide est explicite, pas juste le resultat
+        self.assertIn("Euclide", maths_numworks.repondre("PGCD de 48 et 36"))
+
+    def test_premiers_et_diviseurs(self):
+        rep = maths_numworks.repondre("97 est-il premier ?")
+        self.assertIn("est un nombre premier", rep)
+
+        rep = maths_numworks.repondre("91 est-il premier ?")
+        self.assertIn("n'est pas premier", rep)
+        self.assertIn("7", rep)
+
+        rep = maths_numworks.repondre("décompose 360 en facteurs premiers")
+        self.assertIn("2^3", rep)
+        self.assertIn("3^2", rep)
+        self.assertIn("5", rep)
+
+        # un entier seul n'est pas confie au solveur algebrique
+        self.assertIn("2^2 × 3 × 7", maths_numworks.repondre("factorise 84"))
+
+        rep = maths_numworks.repondre("liste des diviseurs de 36")
+        for diviseur in ("1", "6", "9", "18", "36", "9 diviseurs"):
+            self.assertIn(diviseur, rep)
+
+        rep = maths_numworks.repondre("nombres premiers jusqu'à 50")
+        self.assertIn("47", rep)
+        self.assertIn("15", rep)  # il y a 15 premiers jusqu'a 50
+
+    def test_arithmetique_ne_deborde_pas(self):
+        # une question sans arithmetique ne doit rien renvoyer
+        self.assertIsNone(maths_numworks.repondre("explique la photosynthèse"))
+        self.assertIsNone(maths_numworks.repondre("raconte la révolution de 1789"))
+
+
+class TestFactorisationSymbolique(unittest.TestCase):
+    def test_polynomes(self):
+        rep = maths_numworks.repondre("décompose x^2 - 1 en facteurs")
+        self.assertIn("x - 1", rep)
+        self.assertIn("x + 1", rep)
+
+        rep = maths_numworks.repondre("factorise x^2 - 4x + 4")
+        self.assertIn("x - 2", rep)
+
+        rep = maths_numworks.repondre("factorise x^3 - 8")
+        self.assertIn("x - 2", rep)
+        self.assertIn("x^2 + 2", rep)
+
+        rep = maths_numworks.repondre("factorise 2x^2 + 4x")
+        self.assertIn("x + 2", rep)
+
+    def test_irreductible_et_non_regression(self):
+        rep = maths_numworks.repondre("factorise x^2 + 1")
+        self.assertIn("ne se factorise pas", rep)
+
+        # factorisation reelle : racines irrationnelles
+        rep = maths_numworks.repondre("factorise x^2 - 2")
+        self.assertIn("√2", rep)
+        self.assertIn("sur les réels", rep)
+
+        # racines mixtes : un facteur reel de degre 1 et un de degre 2
+        rep = maths_numworks.repondre("factorise x^3 - 2")
+        self.assertIn("∛2", rep)
+        self.assertIn("sur les réels", rep)
+
+        # les entiers restent du ressort de l'arithmetique
+        self.assertIn("2^2 × 3 × 7", maths_numworks.repondre("factorise 84"))
+
+        # les autres solveurs ne sont pas court-circuites
+        self.assertIn("dérivée", maths_numworks.repondre("dérivée de x^2"))
+        self.assertIn("x = 2", maths_numworks.repondre("résous x^2 - 5x + 6 = 0"))
+
+
+class TestEtiquettesEtPrechargement(unittest.TestCase):
+    def test_iban_etiquete_correctement(self):
+        sensible, raison = filtre_sensible.detecter(
+            "FR76 3000 6000 0112 3456 7890 189")
+        self.assertTrue(sensible)
+        self.assertEqual(raison, "IBAN")
+        self.assertEqual(filtre_sensible.detecter("06 12 34 56 78")[1],
+                         "numéro de téléphone")
+        self.assertEqual(filtre_sensible.detecter("jean@example.com")[1],
+                         "adresse e-mail")
+
+    def test_prechargement_memoire(self):
+        self.assertTrue(memoire_obsidian.precharger())
+        self.assertIsInstance(memoire_obsidian.chercher("facteur"), list)
+
+    def test_recherche_web_et_confidentialite(self):
+        # une donnee personnelle ne part jamais sur le web
+        self.assertFalse(web.faut_chercher(
+            "mon IBAN FR76 3000 6000 0112 3456 7890 189")[0])
+        # un fait stable ne declenche plus de recherche
+        self.assertFalse(web.faut_chercher("quelle est la capitale de l'Italie ?")[0])
+        # une question d'actualite, si
+        self.assertTrue(web.faut_chercher(
+            "actualités de la Coupe du monde 2026")[0])
+        self.assertFalse(web.faut_chercher("dérivée de x^2")[0])
+
+
+class TestSecuritePostQuantique(unittest.TestCase):
+    def test_aller_retour_mlkem(self):
+        if sys.platform != "win32":
+            self.skipTest("DPAPI reserve a Windows")
+        secret = "nvapi-0123456789abcdef0123456789abcdef"
+        enveloppe = securite.proteger(secret)
+        self.assertTrue(enveloppe.startswith(securite.PREFIXE_PQ), enveloppe[:16])
+        self.assertNotIn(secret, enveloppe)
+        self.assertEqual(securite.reveler(enveloppe), secret)
+        # deux enveloppes du meme secret different : KEM et nonce aleatoires
+        self.assertNotEqual(securite.proteger(secret), enveloppe)
+
+    def test_enveloppe_alteree_refusee(self):
+        if sys.platform != "win32":
+            self.skipTest("DPAPI reserve a Windows")
+        enveloppe = securite.proteger("nvapi-secret-a-proteger")
+        brut = json.loads(base64.b64decode(enveloppe[len(securite.PREFIXE_PQ):]))
+        self.assertEqual(brut["alg"], securite.ALGORITHME_PQ)
+        self.assertEqual(brut["v"], 1)
+        donnees = bytearray(base64.b64decode(brut["donnees"]))
+        donnees[0] ^= 0xFF  # un seul octet modifie
+        brut["donnees"] = base64.b64encode(bytes(donnees)).decode("ascii")
+        altere = securite.PREFIXE_PQ + base64.b64encode(
+            json.dumps(brut).encode("utf-8")).decode("ascii")
+        self.assertEqual(securite.reveler(altere), "")
+
+    def test_anciennes_cles_toujours_lisibles(self):
+        if sys.platform != "win32":
+            self.skipTest("DPAPI reserve a Windows")
+        ancienne = securite.PREFIXE + base64.b64encode(
+            securite._dpapi(b"ancienne-cle", True)).decode("ascii")
+        self.assertEqual(securite.reveler(ancienne), "ancienne-cle")
+        self.assertEqual(securite.reveler("cle-en-clair"), "cle-en-clair")
+        self.assertEqual(securite.reveler(""), "")
+        self.assertIn("ML-KEM-1024", securite.description_securite())
+
+
+class TestEnoncesEtVerificateur(unittest.TestCase):
+    def test_enonces_en_texte(self):
+        ok, detail = problemes_texte.verifier_integrite()
+        self.assertTrue(ok, detail)
+
+        distance = problemes_texte.repondre(
+            "Un train roule à 90 km/h pendant 2 h 30. Quelle distance parcourt-il ?")
+        self.assertIn("225", distance)
+
+        partage = problemes_texte.repondre(
+            "Partager 120 € entre trois personnes selon le ratio 2:3:5")
+        for montant in ("24,00", "36,00", "60,00"):
+            self.assertIn(montant, partage)
+
+        # Les enonces ne doivent pas etre captes par les autres outils
+        self.assertIsNone(outils.repondre(
+            "Un train roule à 90 km/h pendant 2 h 30. Quelle distance parcourt-il ?"))
+
+    def test_verificateur_de_calculs(self):
+        self.assertEqual(verificateur.controler("17 × 4 = 68"), [])
+        self.assertEqual(verificateur.controler("15 % de 240 = 36"), [])
+        faux = verificateur.controler("Le total vaut 7 × 8 = 58.")
+        self.assertEqual(len(faux), 1)
+        self.assertIn("56", faux[0]["attendu"])
+        self.assertIn("56", verificateur.bloc_alerte(faux))
+        # Un calcul cite dans du code n'est pas juge
+        self.assertEqual(verificateur.controler("`a = 2 + 2 = 5`"), [])
+
+    def test_reprise_des_questions_courtes(self):
+        import memoire_obsidian
+
+        with tempfile.TemporaryDirectory() as tmp:
+            vault = Path(tmp) / "Memoire"
+            with mock.patch.object(memoire_obsidian, "VAULT", vault), \
+                    mock.patch.object(memoire_obsidian, "BASE", vault / ".memoire.db"):
+                memoire_obsidian.enregistrer("dérivée de x^3", "La dérivée de x³ est 3 x².")
+                suite, sujet = memoire_obsidian.reformuler("et pour x^5 ?")
+                self.assertEqual(suite, "dérivée de x^5")
+                self.assertIn("x^3", sujet)
+                # Question longue : on n'y touche pas
+                self.assertEqual(
+                    memoire_obsidian.reformuler("explique-moi la photosynthèse en détail"),
+                    ("explique-moi la photosynthèse en détail", ""),
+                )
+
+
+class TestFiltreSensible(unittest.TestCase):
+    def test_donnees_personnelles(self):
+        cas = (
+            "écris à jean.dupont@example.com pour lui répondre",
+            "appelle-moi au 06 12 34 56 78",
+            "mon IBAN est FR76 3000 6000 0112 3456 7890 189",
+            "règle ça avec la carte 4532 0151 1283 0366",
+            "j'habite 12 rue des Lilas, 75011 Paris",
+            "voici ma clé nvapi-abcdefghijklmnop",
+            "je m'appelle Camille et je gagne 2 400 euros",
+            "mon fils a 10 ans et il est malade",
+            "je suis née le 12/03/1985",
+            "mon médecin m'a changé mon ordonnance",
+        )
+        for texte in cas:
+            sensible, raison = filtre_sensible.detecter(texte)
+            self.assertTrue(sensible, texte)
+            self.assertTrue(raison)
+
+    def test_questions_ordinaires(self):
+        cas = (
+            "dérivée de x^3 - 3x + 1",
+            "explique la photosynthèse simplement",
+            "combien de jours dans une année ?",
+            "traduis bonjour en anglais",
+            "résous 3x + 1 = 10",
+            "quel est le meilleur langage pour débuter ?",
+        )
+        for texte in cas:
+            sensible, raison = filtre_sensible.detecter(texte)
+            self.assertFalse(sensible, f"{texte} -> {raison}")
+
+
+class TestNim(unittest.TestCase):
+    def test_flux_sse_openai(self):
+        capture = {}
+
+        class Faux(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        def faux_urlopen(req, timeout=None):
+            capture["url"] = req.full_url
+            capture["entetes"] = dict(req.header_items())
+            capture["payload"] = json.loads(req.data.decode("utf-8"))
+            return Faux(
+                b'data: {"choices":[{"delta":{"content":"Bon"}}]}\n'
+                b'data: {"choices":[{"delta":{"content":"jour"}}]}\n'
+                b'data: [DONE]\n'
+            )
+
+        with mock.patch("urllib.request.urlopen", faux_urlopen):
+            sortie = "".join(routeur_nim.demander_nim(
+                [{"role": "system", "content": "sois bref"},
+                 {"role": "user", "content": "bonjour"}],
+                threading.Event(), "CLE_NIM"))
+        self.assertEqual(sortie, "Bonjour")
+        self.assertIn("integrate.api.nvidia.com", capture["url"])
+        self.assertEqual(capture["entetes"].get("Authorization"), "Bearer CLE_NIM")
+        self.assertEqual(capture["payload"]["model"], routeur_nim.MODELES["rapide"])
+        self.assertEqual(capture["payload"]["max_tokens"], 1024)
+        self.assertTrue(capture["payload"]["stream"])
+
+    def test_modeles_par_usage(self):
+        capture = {}
+
+        class Faux(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        def faux_urlopen(req, timeout=None):
+            capture["payload"] = json.loads(req.data.decode("utf-8"))
+            return Faux(b'data: [DONE]\n')
+
+        cas = (
+            ("Ecris une fonction python qui trie une liste", "code"),
+            ("Bonjour", "rapide"),
+            ("Peux-tu m'expliquer comment se forme la photosynthese dans les plantes ?",
+             "generaliste"),
+        )
+        for question, categorie in cas:
+            self.assertEqual(routeur_nim.classer(question), categorie, question)
+            with mock.patch("urllib.request.urlopen", faux_urlopen):
+                list(routeur_nim.demander_nim(
+                    [{"role": "user", "content": question}],
+                    threading.Event(), "CLE_NIM"))
+            charge = capture["payload"]
+            self.assertEqual(charge["model"], routeur_nim.MODELES[categorie], question)
+            self.assertTrue(charge["stream"])
+            if categorie == "code":
+                self.assertEqual(charge["reasoning_effort"], "low")
+                self.assertEqual(charge["max_tokens"], 16384)
+            elif categorie == "generaliste":
+                self.assertTrue(charge["chat_template_kwargs"]["enable_thinking"])
+                self.assertEqual(charge["top_p"], 0.95)
+                self.assertEqual(charge["max_tokens"], 16384)
+            else:
+                self.assertEqual(charge["max_tokens"], 1024)
+
+    def test_image_force_le_modele_vision(self):
+        capture = {}
+
+        class Faux(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        def faux_urlopen(req, timeout=None):
+            capture["payload"] = json.loads(req.data.decode("utf-8"))
+            return Faux(b'data: [DONE]\n')
+
+        messages = [{"role": "user", "content": [
+            {"type": "text", "text": "Décris cette image"},
+            {"type": "image_url",
+             "image_url": {"url": "data:image/png;base64,QUJD"}},
+        ]}]
+        self.assertTrue(routeur_nim._a_image(messages))
+        self.assertFalse(routeur_nim._a_image(
+            [{"role": "user", "content": "bonjour"}]))
+        with mock.patch("urllib.request.urlopen", faux_urlopen):
+            list(routeur_nim.demander_nim(
+                messages, threading.Event(), "CLE_NIM"))
+        charge = capture["payload"]
+        self.assertEqual(charge["model"], routeur_nim.MODELES["generaliste"])
+        self.assertIsInstance(charge["messages"][0]["content"], list)
+
+    def test_cle_et_quota(self):
+        self.assertEqual(routeur_nim.lire_cle_nim("  abc  "), "abc")
+        with tempfile.TemporaryDirectory() as tmp:
+            quota = routeur_nim.quota_defaut(Path(tmp) / "nim.json")
+            ok, etat = quota.reserver_appel()
+            self.assertTrue(ok)
+            self.assertEqual(etat.rpd_restant, routeur_nim.RPD_DEFAUT - 1)
+            # pas de credits ni de duree d'essai : seul le debit de 40/min compte
+            self.assertGreaterEqual(routeur_nim.RPD_DEFAUT, 10**8)
+            self.assertIn("illimité", routeur_nim.texte_quota(etat))
+
+
+class TestGoogleMaps(unittest.TestCase):
+    def test_lieu_et_itineraire(self):
+        lieu = cartes.analyser_demande("carte de Tour Eiffel Paris")
+        self.assertIsNotNone(lieu)
+        self.assertEqual(lieu["type"], "lieu")
+        self.assertIn("https://www.google.com/maps/search/", lieu["url"])
+
+        itin = cartes.analyser_demande("itinéraire de Paris à Lyon en train")
+        self.assertIsNotNone(itin)
+        self.assertEqual(itin["type"], "itineraire")
+        self.assertEqual(itin["mode"], "transit")
+        self.assertIn("origin=Paris", itin["url"])
+        self.assertIn("destination=Lyon", itin["url"])
+
+        md = cartes.repondre("montre-moi la carte de Marseille")
+        self.assertIsNotNone(md)
+        self.assertIn("```gemma-map", md)
+        blocs = markdown_vue.decouper(md)
+        self.assertTrue(any(b[0] == "map" for b in blocs))
+
+
+class TestAppsControle(unittest.TestCase):
+    def test_analyse_et_securite(self):
+        self.assertEqual(apps_controle.analyser_demande("ouvre la calculatrice"), apps_controle.IntentionApp("ouvrir", "calculatrice"))
+        self.assertEqual(apps_controle.analyser_demande("ferme bloc-notes"), apps_controle.IntentionApp("fermer", "bloc-notes"))
+        self.assertIsNone(apps_controle.analyser_demande("ouvre google maps pour Paris"))
+        self.assertIsNone(apps_controle.analyser_demande("ouvre une nouvelle discussion"))
+
+        with mock.patch.object(apps_controle, "resoudre_ouverture", return_value=("calc.exe", "test")):
+            ok, msg = apps_controle.ouvrir_application("calculatrice", dry_run=True)
+        self.assertTrue(ok)
+        self.assertIn("Simulation", msg)
+
+        # Securite : ne ferme jamais Gemma ni les processus systeme critiques
+        prot_self, _ = apps_controle.est_processus_protege(os.getpid(), "python.exe", ["python.exe", "gemma.pyw"])
+        self.assertTrue(prot_self)
+        prot_exp, _ = apps_controle.est_processus_protege(999999, "explorer.exe", [])
+        self.assertTrue(prot_exp)
+
+        ok_gemma, msg_gemma = apps_controle.fermer_application("Gemma", dry_run=True)
+        self.assertFalse(ok_gemma)
+        self.assertIn("Sécurité", msg_gemma)
+
+        ok_sys, msg_sys = apps_controle.fermer_application("explorer", dry_run=True)
+        self.assertFalse(ok_sys)
+        self.assertIn("Sécurité", msg_sys)
+
+    def test_confirmation_fermeture_multiprocessus_et_hors_catalogue(self):
+        # 5 processus Chrome -> demande confirmation avant de fermer
+        faux_procs = []
+        for idx in range(5):
+            p = mock.MagicMock()
+            p.info = {"pid": 5000 + idx, "name": "chrome.exe", "cmdline": ["chrome.exe"]}
+            faux_procs.append(p)
+        with mock.patch.object(apps_controle.psutil, "process_iter", return_value=faux_procs):
+            res = apps_controle.fermer_application_detail("chrome", dry_run=True, force=False)
+            self.assertTrue(res.requiert_confirmation)
+            self.assertEqual(res.nb_processus, 5)
+            self.assertFalse(res.hors_catalogue)
+
+            res_force = apps_controle.fermer_application_detail("chrome", dry_run=True, force=True)
+            self.assertFalse(res_force.requiert_confirmation)
+            self.assertTrue(res_force.ok)
+
+        # 1 processus hors catalogue -> demande confirmation
+        p_ext = mock.MagicMock()
+        p_ext.info = {"pid": 7001, "name": "monoutil.exe", "cmdline": ["monoutil.exe"]}
+        with mock.patch.object(apps_controle.psutil, "process_iter", return_value=[p_ext]):
+            res_ext = apps_controle.fermer_application_detail("monoutil", dry_run=True, force=False)
+            self.assertTrue(res_ext.requiert_confirmation)
+            self.assertTrue(res_ext.hors_catalogue)
+
+
+class TestRouteurEtQuota(unittest.TestCase):
+    def test_detection_complexite(self):
+        simple = routeur_gemini.detecter_complexite("Bonjour, comment vas-tu aujourd'hui ?")
+        self.assertFalse(simple.est_complexe)
+
+        code_complexe = routeur_gemini.detecter_complexite(
+            "Peux-tu refactoriser et optimiser cette architecture asynchrone ?\n"
+            "```python\n"
+            "import asyncio\n"
+            "class WorkerPool:\n"
+            "    async def run(self, items):\n"
+            "        tasks = [self.process(i) for i in items]\n"
+            "        return await asyncio.gather(*tasks)\n"
+            "    async def process(self, item):\n"
+            "        await asyncio.sleep(0.1)\n"
+            "        return item * 2\n"
+            "```"
+        )
+        self.assertTrue(code_complexe.est_complexe)
+        self.assertEqual(code_complexe.categorie, "code_complexe")
+
+        texte_long = "Analyse détaillée : " + " ".join(["mot"] * 240)
+        txt_complexe = routeur_gemini.detecter_complexite(texte_long)
+        self.assertTrue(txt_complexe.est_complexe)
+        self.assertEqual(txt_complexe.categorie, "texte_complexe")
+
+    def test_quota_rpm_et_rpd(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            chemin = Path(tmp) / "quota.json"
+            q = routeur_gemini.QuotaGemini(chemin=chemin, rpm_limite=2, rpd_limite=3)
+            t0 = 1_700_000_000.0
+            self.assertTrue(q.reserver_appel(t0)[0])
+            self.assertTrue(q.reserver_appel(t0 + 1)[0])
+            ok3, etat3 = q.reserver_appel(t0 + 2)
+            self.assertFalse(ok3)
+            self.assertEqual(etat3.rpm_restant, 0)
+            self.assertGreater(etat3.attente_sec, 0)
+
+            # Apres 61s, la fenetre minute se libere, reste 1 appel journalier
+            ok_apres, _ = q.reserver_appel(t0 + 62)
+            self.assertTrue(ok_apres)
+            ok_jour, etat_jour = q.reserver_appel(t0 + 63)
+            self.assertFalse(ok_jour)
+            self.assertEqual(etat_jour.rpd_restant, 0)
+
+            # Persistance sur disque
+            q2 = routeur_gemini.QuotaGemini(chemin=chemin, rpm_limite=2, rpd_limite=3)
+            self.assertEqual(q2.etat(t0 + 64).rpd_utilise, 3)
+
+    def test_resolution_cible_boutons(self):
+        hist = [
+            {"role": "user", "content": "Mon brouillon avec une fote."},
+            {"role": "assistant", "content": "Voici une réponse détaillée de l'assistant."},
+        ]
+        # 1. Selection prioritaire sur tout
+        c1 = routeur_gemini.resoudre_cible_texte(
+            "resumer",
+            selection="Passage sélectionné",
+            presse_papiers="Presse-papiers récent",
+            presse_papiers_recent=True,
+            texte_champ="Texte saisi",
+            historique=hist,
+        )
+        self.assertEqual(c1.source, "selection")
+        self.assertEqual(c1.texte, "Passage sélectionné")
+
+        # 2. Presse-papiers recent prioritaire sur champ et historique
+        c2 = routeur_gemini.resoudre_cible_texte(
+            "traduire",
+            presse_papiers="Hello recent",
+            presse_papiers_recent=True,
+            texte_champ="Texte saisi",
+            historique=hist,
+        )
+        self.assertEqual(c2.source, "presse_papiers")
+
+        # 3. Champ prioritaire sur presse-papiers ancien et historique
+        c3 = routeur_gemini.resoudre_cible_texte(
+            "corriger",
+            presse_papiers="Vieux texte",
+            presse_papiers_recent=False,
+            texte_champ="Texte en cours",
+            historique=hist,
+        )
+        self.assertEqual(c3.source, "champ")
+
+        # 4. Historique pertinent : assistant pour Resumer/Traduire, user pour Corriger
+        c4 = routeur_gemini.resoudre_cible_texte("resumer", historique=hist)
+        self.assertEqual(c4.source, "assistant")
+        self.assertIn("réponse détaillée", c4.texte)
+
+        c5 = routeur_gemini.resoudre_cible_texte("corriger", historique=hist)
+        self.assertEqual(c5.source, "user")
+        self.assertIn("fote", c5.texte)
+
+        # 5. Aucune cible -> None + message explicite
+        self.assertIsNone(routeur_gemini.resoudre_cible_texte("resumer"))
+        self.assertIn("Aucun texte ciblé", routeur_gemini.message_cible_absente("Résumer"))
+
+
+class TestDemarrageEtUI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        cls.gemma_mod = charger_gemma_module()
+
+    def test_diagnostics_demarrage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            q = routeur_nim.quota_defaut(Path(tmp) / "nim.json")
+            rapport_ok = demarrage.executer_diagnostics(
+                cle_nim="fake-key",
+                quota=q,
+                tester_nim_fn=lambda k: (True, "OK mock"),
+            )
+            self.assertEqual(len(rapport_ok), 4)
+            self.assertTrue(all(r.statut == "ok" for r in rapport_ok))
+
+            rapport_ko = demarrage.executer_diagnostics(
+                cle_nim="",
+                quota=q,
+                tester_nim_fn=lambda k: (False, "Clé absente"),
+            )
+            etape = [r for r in rapport_ko if r.id == "nvidia"][0]
+            self.assertEqual(etape.statut, "echec")
+            self.assertIn("Clé absente", etape.detail)
+
+    def test_routage_nvidia_avec_accord(self):
+        code_complexe = (
+            "Analyse cette architecture :\n```python\n"
+            + "\n".join(f"def fn_{i}(x): return x + {i}" for i in range(12))
+            + "\n```"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            q = routeur_nim.quota_defaut(Path(tmp) / "nim.json")
+            fen = self.gemma_mod.Gemma(quota=q)
+            fen.cle_nim = lambda: "nim-key"
+            fen.mode_en_ligne = "demander"  # le defaut est desormais « automatique »
+            vus, appels = [], []
+            vrai_afficher = fen.afficher
+
+            def noter(message, *a, **k):
+                vus.append(message)
+                return vrai_afficher(message, *a, **k)
+
+            fen.afficher = noter
+            fen._demarrer_execution = lambda msgs, c, h, utiliser_cloud=False: appels.append(utiliser_cloud)
+
+            # 1. Bouton sans texte -> message clair, aucun appel LLM
+            QApplication.clipboard().clear()
+            fen.historique.clear()
+            fen.champ.clear()
+            fen.action_rapide("resumer", "Résumer", "SYS", "Résume :")
+            self.assertEqual(appels, [])
+            self.assertTrue(fen.ouvert)
+            self.assertEqual(fen.statut, "Aucun texte ciblé")
+
+            # 2. Texte complexe -> accord demande, rien ne part ni n'est decompte
+            fen.lancer("SYS", code_complexe, True)
+            self.assertEqual(fen.demande_en_attente["type"], "relais")
+            self.assertEqual(appels, [])
+            self.assertEqual(q.etat().rpd_utilise, 0)
+            self.assertIn("NVIDIA", vus[-1])
+            self.assertIn("enregistre", vus[-1])  # l'avertissement est affiche
+            fen.accepter_confirmation()
+            self.assertEqual(appels, [True])
+            self.assertEqual(q.etat().rpd_utilise, 1)
+
+            # 3. Refus -> Gemma en local, quota intact
+            fen.lancer("SYS", code_complexe, True)
+            fen.refuser_confirmation()
+            self.assertEqual(appels, [True, False])
+            self.assertEqual(q.etat().rpd_utilise, 1)
+            fen.close()
+
+        # 4. Quota du jour epuise -> mode local, sans proposition
+        with tempfile.TemporaryDirectory() as tmp:
+            q = routeur_nim.quota_defaut(Path(tmp) / "nim.json")
+            q.rpd_limite = 1
+            q.reserver_appel()
+            fen = self.gemma_mod.Gemma(quota=q)
+            fen.cle_nim = lambda: "nim-key"
+            appels = []
+            fen._demarrer_execution = lambda msgs, c, h, utiliser_cloud=False: appels.append(utiliser_cloud)
+            fen.lancer("SYS", code_complexe, True)
+            self.assertEqual(appels, [False])
+            self.assertIn("mode standard", fen._note_routage)
+            fen.close()
+
+    def test_donnees_personnelles_restees_en_local(self):
+        texte = ("Analyse cette architecture :\n```python\n"
+                 + "\n".join(f"def fn_{i}(x): return x + {i}" for i in range(12))
+                 + "\n```\nMon numéro de téléphone est le 06 12 34 56 78.")
+        with tempfile.TemporaryDirectory() as tmp:
+            q = routeur_nim.quota_defaut(Path(tmp) / "nim.json")
+            fen = self.gemma_mod.Gemma(quota=q)
+            fen.cle_nim = lambda: "nim-key"
+            appels = []
+            fen._demarrer_execution = lambda msgs, c, h, utiliser_cloud=False: appels.append(utiliser_cloud)
+            fen.lancer("SYS", texte, True)
+            # aucun envoi possible, meme apres acceptation
+            self.assertIsNone(fen.demande_en_attente)
+            self.assertEqual(appels, [False])
+            self.assertIn("Données personnelles", fen._note_routage)
+            self.assertEqual(q.etat().rpd_utilise, 0)
+            fen.close()
+
+    def test_rendu_graphique_offscreen(self):
+        md = maths_numworks.repondre("résous x^2 - 4 = 0")
+        vue = markdown_vue.Vue()
+        vue.resize(560, 420)
+        vue.regler_largeur(540)
+        vue.rendre(md)
+        self.assertTrue(any(isinstance(b, markdown_vue.BlocGraphique) for b in vue.blocs))
+        pix = vue.grab()
+        self.assertFalse(pix.isNull())
+
+    def test_ecran_demarrage_offscreen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            q = routeur_gemini.QuotaGemini(chemin=Path(tmp) / "q.json")
+            ecran = demarrage.EcranDemarrage(quota=q)
+            ecran._construire_widgets()
+            self.assertEqual(len(ecran.widgets_etapes), 4)
+            pix = ecran.grab()
+            self.assertFalse(pix.isNull())
+            ecran.close()
+
+    def test_bloc_carte_iframe_sans_boutons(self):
+        md = cartes.repondre("carte de Paris")
+        self.assertTrue(md.startswith("Voici votre carte de **Paris** :"))
+        self.assertNotIn("Ouvrir dans Google Maps", md)
+        blocs = markdown_vue.decouper(md)
+        map_spec = [b for b in blocs if b[0] == "map"][0]
+        carte_w = markdown_vue.BlocCarte()
+        self.assertFalse(hasattr(carte_w, "b_ouvrir"))
+        self.assertFalse(hasattr(carte_w, "b_toggle"))
+        captured = {}
+        fake_web = mock.MagicMock()
+        fake_web.setHtml.side_effect = lambda html_doc, base_url: captured.update({"html": html_doc, "base": base_url.toString()})
+        carte_w.vue_web = fake_web
+
+        # 1. Mode carte moderne par defaut (Leaflet local + Esri Plan/Satellite, zero Carto API key)
+        carte_w.maj(map_spec)
+        html_mod = captured.get("html", "")
+        self.assertNotIn("cartocdn", html_mod)
+        self.assertNotIn("unpkg.com", html_mod)
+        self.assertIn("World_Street_Map", html_mod)
+        self.assertIn("World_Imagery", html_mod)
+        self.assertIn("definirCouche", html_mod)
+        self.assertTrue(hasattr(carte_w, "b_couche"))
+        self.assertEqual(carte_w.b_couche.text(), "Satellite")
+        carte_w.basculer_couche()
+        self.assertEqual(carte_w.b_couche.text(), "Plan")
+
+        # 2. Mode Google Maps Embed API v1 si cle Maps presente
+        map_spec_v1 = ("map", {**map_spec[1], "embed_v1_url": "https://www.google.com/maps/embed/v1/place?key=TEST&q=Paris"})
+        carte_w.maj(map_spec_v1)
+        self.assertIn("<iframe ", captured.get("html", ""))
+        self.assertIn("maps/embed/v1/place", captured.get("html", ""))
+
+
+
+class TestPhrasesOrdinaires(unittest.TestCase):
+    def test_pas_de_maths_sur_du_francais(self):
+        for q in ("Quelle est la suite logique de ce projet ?",
+                  "Quelle est l'intégrale des œuvres de Victor Hugo ?"):
+            self.assertIsNone(maths_numworks.repondre(q), q)
+        self.assertIsNotNone(maths_numworks.repondre("dérivée de x^3"))
+
+    def test_pas_de_carte_sans_lieu(self):
+        for q in ("Comment aller mieux quand on est stressé ?",
+                  "Comment aller plus loin avec Python ?",
+                  "Trajet de vie : comment le raconter dans un CV ?"):
+            self.assertIsNone(cartes.analyser_demande(q), q)
+        for q in ("comment aller à Clisson", "itinéraire vers Nantes", "itinéraire Cholet"):
+            self.assertIsNotNone(cartes.analyser_demande(q), q)
+
+    def test_phrase_qui_commence_par_quitte(self):
+        self.assertIsNone(apps_controle.executer_demande(
+            "Quitte ou double, explique l'expression", dry_run=True))
+
+    def test_calcul_montre_la_question(self):
+        rep = maths_numworks.repondre("Combien font 2+2*3 ?")
+        self.assertIn("2+2 \\times 3", rep)
+        self.assertIn("**$8$**", rep)
+
+
+class TestCalculSepare(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_reponse(self):
+        calculateur = calcul.Calculateur()
+        try:
+            etat, rep = calculateur.calculer("dérivée de x^3", delai=60)
+            self.assertEqual(etat, "ok")
+            self.assertIn("3 x^{2}", rep)
+        finally:
+            calculateur.arreter()
+
+    def test_delai_et_annulation(self):
+        lent = [sys.executable, "-c", "import time; time.sleep(30)"]
+        calculateur = calcul.Calculateur(commande=lent)
+        try:
+            self.assertEqual(calculateur.calculer("x", delai=0.5)[0], "trop_long")
+            QTimer.singleShot(400, calculateur.annuler)
+            self.assertEqual(calculateur.calculer("x", delai=20)[0], "annule")
+        finally:
+            calculateur.arreter()
+
+
+class TestCorpus(unittest.TestCase):
+    """Chaque phrase du corpus doit arriver au bon outil."""
+
+    def test_aiguillage(self):
+        ecarts = []
+        lignes = Path(ROOT / "tests_corpus.tsv").read_text(encoding="utf-8").splitlines()
+        cas = [l.split("\t", 1) for l in lignes if l and not l.startswith("#")]
+        self.assertGreaterEqual(len(cas), 100)
+
+        def calculer(q):
+            return "ok", maths_numworks.repondre(q)
+
+        with patch.object(apps_controle, "resoudre_ouverture", return_value=(None, "")), \
+                patch.object(apps_controle.psutil, "process_iter", return_value=[]):
+            for attendu, phrase in cas:
+                obtenu = routage.aiguiller(phrase, calculer, lambda d, v: (1.1, "2026-12-11"),
+                                           simuler=True).outil
+                if obtenu != attendu:
+                    ecarts.append(f"{phrase!r} : {attendu} attendu, {obtenu} obtenu")
+        self.assertEqual(ecarts, [], "\n" + "\n".join(ecarts))
+
+
+class TestDevises(unittest.TestCase):
+    def test_conversion_et_panne(self):
+        self.assertEqual(devises.analyser("1 000 euros en dollars"), (1000.0, "EUR", "USD"))
+        self.assertIn("**110 $ US**", devises.rediger(100, "EUR", "USD", (1.1, "2026-12-11")))
+        self.assertIn("11/12/2026", devises.rediger(100, "EUR", "USD", (1.1, "2026-12-11")))
+        self.assertIn("ne pas l'inventer", devises.rediger(100, "EUR", "USD", None))
+
+
+class TestGardeFous(unittest.TestCase):
+    def test_mots_entiers(self):
+        for q in ("pourquoi le ciel est bleu ?", "traduis bonjour",
+                  "l'électricité c'est quoi", "ouvre la parenthèse"):
+            self.assertFalse(routeur_gemini.capacite_locale_insuffisante(q)[0], q)
+        self.assertTrue(routeur_gemini.capacite_locale_insuffisante("refactorise ce code python")[0])
+
+    def test_aucune_note_vers_le_cloud(self):
+        msgs = [
+            {"role": "system", "content": memoire_obsidian.ENTETE_CONTEXTE + " : secret"},
+            {"role": "user", "content": "et pour 5 ?\n\n(On reprend la question precedente « x » "
+                                        "dont la reponse etait : secret)"},
+        ]
+        self.assertEqual(memoire_obsidian.sans_notes(msgs), [{"role": "user", "content": "et pour 5 ?"}])
+
+    def test_calculs_demesures(self):
+        for q in ("combien font 9^9^9", "2**1000000", "factorial(10^7)", "100000!"):
+            self.assertTrue(securite.calcul_demesure(q), q)
+        for q in ("2^10", "résous x^2 = 4", "5!", "quelle histoire !"):
+            self.assertFalse(securite.calcul_demesure(q), q)
+
+    def test_blocs_du_modele_neutralises(self):
+        texte = securite.neutraliser_blocs('```gemma-map\n{"titre": "x"}\n```')
+        self.assertNotIn("map", [m[0] for m in markdown_vue.decouper(texte)])
+
+    def test_jour_pacifique(self):
+        def t(*d):
+            return datetime.datetime(*d, tzinfo=datetime.timezone.utc).timestamp()
+        self.assertEqual(securite.jour_pacifique(t(2026, 12, 13, 7, 59)), "2026-12-12")
+        self.assertEqual(securite.jour_pacifique(t(2026, 12, 13, 8, 0)), "2026-12-13")
+        self.assertEqual(securite.jour_pacifique(t(2026, 7, 1, 7, 0)), "2026-07-01")
+
+    def test_nom_partiel_ne_ferme_rien(self):
+        proc = mock.Mock(info={"pid": 4321, "name": "notepad++.exe", "cmdline": []})
+        with mock.patch.object(apps_controle.psutil, "process_iter", return_value=[proc]):
+            candidats, _, _ = apps_controle._collecter_processus_fermeture("note")
+        self.assertEqual(candidats, [])
+
+    def test_phrase_ordinaire_laissee_au_modele(self):
+        with mock.patch.object(apps_controle, "resoudre_ouverture", return_value=(None, "")):
+            self.assertIsNone(apps_controle.executer_demande("lance une recherche sur Mars"))
+
+class TestRendu(unittest.TestCase):
+    def test_formules_en_blocs(self):
+        md = maths_numworks.repondre("résous x^2 - 5x + 6 = 0")
+        self.assertIn("formule", [m[0] for m in markdown_vue.decouper(md)])
+        mat = markdown_vue.decouper(maths_numworks.repondre("matrice [[1, 2], [3, 4]]"))
+        self.assertNotIn("table", [m[0] for m in mat])
+
+    def test_composition(self):
+        app = QApplication.instance() or QApplication([])
+        bloc = formules.BlocFormule(markdown_vue._LATEX_SYMBOLES, "#000000")
+        bloc.maj(("formule", r"x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a} = \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}"))
+        self.assertGreater(bloc.hauteur(560), 30)
+        self.assertGreater(len(bloc.lignes), 0)
+        self.assertGreater(bloc.hauteur(150), bloc.TAILLE)
+        for casse in (r"\frac{", "{{{{", r"\begin{pmatrix} 1", "^", "{" * 500):
+            bloc.maj(("formule", casse))
+            bloc.hauteur(300)
+
+    def test_carte_sans_reseau(self):
+        app = QApplication.instance() or QApplication([])
+        carte = markdown_vue.BlocCarte()
+        carte._assurer_web = lambda: False
+        carte.maj(markdown_vue.decouper(cartes.repondre("itinéraire de Nantes à Paris"))[-1])
+        self.assertTrue(carte.erreur)
+
+
+class TestCorrectifs(unittest.TestCase):
+    def test_arithmetique_sans_faux_positifs(self):
+        for q in ("Qui était Premier ministre en 2020 ?", "le premier homme sur la lune en 1969",
+                  "le facteur passe à 15 heures", "c'est quoi le facteur 50 d'une crème solaire"):
+            self.assertIsNone(maths_numworks._calculer_arithmetique(q), q)
+        rep = maths_numworks._calculer_arithmetique
+        self.assertIn("**6**", rep("PGCD de 12, 18 et 24"))
+        self.assertIn("**60**", rep("ppcm de 4, 6 et 10"))
+        self.assertIn("2, 3, 5, 7, 11, 13, 17, 19, 23, 29", rep("donne les 10 premiers nombres premiers"))
+        self.assertIn("est un nombre premier", rep("17 est-il un nombre premier ?"))
+
+    def test_formules_generees_bien_formees(self):
+        for q in ("étude de f(x) = (x^2-4)/(x-1)", "dérivée de 1/(x+1)^2", "dérivée de ln(x^2+1)",
+                  "intégrale de 1/(x+1) de 0 à 1", "limite de (x^2-1)/(x-1) quand x tend vers 1"):
+            for formule in re.findall(r"\$\$(.+?)\$\$", maths_numworks.repondre(q) or "", re.S):
+                niveau = 0
+                for car in formule:
+                    niveau += {"{": 1, "}": -1}.get(car, 0)
+                    self.assertGreaterEqual(niveau, 0, formule)
+                self.assertEqual(niveau, 0, formule)
+
+    def test_historique_personnel_reste_local(self):
+        messages = [
+            {"role": "system", "content": "consigne"},
+            {"role": "user", "content": "j'habite 12 rue des Lilas, où aller courir ?"},
+            {"role": "assistant", "content": "Près de chez toi, au parc."},
+            {"role": "user", "content": "c'est quoi une dérivée ?"},
+            {"role": "assistant", "content": "Une pente."},
+            {"role": "user", "content": "démontre le théorème"},
+        ]
+        envoye = [m["content"] for m in filtre_sensible.epurer(messages)]
+        self.assertEqual(envoye, ["consigne", "c'est quoi une dérivée ?", "Une pente.", "démontre le théorème"])
+
+    def test_demarrage_dechiffre_la_cle(self):
+        source = Path(demarrage.__file__).read_text(encoding="utf-8")
+        self.assertIn('securite.reveler(str(self.reglages.value("nim_api_key"', source)
+        self.assertIn('setValue("nim_api_key", securite.proteger(', source)
+
+
+class TestModeEnLigne(unittest.TestCase):
+    """Defaut : gros modele ; local pour le simple et le personnel ; solveur d'abord."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        cls.gemma_mod = charger_gemma_module()
+
+    def fenetre(self, tmp, mode="auto", avis=True):
+        q = routeur_nim.quota_defaut(Path(tmp) / "nim.json")
+        fen = self.gemma_mod.Gemma(quota=q)
+        fen.cle_nim = lambda: "nim-key"
+        fen.mode_en_ligne, fen.avis_en_ligne = mode, avis
+        fen.historique.clear()
+        fen.appels = []
+        fen._demarrer_execution = (
+            lambda msgs, c, h, utiliser_cloud=False: fen.appels.append((utiliser_cloud, msgs)))
+        return fen, q
+
+    def test_salutations_et_bavardage_restent_locaux(self):
+        import en_ligne
+        for phrase in ("Bonjour", "bonjour !", "Salut Gemma", "merci beaucoup", "ça va ?",
+                       "Comment vas-tu ?", "qui es-tu ?", "au revoir", "ok merci"):
+            self.assertTrue(en_ligne.est_simple(phrase), phrase)
+        for phrase in ("Bonjour, explique-moi la photosynthèse",
+                       "Merci, mais peux-tu détailler le point 3 ?",
+                       "écris un poème sur la mer", "pourquoi le ciel est bleu"):
+            self.assertFalse(en_ligne.est_simple(phrase), phrase)
+
+    def test_decision(self):
+        import en_ligne
+
+        class Etat:
+            disponible, raison_blocage = True, ""
+
+        class Plein:
+            disponible, raison_blocage = False, "Quota atteint"
+
+        g = "explique la photosynthèse"
+        self.assertEqual(en_ligne.decider(g, quota=Etat())[0], "en_ligne")
+        self.assertEqual(en_ligne.decider(g, "demander", quota=Etat())[0], "demander")
+        self.assertEqual(en_ligne.decider(g, "jamais", quota=Etat())[0], "local")
+        self.assertEqual(en_ligne.decider("bonjour", quota=Etat())[0], "local")
+        self.assertEqual(en_ligne.decider(g, forcer_local=True, quota=Etat())[0], "local")
+        self.assertEqual(en_ligne.decider(g, cle=False)[0], "local")
+        self.assertEqual(en_ligne.decider(g, cle_refusee=True)[0], "local")
+        self.assertEqual(en_ligne.decider(g, quota=Plein())[0], "local")
+        self.assertEqual(en_ligne.decider(g, externe=True, quota=Etat())[0], "demander")
+        action, raison = en_ligne.decider("mon numéro est le 06 12 34 56 78", quota=Etat())
+        self.assertEqual(action, "local")
+        self.assertIn("Données personnelles", raison)
+        self.assertEqual(en_ligne.decider(
+            g, texte_supplementaire="contact : a.b@example.com", quota=Etat())[0], "local")
+
+    def test_mots_prives(self):
+        try:
+            filtre_sensible.regler_mots_prives(["Projet Phoenix", "Dupont"])
+            self.assertTrue(filtre_sensible.detecter("où en est le projet phoenix ?")[0])
+            self.assertTrue(filtre_sensible.detecter("un mail pour M. Dupont")[0])
+            self.assertFalse(filtre_sensible.detecter("le phénix est un oiseau")[0])
+            self.assertFalse(filtre_sensible.detecter("Dupontel joue bien")[0])
+        finally:
+            filtre_sensible.regler_mots_prives([])
+        self.assertFalse(filtre_sensible.detecter("projet phoenix")[0])
+
+    def test_defaut_automatique_envoie_en_ligne(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, q = self.fenetre(tmp)
+            fen.lancer("SYS", "bonjour", True)
+            self.assertEqual([c for c, _ in fen.appels], [False])
+            self.assertIn("simple", fen._note_routage)
+            self.assertEqual(q.etat().rpd_utilise, 0)
+            fen.appels.clear()
+            fen.lancer(self.gemma_mod.SYSTEM, "explique la photosynthèse aux enfants", True)
+            self.assertEqual([c for c, _ in fen.appels], [True])
+            self.assertIsNone(fen.demande_en_attente)
+            self.assertEqual(q.etat().rpd_utilise, 1)
+            self.assertTrue(fen._note_routage.startswith("En ligne"))
+            envoi = fen.appels[0][1]
+            self.assertIn("Date du jour", envoi[0]["content"])
+            self.assertNotIn("phrases courtes", envoi[0]["content"])
+            fen.close()
+
+    def test_personnel_et_local_force_ne_partent_pas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, q = self.fenetre(tmp)
+            fen.lancer("SYS", "j'habite 12 rue des Lilas, où courir ?", True)
+            fen.lancer("SYS", "/local explique la photosynthèse", True)
+            self.assertEqual([c for c, _ in fen.appels], [False, False])
+            self.assertEqual(fen.demande[1], "/local explique la photosynthèse")
+            self.assertEqual(q.etat().rpd_utilise, 0)
+            fen.mode_en_ligne = "jamais"
+            fen.lancer("SYS", "explique la photosynthèse", True)
+            self.assertEqual([c for c, _ in fen.appels][-1], False)
+            fen.close()
+
+    def test_maths_passent_par_le_solveur(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, q = self.fenetre(tmp)
+            fen.fini = lambda *a, **k: None
+            fen.lancer("SYS", "résous x^2 - 4 = 0", True)
+            self.assertEqual(fen.appels, [])
+            self.assertEqual(fen._outil, "maths")
+            self.assertEqual(q.etat().rpd_utilise, 0)
+            fen.close()
+
+    def test_avis_unique_puis_automatique(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, q = self.fenetre(tmp, avis=False)
+            fen.lancer(self.gemma_mod.SYSTEM, "explique la photosynthèse", True)
+            self.assertEqual(fen.demande_en_attente["type"], "relais")
+            self.assertTrue(fen.demande_en_attente["avis"])
+            self.assertEqual(fen.appels, [])
+            fen.accepter_confirmation()
+            self.assertTrue(fen.avis_en_ligne)
+            self.assertEqual([c for c, _ in fen.appels], [True])
+            fen.close()
+
+    def test_mode_demander_et_texte_externe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, q = self.fenetre(tmp, mode="demander")
+            fen.lancer(self.gemma_mod.SYSTEM, "explique la photosynthèse", True)
+            self.assertEqual(fen.demande_en_attente["type"], "relais")
+            fen.refuser_confirmation()
+            self.assertEqual([c for c, _ in fen.appels], [False])
+            self.assertEqual(fen.appels[0][1][0]["content"], self.gemma_mod.SYSTEM)
+            fen.close()
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, q = self.fenetre(tmp, mode="auto")
+            fen.lancer("CORRIGE", "Corrige ce texte :\n\nbonjour tout le monde", False,
+                       texte_analyse="bonjour tout le monde")
+            self.assertEqual(fen.demande_en_attente["type"], "relais")
+            self.assertEqual(fen.appels, [])
+            fen.close()
+
+    def test_historique_en_ligne_filtre(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = self.fenetre(tmp)
+            fen.historique += [
+                {"role": "user", "prive": False, "content": "c'est quoi une dérivée ?"},
+                {"role": "assistant", "prive": False, "content": "Une pente."},
+                {"role": "user", "prive": True, "content": "/local secret de famille"},
+                {"role": "assistant", "prive": True, "content": "Noté."},
+            ]
+            msgs = fen._messages_en_ligne(self.gemma_mod.SYSTEM, "et une intégrale ?", True)
+            contenus = [m["content"] for m in msgs]
+            self.assertIn("Une pente.", contenus)
+            self.assertNotIn("Noté.", contenus)
+            self.assertFalse(any("secret" in c for c in contenus))
+            self.assertEqual(contenus[-1], "et une intégrale ?")
+            self.assertTrue(all(set(m) == {"role", "content"} for m in msgs))
+            fen.close()
+
+    def test_web_et_export(self):
+        base = [{"role": "system", "content": "S"}, {"role": "user", "content": "q"}]
+        msgs = web.messages_en_ligne(
+            "q", [{"titre": "Site", "extrait": "info"}], base)
+        self.assertEqual(msgs[0], base[0])
+        self.assertIn("Site : info", msgs[-1]["content"])
+        self.assertIn("nomme les sources", msgs[-1]["content"])
+        import export_md
+        md = export_md.rediger([
+            {"role": "user", "content": "/local salut"},
+            {"role": "assistant", "content": "Bonjour !"}],
+            datetime.datetime(2026, 12, 15, 10, 30))
+        self.assertIn("## Toi\n\nsalut", md)
+        self.assertIn("### Gemma\n\nBonjour !", md)
+        self.assertIn("15/12/2026 10:30", md)
+        self.assertEqual(export_md.nom_fichier(datetime.datetime(2026, 12, 15)),
+                         "Conversation Gemma 2026-12-15.md")
+
+
+class TestMiseAJour(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        cls.gemma_mod = charger_gemma_module()
+
+    @staticmethod
+    def archive(fichiers, racine="Simonc44-gemma-abc123/"):
+        import zipfile
+        flux = io.BytesIO()
+        with zipfile.ZipFile(flux, "w") as z:
+            for nom, contenu in fichiers.items():
+                z.writestr(racine + nom, contenu)
+        return flux.getvalue()
+
+    def test_comparaison_de_versions(self):
+        import mise_a_jour as mj
+        self.assertTrue(mj.est_plus_recente("v1.2", "1.1"))
+        self.assertTrue(mj.est_plus_recente("1.10", "1.9"))
+        self.assertTrue(mj.est_plus_recente("2.0", "1.9.9"))
+        self.assertFalse(mj.est_plus_recente("v1.1", "1.1"))
+        self.assertFalse(mj.est_plus_recente("1.0", "1.1.0"))
+        info = {"version": "v1.2", "zip": "https://api.github.com/x"}
+        self.assertEqual(mj.verifier("a/b", "1.1", lambda d: info), info)
+        self.assertIsNone(mj.verifier("a/b", "1.2", lambda d: info))
+        self.assertIsNone(mj.verifier("a/b", "1.1", lambda d: None))
+
+    def test_hotes_et_installation(self):
+        import mise_a_jour as mj
+        self.assertTrue(mj.hote_autorise("https://api.github.com/repos/a/b/zipball/v1"))
+        self.assertTrue(mj.hote_autorise("https://codeload.github.com/a/b/zip/v1"))
+        for mauvais in ("http://api.github.com/x", "https://evil.example/x",
+                        "https://github.com.evil.example/x", "file:///etc/passwd"):
+            self.assertFalse(mj.hote_autorise(mauvais), mauvais)
+        with tempfile.TemporaryDirectory() as tmp:
+            dossier = Path(tmp)
+            (dossier / "Memoire").mkdir()
+            (dossier / "Memoire" / "note.md").write_text("mes notes", encoding="utf-8")
+            (dossier / ".env").write_text("NVIDIA_API_KEY=secret", encoding="utf-8")
+            (dossier / "gemma.pyw").write_text("ancien", encoding="utf-8")
+            (dossier / "requirements.txt").write_text("a\n", encoding="utf-8")
+            octets = self.archive({
+                "gemma.pyw": "nouveau", "outils.py": "x = 1", "requirements.txt": "a\nb\n",
+                "Memoire/note.md": "ECRASE", ".env": "ECRASE", "x.exe": "binaire",
+                "Memoire/.memoire.db": "ECRASE", "fonts/F.ttf": "police"})
+            res = mj.installer({"zip": "https://api.github.com/z", "version": "v1.2"},
+                               dossier, lambda url: octets)
+            self.assertEqual((dossier / "gemma.pyw").read_text(), "nouveau")
+            self.assertEqual((dossier / "outils.py").read_text(), "x = 1")
+            self.assertEqual((dossier / "Memoire" / "note.md").read_text(encoding="utf-8"), "mes notes")
+            self.assertIn("secret", (dossier / ".env").read_text())
+            self.assertFalse((dossier / "x.exe").exists())
+            self.assertTrue(res["dependances"])
+            copie = list(dossier.glob(".sauvegarde/*/gemma.pyw"))
+            self.assertEqual(len(copie), 1)
+            self.assertEqual(copie[0].read_text(), "ancien")
+            self.assertEqual(res["fichiers"], 4)  # gemma.pyw, outils.py, requirements, police
+
+    def test_archives_refusees(self):
+        import mise_a_jour as mj
+        with tempfile.TemporaryDirectory() as tmp:
+            for octets in (
+                    self.archive({"outils.py": "x"}),                    # pas de gemma.pyw
+                    self.archive({"gemma.pyw": "x", "../evil.py": "x"}),  # remontee de dossier
+                    b"pas une archive"):
+                with self.assertRaises(mj.ErreurMiseAJour):
+                    mj.appliquer(octets, Path(tmp), Path(tmp) / "sv")
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], [])
+
+    def test_bouton_dans_la_fenetre(self):
+        import mise_a_jour as mj
+        with tempfile.TemporaryDirectory() as tmp:
+            fen = self.gemma_mod.Gemma(quota=routeur_nim.quota_defaut(Path(tmp) / "q.json"))
+            fen.show()
+            info = {"version": "v9.9", "notes": "Nouveautés", "zip": "https://api.github.com/z",
+                    "titre": "v9.9", "page": ""}
+            fen._maj_trouvee(info, None, manuel=True)
+            self.assertEqual(fen.demande_en_attente["type"], "maj")
+            self.assertIn("v9.9", fen.demande_en_attente["texte"])
+            self.assertEqual(fen.statut, "Mise à jour disponible")
+            self.assertFalse(fen.b_confirmer.isHidden())
+            self.assertEqual(fen.b_confirmer.text(), "Mettre à jour")
+            self.assertTrue(fen.b_voir.isHidden())
+            appels = []
+            with mock.patch.object(mj, "installer", lambda i, d: appels.append(i["version"]) or
+                                   {"version": "v9.9", "fichiers": 3, "sauvegarde": "", "dependances": False}):
+                fen.accepter_confirmation()
+                t = time.time()
+                while not appels and time.time() - t < 3:
+                    self.app.processEvents()
+                    time.sleep(0.02)
+                for _ in range(30):
+                    self.app.processEvents()
+                    time.sleep(0.02)
+            self.assertEqual(appels, ["v9.9"])
+            self.assertIn("installée", fen.recu)
+            self.assertIsNone(fen._maj_info)
+            fen._maj_trouvee(info, None, manuel=True)  # « Plus tard » : plus de relance auto
+            fen.refuser_confirmation()
+            self.assertIsNone(fen.demande_en_attente)
+            fen.close()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

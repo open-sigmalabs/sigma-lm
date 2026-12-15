@@ -1,0 +1,7 @@
+PySide6>=6.7
+pygments>=2.17
+ddgs>=9
+sympy>=1.13
+numpy>=1.26
+psutil>=5.9
+cryptography>=48

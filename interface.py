@@ -1,0 +1,256 @@
+"""Couleurs, dimensions et petits widgets de la barre."""
+import ctypes
+import sys
+from PySide6.QtCore import (
+    QAbstractNativeEventFilter,
+    QPointF,
+    QRectF,
+    QVariantAnimation,
+    Qt,
+)
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QPainter,
+    QPainterPath,
+    QPen,
+)
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QFrame,
+    QPlainTextEdit,
+)
+from pathlib import (
+    Path,
+)
+
+from theme import (
+    c,
+)
+
+
+LIGNES_MAX = 6  # hauteur maximale du champ de saisie
+
+
+DOSSIER = Path(__file__).resolve().parent
+
+
+POLICE = "Google Sans"
+
+
+FOND = c("#ffffff")
+
+
+BORD = c("#e3e6ea")
+
+
+TEXTE = c("#1f1f1f")
+
+
+DOUX = c("#747775")
+
+
+GRIS = c("#f0f2f5")
+
+
+BLEU = c("#3186ff")
+
+
+BLEU_PALE = c("#d3e3fd")
+
+
+ROUGE = c("#b3261e")
+
+
+ROUGE_FOND = c("#fce8e6")
+
+
+LARGEUR = 620          # largeur des cartes
+
+
+MARGE = 18             # place pour l'ombre
+
+
+H_BARRE = 72
+
+
+ECART = 10
+
+
+RAYON = 36             # arrondi des cartes
+
+
+H_MIN, H_MAX = 120, 540
+
+
+def arrondir(menu):
+    """Fond transparent pour que les coins du menu soient vraiment ronds."""
+    menu.setWindowFlag(Qt.FramelessWindowHint)
+    menu.setWindowFlag(Qt.NoDropShadowWindowHint)
+    menu.setAttribute(Qt.WA_TranslucentBackground)
+
+
+def melange(a, b, t):
+    a, b = QColor(a), QColor(b)
+    return QColor.fromRgbF(
+        a.redF() + (b.redF() - a.redF()) * t,
+        a.greenF() + (b.greenF() - a.greenF()) * t,
+        a.blueF() + (b.blueF() - a.blueF()) * t,
+    )
+
+
+class Bouton(QAbstractButton):
+    """Bouton rond ou pilule, avec survol anime et effet d'appui."""
+
+    def __init__(self, parent, icone, texte="", fond=GRIS, fond_survol=c("#e2e6ec"),
+                 encre=DOUX, encre_survol=TEXTE):
+        super().__init__(parent)
+        self.icone = icone
+        self.couleurs = (fond, fond_survol, encre, encre_survol)
+        self.survol = 0.0
+        self.setText(texte)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.anim = QVariantAnimation(self, duration=140)
+        self.anim.valueChanged.connect(self.avancer)
+
+    def avancer(self, v):
+        self.survol = v
+        self.update()
+
+    def animer(self, cible):
+        self.anim.stop()
+        self.anim.setStartValue(float(self.survol))
+        self.anim.setEndValue(float(cible))
+        self.anim.start()
+
+    def enterEvent(self, e):
+        self.animer(1)
+
+    def leaveEvent(self, e):
+        self.animer(0)
+
+    def paintEvent(self, e):
+        fond, fond_s, encre, encre_s = self.couleurs
+        t = self.survol if self.isEnabled() else 0
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        if self.isDown():
+            r.adjust(1.5, 1.5, -1.5, -1.5)
+        p.setPen(Qt.NoPen)
+        p.setBrush(melange(fond, fond_s, t))
+        p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+
+        couleur = melange(encre, encre_s, t)
+        c = r.center()
+        if self.text():
+            c = QPointF(r.left() + 20, c.y())
+            f = QFont(POLICE)
+            f.setPixelSize(13)
+            f.setBold(True)
+            p.setFont(f)
+            p.setPen(couleur)
+            p.drawText(r.adjusted(34, 0, -8, 0), Qt.AlignVCenter, self.text())
+        self.dessiner_icone(p, c, couleur)
+
+    def dessiner_icone(self, p, c, couleur):
+        x, y = c.x(), c.y()
+        p.setPen(QPen(couleur, 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setBrush(Qt.NoBrush)
+        if self.icone == "envoyer":        # fleche vers le haut
+            p.drawLine(QPointF(x, y + 7), QPointF(x, y - 7))
+            p.drawLine(QPointF(x - 6, y - 1), QPointF(x, y - 7))
+            p.drawLine(QPointF(x + 6, y - 1), QPointF(x, y - 7))
+        elif self.icone == "stop":
+            p.setPen(Qt.NoPen)
+            p.setBrush(couleur)
+            p.drawRoundedRect(QRectF(x - 6, y - 6, 12, 12), 3.5, 3.5)
+        elif self.icone == "fermer":
+            p.drawLine(QPointF(x - 5, y - 5), QPointF(x + 5, y + 5))
+            p.drawLine(QPointF(x + 5, y - 5), QPointF(x - 5, y + 5))
+        elif self.icone == "copier":
+            p.drawRoundedRect(QRectF(x - 2, y - 2, 9, 9), 2.5, 2.5)
+            chemin = QPainterPath(QPointF(x - 5, y + 3))
+            chemin.lineTo(x - 5, y - 5)
+            chemin.lineTo(x + 3, y - 5)
+            p.drawPath(chemin)
+        elif self.icone == "nouveau":      # plus
+            p.drawLine(QPointF(x - 6, y), QPointF(x + 6, y))
+            p.drawLine(QPointF(x, y - 6), QPointF(x, y + 6))
+        elif self.icone == "resumer":
+            for dy, fin in ((-5, 6), (0, 6), (5, 1)):
+                p.drawLine(QPointF(x - 6, y + dy), QPointF(x + fin, y + dy))
+        elif self.icone == "traduire":     # deux fleches opposees
+            for dy, sens in ((-3, 1), (4, -1)):
+                p.drawLine(QPointF(x - 6, y + dy), QPointF(x + 6, y + dy))
+                for k in (-3, 3):
+                    p.drawLine(QPointF(x + 6 * sens, y + dy),
+                               QPointF(x + 3 * sens, y + dy + k))
+        elif self.icone == "refaire":      # fleche circulaire
+            p.drawArc(QRectF(x - 6, y - 6, 12, 12), 60 * 16, 290 * 16)
+            p.drawLine(QPointF(x + 3, y - 5), QPointF(x + 7, y - 5))
+            p.drawLine(QPointF(x + 3, y - 5), QPointF(x + 3, y - 9))
+        elif self.icone == "ok":
+            chemin = QPainterPath(QPointF(x - 6, y))
+            chemin.lineTo(x - 2, y + 4)
+            chemin.lineTo(x + 6, y - 5)
+            p.drawPath(chemin)
+
+
+class Saisie(QPlainTextEdit):
+    """Champ multiligne : Entree envoie, Maj+Entree va a la ligne."""
+
+    def __init__(self, parent, envoyer, rappeler):
+        super().__init__(parent)
+        self.envoyer, self.rappeler = envoyer, rappeler
+        self.setPlaceholderText("Demande à Gemma")
+        self.setFrameShape(QFrame.NoFrame)
+        self.setTabChangesFocus(True)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.document().setDocumentMargin(2)
+        self.setStyleSheet(c(
+            "QPlainTextEdit { background: transparent; color: %s; "
+            "font-size: 17px; selection-background-color: %s; "
+            "selection-color: %s; }" % (TEXTE, BLEU_PALE, TEXTE)))
+
+    def text(self):
+        return self.toPlainText()
+
+    def setText(self, texte):
+        self.setPlainText(texte)
+        self.moveCursor(self.textCursor().MoveOperation.End)
+
+    def lignes(self):
+        return max(1, int(self.document().size().height()))
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Return, Qt.Key_Enter):
+            if e.modifiers() & Qt.ShiftModifier:
+                self.insertPlainText("\n")
+            else:
+                self.envoyer()
+        elif e.key() == Qt.Key_Up and not self.text():
+            self.rappeler()
+        else:
+            super().keyPressEvent(e)
+
+
+class Raccourci(QAbstractNativeEventFilter):
+    """Ctrl+Alt+G, valable dans toutes les applications (Windows)."""
+
+    def __init__(self, action):
+        super().__init__()
+        self.action = action
+        # MOD_ALT | MOD_CONTROL | MOD_NOREPEAT
+        self.actif = sys.platform == "win32" and bool(
+            ctypes.windll.user32.RegisterHotKey(None, 1, 0x4003, ord("G")))
+
+    def nativeEventFilter(self, genre, message):
+        if self.actif:
+            from ctypes import wintypes
+            msg = wintypes.MSG.from_address(int(message))
+            if msg.message == 0x0312 and msg.wParam == 1:  # WM_HOTKEY
+                self.action()
+                return True, 0
+        return False, 0

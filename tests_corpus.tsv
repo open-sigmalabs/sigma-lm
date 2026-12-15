@@ -1,0 +1,102 @@
+# attendu puis tabulation puis phrase. Ajouter ici toute phrase mal aiguillée avant de corriger.
+carte	itinéraire de Nantes à Paris à vélo
+carte	itinéraire vers Nantes
+carte	itinéraire Cholet
+carte	comment aller à Clisson
+carte	comment aller au Mont-Saint-Michel
+carte	trajet de Cholet à Angers en voiture
+carte	distance entre Nantes et Rennes
+carte	Nantes -> Bordeaux
+carte	carte de la Vendée
+carte	montre-moi la carte de Lyon
+carte	où est Clisson ?
+carte	où se trouve La Rochelle
+carte	restaurants près de Clisson
+carte	boulangerie à Vertou
+carte	trouve-moi un hôtel à La Baule
+carte	pharmacie autour de Montaigu
+carte	restaurant italien près de moi
+carte	je veux aller à Marseille depuis Paris
+devise	100 euros en dollars
+devise	convertis 250 $ en euros
+devise	combien font 30 livres sterling en euros
+devise	combien de yens pour 50 euros ?
+devise	1 000 euros en francs suisses
+maths	dérivée de x^3
+maths	résous 2x+3=7
+maths	résous x^2 - 4 = 0
+maths	intégrale de x^2 de 0 à 3
+maths	limite de sin(x)/x en 0
+maths	étude de f(x) = x^2 - 1
+maths	Combien font 2+2*3 ?
+maths	racine carrée de 25
+maths	factorise x^2 - 5x + 6
+maths	développe (x+1)^3
+maths	PGCD de 48 et 18
+maths	17 est-il un nombre premier ?
+maths	décompose 360 en facteurs premiers
+maths	matrice [[1, 2], [3, 4]]
+maths	statistiques [10, 12, 14, 16, 18]
+maths	les diviseurs de 36
+maths	donne les 10 premiers nombres premiers
+outils	20% de 150
+outils	convertis 10 km en miles
+outils	Quel jour sommes-nous ?
+probleme	Un train roule à 100 km/h pendant 2h30, quelle distance ?
+refus	calcule 2^100000000
+refus	factorielle de 100000
+app	ouvre la calculatrice
+app	ferme bloc-notes
+app	lance firefox
+modele	Bonjour, comment vas-tu ?
+modele	Explique-moi la photosynthèse
+modele	Quelle est la limite de vitesse sur autoroute ?
+modele	Raconte-moi la suite de l'histoire
+modele	Quelle est la suite logique de ce projet ?
+modele	C'est quoi la moyenne d'âge en France ?
+modele	Comment aller mieux quand on est stressé ?
+modele	Comment aller plus loin avec Python ?
+modele	Comment aller à la ligne en Python ?
+modele	Je vais de surprise en surprise
+modele	Trajet de vie : comment le raconter dans un CV ?
+modele	Où se trouve le bouton de mise à jour ?
+modele	où est mon fichier ?
+modele	Quelle est l'intégrale des œuvres de Victor Hugo ?
+modele	Écris une lettre pour résoudre un conflit avec mon voisin
+modele	La matrice est un bon film ?
+modele	Quel est le produit phare d'Apple ?
+modele	Quelle heure est-il à Tokyo ?
+modele	Ouvre les yeux sur ce problème
+modele	Ferme la porte en partant, traduis en anglais
+modele	Lance une idée de cadeau
+modele	Arrête de me tutoyer
+modele	Quitte ou double, explique l'expression
+modele	Lance une recherche sur la planète Mars
+modele	Le prix a baissé de 20% puis augmenté de 20%, quel est le résultat ?
+modele	Qui était Premier ministre en 2020 ?
+modele	le premier homme sur la lune en 1969
+modele	le facteur passe à 15 heures
+modele	c'est quoi le facteur 50 d'une crème solaire
+modele	Le restaurant à Paris était excellent, écris un avis
+modele	Recommande un restaurant pour un anniversaire
+modele	J'ai dépensé 100 euros en livres
+modele	Pourquoi le dollar baisse par rapport à l'euro ?
+modele	Explique la dérivée d'une fonction
+modele	C'est quoi une intégrale ?
+modele	Comment résoudre une équation du second degré ?
+modele	Résume ce texte sur la suite de Fibonacci
+modele	Donne-moi des idées de repas
+modele	Calcule-moi un programme de révision
+modele	Quelle est la différence entre une liste et un tuple ?
+modele	Traduis « la carte de visite » en anglais
+modele	Fais-moi un plan de dissertation sur la liberté
+modele	Quel est le plan de la semaine ?
+modele	La limite entre humour et moquerie
+modele	Ce film a une suite ?
+modele	Mon équation personnelle du bonheur
+modele	Quelle route prendre dans la vie ?
+modele	Le chemin de fer a été inventé quand ?
+modele	La durée de vie d'une batterie
+modele	Combien de temps pour apprendre le piano ?
+modele	Quelle est la distance entre la théorie et la pratique ?
+modele	situe cet événement dans l'histoire

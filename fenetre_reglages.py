@@ -1,0 +1,305 @@
+"""Menu et reglages de la fenetre (cle, modeles, statut, demarrage)."""
+import json
+import sys
+import urllib.request
+from PySide6.QtGui import (
+    QActionGroup,
+    QCursor,
+)
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QInputDialog,
+    QLineEdit,
+    QMenu,
+)
+from pathlib import (
+    Path,
+)
+
+import demarrage
+import en_fond
+import en_ligne
+import export_md
+import filtre_sensible
+import routeur_nim
+import securite
+from config import (
+    ACTIONS,
+    URL,
+)
+from interface import (
+    DOSSIER,
+    DOUX,
+    arrondir,
+)
+from theme import (
+    c,
+)
+
+
+def modeles_disponibles():
+    """Modeles proposes par le serveur local (vide s'il est arrete)."""
+    try:
+        adresse = URL.rsplit("/chat/", 1)[0] + "/models"
+        with urllib.request.urlopen(adresse, timeout=1.5) as r:
+            return [m["id"] for m in json.load(r)["data"]
+                    if "embed" not in m["id"].lower()]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def commande_demarrage():
+    pythonw = Path(sys.executable).with_name("pythonw.exe")
+    return '"%s" "%s"' % (pythonw, DOSSIER / "gemma.pyw")
+
+
+CLE_DEMARRAGE = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def demarrage_actif():
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CLE_DEMARRAGE) as cle:
+            winreg.QueryValueEx(cle, "Gemma")
+        return True
+    except OSError:
+        return False
+
+
+def regler_demarrage(actif):
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CLE_DEMARRAGE, 0,
+                        winreg.KEY_SET_VALUE) as cle:
+        if actif:
+            winreg.SetValueEx(
+                cle, "Gemma", 0, winreg.REG_SZ, commande_demarrage())
+        else:
+            winreg.DeleteValue(cle, "Gemma")
+
+
+class Reglages:
+    """Menu, cle API, statut et diagnostics de la fenetre."""
+
+    # ---------- menu ----------
+    def menu(self):
+        menu = QMenu(self)
+        arrondir(menu)
+        menu.setStyleSheet(c(
+            "QMenu { background: #ffffff; color: #1f1f1f; "
+            "border: 1px solid #e3e6ea; border-radius: 12px; padding: 6px; }"
+            "QMenu::item { padding: 7px 22px; border-radius: 8px; }"
+            "QMenu::item:selected { background: #f0f2f5; }"
+            "QMenu::item:disabled { color: #a8adb4; }"))
+        menu.addAction("Montrer la barre", self.montrer)
+        sous_act = menu.addMenu("Actions rapides")
+        arrondir(sous_act)
+        for action_id, _icone, libelle, systeme, demande in ACTIONS:
+            sous_act.addAction(
+                libelle,
+                lambda _=False, aid=action_id, lib=libelle, s=systeme, d=demande:
+                self.action_rapide(aid, lib, s, d))
+        sous = menu.addMenu("Modèle")
+        arrondir(sous)
+        groupe = QActionGroup(sous)
+        noms = self._modeles
+        self.actualiser_modeles()
+        for nom in noms:
+            action = sous.addAction(nom)
+            action.setCheckable(True)
+            action.setChecked(nom == self.modele)
+            groupe.addAction(action)
+            action.triggered.connect(
+                lambda _=False, n=nom: self.choisir_modele(n))
+        if not noms:
+            sous.addAction("Aucun modèle local trouvé").setEnabled(False)
+        menu.addAction("Joindre une image…", self.joindre_image)
+        menu.addAction("Capturer une zone de l'écran…  (Ctrl+Maj+S)", self.capturer)
+        sous_ligne = menu.addMenu("Modèle en ligne")
+        arrondir(sous_ligne)
+        groupe_ligne = QActionGroup(sous_ligne)
+        for mode in en_ligne.MODES:
+            action = sous_ligne.addAction(en_ligne.LIBELLES[mode])
+            action.setCheckable(True)
+            action.setChecked(mode == self.mode_en_ligne)
+            groupe_ligne.addAction(action)
+            action.triggered.connect(
+                lambda _=False, m=mode: self.choisir_en_ligne(m))
+        menu.addAction("Mots privés (toujours en local)…", self.configurer_mots_prives)
+        menu.addAction("Exporter la conversation…", self.exporter)
+        sous_web = menu.addMenu("Recherche web")
+        arrondir(sous_web)
+        groupe_web = QActionGroup(sous_web)
+        for mode, libelle in (("auto", "Automatique"),
+                              ("toujours", "Toujours"),
+                              ("jamais", "Jamais")):
+            action = sous_web.addAction(libelle)
+            action.setCheckable(True)
+            action.setChecked(mode == self.mode_web)
+            groupe_web.addAction(action)
+            action.triggered.connect(
+                lambda _=False, m=mode: self.choisir_web(m))
+        if sys.platform == "win32":
+            action = menu.addAction("Lancer au démarrage de Windows")
+            action.setCheckable(True)
+            action.setChecked(demarrage_actif())
+            action.triggered.connect(regler_demarrage)
+        menu.addSeparator()
+        if self._maj_info:
+            menu.addAction(f"Mettre à jour vers {self._maj_info['version']}…",
+                           lambda: self._proposer_maj(True))
+        else:
+            menu.addAction("Rechercher une mise à jour…", self.verifier_maj)
+        auto = menu.addAction("Vérifier les mises à jour au démarrage")
+        auto.setCheckable(True)
+        auto.setChecked(str(self.reglages.value("maj_auto", True)).lower() in ("true", "1"))
+        auto.triggered.connect(lambda on: self.reglages.setValue("maj_auto", bool(on)))
+        menu.addAction("Quota & statut NVIDIA…", self.afficher_statut_nim)
+        menu.addAction("Configurer la clé API NVIDIA…", self.configurer_cle_nim)
+        menu.addAction("Relancer les tests de démarrage", self.afficher_diagnostics)
+        menu.addSeparator()
+        menu.addAction("Quitter", self.close)
+        return menu
+
+    def _migrer_cle(self):
+        """Passe la cle deja stockee en enveloppe post-quantique (ML-KEM-1024)."""
+        enregistree = str(self.reglages.value("nim_api_key", "") or "")
+        if not enregistree or sys.platform != "win32":
+            return
+        if enregistree.startswith(securite.PREFIXE_PQ):
+            return
+        cle = securite.reveler(enregistree)
+        if cle:
+            self.reglages.setValue("nim_api_key", securite.proteger(cle))
+            self.reglages.sync()
+
+    def cle_nim(self):
+        self._migrer_cle()
+        cle = securite.reveler(str(self.reglages.value("nim_api_key", "") or ""))
+        return routeur_nim.lire_cle_nim(cle)
+
+    def configurer_cle_nim(self):
+        actuelle = securite.reveler(str(self.reglages.value("nim_api_key", "") or ""))
+        cle, ok = QInputDialog.getText(
+            self,
+            "Clé API NVIDIA",
+            "Entre ta clé API NVIDIA (build.nvidia.com, vide pour effacer) :",
+            QLineEdit.PasswordEchoOnEdit,
+            actuelle,
+        )
+        if ok:
+            self.reglages.setValue("nim_api_key", securite.proteger(cle.strip()))
+            self._cle_nim_invalide = False
+            self.afficher_statut_nim()
+
+    def _en_fond_affiche(self, titre, statut, fonction, rediger):
+        """Montre tout de suite un message d'attente, puis le resultat du reseau."""
+        attente = f"### {titre}\n\nVérification en cours…"
+        self.recu, self.sources, self._detail = attente, [], ""
+        self.afficher(attente, statut=statut)
+
+        def revenir(resultat, erreur):
+            # l'utilisateur est peut-etre deja passe a autre chose
+            if self.busy or self.recu != attente or not self.ouvert:
+                return
+            self.recu = (f"### {titre}\n\nÉchec : {erreur}" if erreur else rediger(resultat))
+            self.afficher(self.recu, statut=statut)
+
+        en_fond.lancer(fonction, revenir, self)
+
+    def afficher_statut_nim(self):
+        etat = self.quota_nim.etat()
+        cle = self.cle_nim()
+
+        def rediger(resultat):
+            ok_nim, msg_nim = resultat
+            md = (
+                "### Statut NVIDIA NIM\n\n"
+                f"- Accès API : **{'OK' if ok_nim else 'Indisponible'}** — {msg_nim}\n"
+                f"- Débit : **{etat.rpm_restant}/{etat.rpm_limite}** requêtes restantes cette minute\n"
+                "- Plafond journalier : **illimité**\n"
+                f"- Appels aujourd'hui (heure du Pacifique) : **{etat.rpd_utilise}**\n"
+            )
+            if etat.raison_blocage:
+                md += f"\n> {etat.raison_blocage}"
+            return md
+
+        self._en_fond_affiche("Statut NVIDIA NIM", "NVIDIA",
+                              lambda: routeur_nim.tester_disponibilite_nim(cle), rediger)
+
+    def afficher_diagnostics(self):
+        cle = self.cle_nim()
+
+        def rediger(rapport):
+            self.rapport_demarrage = rapport
+            lignes = [
+                "### Diagnostics de démarrage",
+                "",
+                "| Vérification | État | Détail |",
+                "| :--- | :---: | :--- |",
+            ]
+            for r in rapport:
+                badge = "OK" if r.statut == "ok" else "Échec"
+                lignes.append(f"| {r.titre} | **{badge}** | {r.detail} |")
+            return "\n".join(lignes)
+
+        self._en_fond_affiche(
+            "Diagnostics de démarrage", "Diagnostics",
+            lambda: demarrage.executer_diagnostics(cle, self.quota_nim), rediger)
+
+    def actualiser_modeles(self):
+        """Liste des modeles locaux, gardee en memoire : le menu s'ouvre sans attendre."""
+        en_fond.lancer(modeles_disponibles,
+                       lambda noms, _err: setattr(self, "_modeles", noms or []), self)
+
+    def demarrer_apres_diagnostics(self, rapport):
+        self.rapport_demarrage = rapport
+        self.montrer()
+
+    def choisir_modele(self, nom):
+        self.modele = nom
+        self.reglages.setValue("modele", nom)
+
+    def choisir_en_ligne(self, mode):
+        self.mode_en_ligne = mode
+        self.reglages.setValue("en_ligne", mode)
+
+    def configurer_mots_prives(self):
+        actuels = str(self.reglages.value("mots_prives", "") or "")
+        texte, ok = QInputDialog.getText(
+            self, "Mots privés",
+            "Une question qui contient l'un de ces mots reste sur ta machine "
+            "(sépare-les par des points-virgules) :",
+            QLineEdit.Normal, actuels)
+        if ok:
+            mots = [m.strip() for m in texte.split(";") if m.strip()]
+            self.reglages.setValue("mots_prives", ";".join(mots))
+            filtre_sensible.regler_mots_prives(mots)
+
+    def exporter(self):
+        if not self.historique:
+            self.afficher("Rien à exporter : la conversation est vide.", DOUX,
+                          statut="Export")
+            return
+        chemin, _ = QFileDialog.getSaveFileName(
+            self, "Exporter la conversation", export_md.nom_fichier(),
+            "Markdown (*.md)")
+        if not chemin:
+            return
+        try:
+            Path(chemin).write_text(export_md.rediger(self.historique), encoding="utf-8")
+        except OSError as exc:
+            self.afficher(f"Export impossible : {exc}", statut="Export")
+            return
+        self.afficher(f"Conversation exportée : **{Path(chemin).name}**", DOUX,
+                      statut="Export terminé")
+
+    def choisir_web(self, mode):
+        self.mode_web = mode
+        self.reglages.setValue("web", mode)
+
+    def ouvrir_menu(self):
+        self.menu_actif = self.menu()
+        self.menu_actif.popup(QCursor.pos())
+
+    def contextMenuEvent(self, e):
+        self.ouvrir_menu()

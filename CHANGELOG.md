@@ -1,0 +1,123 @@
+# Journal des mises à jour
+
+Toutes les évolutions notables de Gemma. Les dates correspondent aux étapes
+réellement enregistrées ; les cycles antérieurs n'ont pas de date fiable.
+
+## [Non publié]
+
+### Ajouté
+
+- **Mises à jour GitHub** (`mise_a_jour.py`, `fenetre_maj.py`) : Gemma repère une version plus récente,
+  l'annonce avec un bouton « Mettre à jour », sauvegarde l'ancienne version dans `.sauvegarde/` et ne touche
+  jamais à `Memoire/`, `.env` ni `.venv`. Menu : recherche manuelle, vérification au démarrage (une fois par jour).
+- Contexte élargi pour le modèle en ligne : 12 échanges et jusqu'à 8 résultats web (5 pages lues).
+- **Modèle en ligne par défaut** : réglage Automatique / Demander / Jamais (`en_ligne.py`).
+  Local pour le simple, le personnel et `/local` ; solveur pour les calculs ; NVIDIA pour le reste.
+- Les grands modèles reçoivent un historique filtré, une consigne dédiée et les résultats web avec sources.
+- Mots privés (menu) qui gardent toujours une question en local.
+- Export de la conversation en Markdown (`export_md.py`).
+- Corpus de phrases (`tests_corpus.tsv`) et aiguillage unique (`routage.py`).
+- Aperçu exact de ce qui part vers NVIDIA.
+- Taux de change réels ; recherche de lieux (« restaurants près de … »).
+- Capture d'une zone de l'écran (`Ctrl+Maj+S`).
+- Bouton « Étapes » sur les réponses de maths.
+- `installer.bat` et `verif_windows.py`.
+
+### Corrigé
+
+- `ia.py` reprend `config.py` (plus de copie des réglages ni de mention obsolète).
+- `GEMMA_MEMOIRE` permet de ranger le coffre de notes hors du dossier du code.
+- CI : durée maximale et annulation des exécutions en double.
+- « Carte de visite », « plan de dissertation », « chemin de fer » n'ouvrent plus de carte.
+- Statut NVIDIA, diagnostics et liste des modèles ne bloquent plus la fenêtre.
+- « Entrée » envoie une image jointe même sans texte.
+
+### Modifié
+
+- Le défaut n'est plus « demander avant chaque envoi » : voir le mode automatique ci-dessus.
+  Le test `test_routage_nvidia_avec_accord` passe en mode « demander » pour l'éprouver.
+- `gemma.pyw` et `maths_numworks.py` découpés par rôle ; sorties mathématiques inchangées.
+
+## [1.0] — 2026-12-14
+
+### Corrigé
+
+- **`calcul.py` — fuite de connexions.** `readyReadStandardOutput` et `finished`
+  étaient branchés à chaque calcul, sur un `QProcess` réutilisé : les connexions
+  s'accumulaient et pointaient vers des `QEventLoop` déjà détruits. Les signaux
+  sont désormais branchés une seule fois, dans `demarrer()`, via `_sur_sortie()`
+  qui ne réveille que la boucle en cours.
+
+### Vérifié
+
+- 25 calculs successifs sur le même processus : tous corrects.
+- Expiration (`delai = 0`) : état `trop_long`, processus relancé, calcul suivant
+  normal.
+- Vision de bout en bout avec le modèle réel : image d'un carré rouge décrite
+  correctement (« Rouge », 3,7 s).
+- Suite complète : 57 tests.
+
+## [1.0] — 2026-12-13
+
+### Ajouté
+
+- **Vision.** Menu « Joindre une image… » (PNG, JPG, JPEG, WEBP, GIF, 8 Mo max),
+  encodage en `data:image/…;base64`, envoi au modèle vision de NVIDIA
+  (`nemotron-3.5-super-vl`), confirmation explicite obligatoire.
+- **Garde-fous vision.** Un tour avec image n'entre ni dans l'historique ni dans
+  la mémoire ; il contourne proprement `memoire_obsidian.sans_notes`.
+- **Vérificateur anti-invention** (`verificateur.py`) : recalcul des égalités
+  `a op b = c` et `x % de y = z`, bloc de correction, mention « réponse non
+  vérifiée » quand aucun contrôle n'est possible.
+- **Calculs isolés** (`calcul.py`) : processus séparé, plafond 15 s, interruption
+  par `Échap`, redémarrage anticipé.
+- **Écran de démarrage** (`demarrage.py`) : animation, barre de progression et
+  quatre diagnostics (maths, Apps & Maps, quota NVIDIA, accès NVIDIA) avec
+  boutons « Réessayer » et « Clé API ».
+- **Thème automatique** (`theme.py`) : clair/sombre selon Windows, remappage des
+  couleurs, variable `GEMMA_THEME` pour forcer.
+- **Composition de formules** (`formules.py`) : fractions, racines, exposants,
+  matrices et systèmes dessinés au `QPainter`, sans dépendance.
+- **Épuration de l'historique** (`filtre_sensible.epurer`) : les échanges
+  contenant une donnée personnelle sont retirés par paires avant tout envoi
+  cloud ; la consigne et la demande en cours restent.
+- **Confort système** : démarrage automatique (clé `Run`), instance unique par
+  `QLocalServer`, icône de zone de notification, raccourci `Ctrl+Alt+G`,
+  option `--no-splash`, interface en ligne de commande `ia.py`.
+
+### Modifié
+
+- **Recherche web** : le filtre de confidentialité s'applique désormais à la
+  recherche elle-même ; les mots interrogatifs (« quelle est », « qui est »,
+  « quand ») ne déclenchent plus seuls une recherche ; repli Wikipédia quand
+  DuckDuckGo rend des entrées inutilisables. « Prix Nobel de physique 2025 » et
+  « Actualités scientifiques cette semaine » passent de 0 à 4 résultats.
+- **`calcul.py`** : connexions aux signaux factorisées dans `demarrer()`.
+
+### Vérifié
+
+- Suite portée de 44 à **57 tests**, tous verts.
+
+## Cycles antérieurs (sans date fiable)
+
+- **Modèles distants.** Intégration NVIDIA NIM, trois modèles par usage
+  (généraliste, code, rapide), suppression de `glm-5.3-flash`, quota ramené à
+  40 requêtes/minute avec plafond journalier illimité.
+- **Sécurité post-quantique.** Clé API en enveloppe hybride ML-KEM-1024
+  (FIPS 203) + HKDF-SHA256 + AES-256-GCM, clé ML-KEM scellée par DPAPI,
+  migration automatique des clés existantes vers le préfixe `pq:`.
+- **Maths.** Arithmétique (PGCD, PPCM, primalité, factorisation entière,
+  diviseurs, premiers jusqu'à N), factorisation symbolique avec racines mixtes,
+  produits en radicaux (√, ∛).
+- **Confidentialité.** `filtre_sensible.py` branché à trois points du parcours
+  (routage, reprise, acceptation), étiquetage IBAN corrigé.
+- **Mémoire.** Préchargement des notes et des vecteurs au démarrage : première
+  recherche en 56 ms au lieu de 2,4 s.
+- **Nettoyage.** Retrait définitif du routage Gemini ; passage en version 1.0 et
+  titre « Gemma 1.0 — première version ».
+
+## Note interne
+
+- Évaluation de l'assistant : **96/100** (usage personnel).
+- Évaluation comme produit vendable : **~35/100** — pas d'installeur, pas de
+  dépôt git, pas de documentation avant ce README, pas de canal de mise à jour.

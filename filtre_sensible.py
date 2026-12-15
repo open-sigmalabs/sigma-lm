@@ -1,0 +1,114 @@
+"""Aiguilleur de confidentialite : repere les donnees personnelles avant tout
+envoi vers un service cloud (NVIDIA). Si quelque chose de sensible est detecte,
+la question reste sur le modele local.
+
+Le choix est volontairement prudent : mieux vaut garder une question banale en
+local que d'envoyer une adresse ou un numero chez un tiers.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+
+# Formats qui ne trompent pas : on les repere tels quels.
+MOTIFS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("adresse e-mail", re.compile(r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}")),
+    # l'IBAN passe avant le telephone : un IBAN commence souvent par des
+    # chiffres qu'un motif de telephone prendrait pour un numero
+    ("IBAN", re.compile(r"\b(?:FR|DE|BE|CH|LU|ES|IT|NL|GB)\d{2}(?:\s?[A-Z0-9]{4}){2,7}\b")),
+    ("numéro de téléphone", re.compile(r"(?:\+33|0)\s?[1-9](?:[\s.\-]?\d{2}){4}")),
+    ("numéro de carte bancaire", re.compile(r"\b\d{4}(?:[\s-]?\d{4}){3}\b")),
+    ("adresse postale", re.compile(
+        r"\b\d{1,4}\s+(?:rue|avenue|av\.|boulevard|bd|impasse|chemin|place|route|"
+        r"all[ée]e|quai|cours|square)\s+\w", re.I)),
+    ("code postal et ville", re.compile(r"\b\d{5}\s+[A-ZÉÈÊÀÇ][\w'’\- éèêàç]{2,}")),
+    ("date de naissance", re.compile(
+        r"\b(?:n[ée]{1,2}\s+le|date\s+de\s+naissance)\s*:?\s*\d{1,2}[/\s.-]\d{1,2}[/\s.-]\d{2,4}",
+        re.I)),
+    ("clé d'API", re.compile(
+        r"\b(?:sk|nvapi|ghp|gho|xox[abp])[-_][A-Za-z0-9_\-]{12,}|\bAIza[0-9A-Za-z_\-]{20,}")),
+)
+
+# Tournures qui trahissent une information personnelle sans format fixe.
+INDICES: tuple[str, ...] = (
+    "je m'appelle", "mon nom", "mon prenom", "ma date de naissance",
+    "mon adresse", "mon domicile", "j'habite", "mon telephone", "mon portable",
+    "mon numero", "mon mail", "mon email", "mon compte bancaire", "mon iban",
+    "ma banque", "mon salaire", "ma paie", "ma fiche de paie", "mon mot de passe",
+    "mon code pin", "mon passeport", "ma carte d'identite", "ma securite sociale",
+    "mon medecin", "mon ordonnance", "ma maladie", "mon diagnostic",
+    "mon traitement", "mon dossier medical", "mon fils", "ma fille",
+    "mon enfant", "ma femme", "mon mari", "mon conjoint", "mon employeur",
+    "je travaille chez", "mes impots", "mon releve", "mon avocat", "mon notaire",
+)
+
+_ESPACES = re.compile(r"\s+")
+
+_MOTS_PRIVES: tuple[str, ...] = ()
+
+
+def regler_mots_prives(mots) -> None:
+    """Mots ou expressions choisis par l'utilisateur : toute question qui en
+    contient un reste en local (noms de projets, de clients, de proches...)."""
+    global _MOTS_PRIVES
+    propres = {_ESPACES.sub(" ", _plat(str(m)).strip()) for m in (mots or ())}
+    _MOTS_PRIVES = tuple(sorted(m for m in propres if len(m) >= 2))
+
+
+def _plat(texte: str) -> str:
+    """Minuscules, sans accents, apostrophes uniformes, espaces simples."""
+    norm = unicodedata.normalize("NFD", texte.lower().replace("’", "'"))
+    sans = "".join(ch for ch in norm if not unicodedata.combining(ch))
+    return _ESPACES.sub(" ", sans)
+
+
+def detecter(texte: str) -> tuple[bool, str]:
+    """Retourne (donnee_sensible, raison lisible). La raison sert au statut."""
+    if not texte or not texte.strip():
+        return False, ""
+    for nom, motif in MOTIFS:
+        trouve = motif.search(texte)
+        if trouve:
+            return True, nom
+    plat = _plat(texte)
+    for mot in _MOTS_PRIVES:
+        if re.search(r"(?<!\w)" + re.escape(mot) + r"(?!\w)", plat):
+            return True, f"mot privé « {mot} »"
+    for indice in INDICES:
+        if indice in plat:
+            return True, f"« {indice} »"
+    return False, ""
+
+
+def epurer(messages: list[dict]) -> list[dict]:
+    """Retire de l'historique les echanges qui contiennent une donnee personnelle.
+
+    La consigne systeme et la demande en cours restent : la demande est verifiee
+    a part, avant d'etre proposee au cloud. Une question et sa reponse partent
+    ensemble ou pas du tout.
+    """
+    if len(messages) < 2:
+        return list(messages)
+    propres, tour = [], []
+
+    def vider():
+        if not any(detecter(str(m.get("content", "")))[0] for m in tour):
+            propres.extend(tour)
+        tour.clear()
+
+    for message in messages[:-1]:
+        if message.get("role") == "system":
+            vider()
+            propres.append(message)
+            continue
+        if message.get("role") == "user":
+            vider()
+        tour.append(message)
+    vider()
+    return propres + [messages[-1]]
+
+
+def raison_courte(texte: str, maximum: int = 40) -> str:
+    """Raison seule, tronquee pour la barre de statut."""
+    sensible, raison = detecter(texte)
+    return raison[:maximum] if sensible else ""
