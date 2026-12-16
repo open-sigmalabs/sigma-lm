@@ -79,11 +79,102 @@ _STYLE_ACCUEIL = c(
     "QPushButton#primaire:disabled { background: #a8c7fa; }"
 )
 
+_STYLE_MCP = _STYLE_ACCUEIL + c(
+    "QListWidget { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
+    "border-radius: 16px; padding: 6px; font-size: 13px; outline: 0; }"
+    "QListWidget::item { padding: 8px 10px; border-radius: 10px; }"
+    "QListWidget::item:hover { background: #f0f2f5; }"
+    "QListWidget::item:selected { background: #d3e3fd; color: #0b57d0; }"
+    "QPlainTextEdit { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
+    "border-radius: 14px; padding: 8px 10px; font-size: 13px; }"
+    "QComboBox { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
+    "border-radius: 16px; padding: 8px 14px; font-size: 13px; }"
+    "QComboBox::drop-down { border: none; width: 24px; }"
+    "QComboBox QAbstractItemView { background: #ffffff; color: #1f1f1f; "
+    "selection-background-color: #d3e3fd; selection-color: #0b57d0; "
+    "border: 1px solid #e3e6ea; }"
+)
+
 
 def _onglet(layout):
     page = QWidget()
     page.setLayout(layout)
     return page
+
+
+class _DialogueCarte(QDialog):
+    """Fenetre en carte arrondie, comme la barre flottante de Gemma."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._glisse = None
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+
+    def _bouton(self, texte, genre):
+        bouton = QPushButton(texte)
+        bouton.setObjectName(genre)
+        bouton.setCursor(Qt.PointingHandCursor)
+        bouton.setMinimumHeight(36 if genre == "secondaire" else 38)
+        return bouton
+
+    def _bouton_choix(self, texte):
+        bouton = QPushButton(texte)
+        bouton.setCheckable(True)
+        bouton.setProperty("choix", "true")
+        bouton.setCursor(Qt.PointingHandCursor)
+        bouton.setMinimumHeight(44)
+        return bouton
+
+    def _entete(self, racine, sous_titre):
+        entete = QHBoxLayout()
+        entete.setSpacing(12)
+        logo = QLabel()
+        pix = QPixmap(str(DOSSIER / "logo.png"))
+        if not pix.isNull():
+            logo.setPixmap(pix.scaled(42, 42, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        entete.addWidget(logo)
+        titres = QVBoxLayout()
+        titres.setSpacing(0)
+        titre = QLabel("Gemma")
+        titre.setObjectName("titre")
+        sous = QLabel(sous_titre)
+        sous.setObjectName("sous_titre")
+        titres.addWidget(titre)
+        titres.addWidget(sous)
+        entete.addLayout(titres)
+        entete.addStretch(1)
+        racine.addLayout(entete)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect()).adjusted(MARGE, MARGE, -MARGE, -MARGE)
+        p.setPen(Qt.NoPen)
+        for i in range(12, 0, -1):
+            p.setBrush(QColor(20, 30, 60, 3))
+            p.drawRoundedRect(r.adjusted(-i, -i + 4, i, i + 4), RAYON + i, RAYON + i)
+        p.setBrush(QColor(FOND))
+        p.setPen(QPen(QColor(BORD), 1))
+        p.drawRoundedRect(r, RAYON, RAYON)
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self._glisse = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            e.accept()
+            return
+        super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if self._glisse is not None and e.buttons() & Qt.LeftButton:
+            self.move(e.globalPosition().toPoint() - self._glisse)
+            e.accept()
+            return
+        super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        self._glisse = None
+        super().mouseReleaseEvent(e)
 
 
 class DialogueAide(QDialog):
@@ -340,7 +431,7 @@ class DialogueReglages(QDialog):
         self.fen.ouvrir_mcp()
 
 
-class DialogueAccueil(QDialog):
+class DialogueAccueil(_DialogueCarte):
     """Accueil guidé au premier lancement, dans le style de la barre flottante."""
 
     ETAPES = ("Mode", "Clé API", "Confidentialité", "Notes", "MCP")
@@ -358,34 +449,13 @@ class DialogueAccueil(QDialog):
         self.etapes = list(etapes) if etapes is not None else list(self.ETAPES)
         if not self.etapes:
             self.etapes = list(self.ETAPES)
-        self._glisse = None
         self.setWindowTitle(f"Gemma {VERSION} — Accueil")
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
-        self.setAttribute(Qt.WA_TranslucentBackground)
         self.setStyleSheet(_STYLE_ACCUEIL)
         self.resize(620, 500)
         racine = QVBoxLayout(self)
         racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
         racine.setSpacing(10)
-
-        entete = QHBoxLayout()
-        entete.setSpacing(12)
-        logo = QLabel()
-        pix = QPixmap(str(DOSSIER / "logo.png"))
-        if not pix.isNull():
-            logo.setPixmap(pix.scaled(42, 42, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        entete.addWidget(logo)
-        titres = QVBoxLayout()
-        titres.setSpacing(0)
-        titre = QLabel("Gemma")
-        titre.setObjectName("titre")
-        sous = QLabel("Bienvenue — quelques réglages de départ")
-        sous.setObjectName("sous_titre")
-        titres.addWidget(titre)
-        titres.addWidget(sous)
-        entete.addLayout(titres)
-        entete.addStretch(1)
-        racine.addLayout(entete)
+        self._entete(racine, "Bienvenue — quelques réglages de départ")
 
         self.label_etape = QLabel("")
         self.label_etape.setObjectName("etape")
@@ -412,21 +482,6 @@ class DialogueAccueil(QDialog):
         ligne.addWidget(self.bouton_suivant)
         racine.addLayout(ligne)
         self._afficher_etape()
-
-    def _bouton(self, texte, genre):
-        bouton = QPushButton(texte)
-        bouton.setObjectName(genre)
-        bouton.setCursor(Qt.PointingHandCursor)
-        bouton.setMinimumHeight(36 if genre == "secondaire" else 38)
-        return bouton
-
-    def _bouton_choix(self, texte):
-        bouton = QPushButton(texte)
-        bouton.setCheckable(True)
-        bouton.setProperty("choix", "true")
-        bouton.setCursor(Qt.PointingHandCursor)
-        bouton.setMinimumHeight(44)
-        return bouton
 
     def _page_mode(self):
         page = QVBoxLayout()
@@ -622,38 +677,8 @@ class DialogueAccueil(QDialog):
         self._marquer_vu()
         super().reject()
 
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        r = QRectF(self.rect()).adjusted(MARGE, MARGE, -MARGE, -MARGE)
-        p.setPen(Qt.NoPen)
-        for i in range(12, 0, -1):
-            p.setBrush(QColor(20, 30, 60, 3))
-            p.drawRoundedRect(r.adjusted(-i, -i + 4, i, i + 4), RAYON + i, RAYON + i)
-        p.setBrush(QColor(FOND))
-        p.setPen(QPen(QColor(BORD), 1))
-        p.drawRoundedRect(r, RAYON, RAYON)
 
-    def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton:
-            self._glisse = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            e.accept()
-            return
-        super().mousePressEvent(e)
-
-    def mouseMoveEvent(self, e):
-        if self._glisse is not None and e.buttons() & Qt.LeftButton:
-            self.move(e.globalPosition().toPoint() - self._glisse)
-            e.accept()
-            return
-        super().mouseMoveEvent(e)
-
-    def mouseReleaseEvent(self, e):
-        self._glisse = None
-        super().mouseReleaseEvent(e)
-
-
-class DialogueMcp(QDialog):
+class DialogueMcp(_DialogueCarte):
     """Choisit un serveur MCP local ou distant, un outil et des arguments JSON."""
 
     def __init__(self, fen):
@@ -662,36 +687,41 @@ class DialogueMcp(QDialog):
         self.serveurs = mcp.lire_config()
         self.outils: list[dict] = []
         self.setWindowTitle(f"Gemma {VERSION} — Outil MCP")
-        self.setStyleSheet(_STYLE)
-        self.resize(480, 430)
-        layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(
+        self.setStyleSheet(_STYLE_MCP)
+        self.resize(560, 500)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(8)
+        self._entete(racine, "Outil MCP")
+        intro = QLabel(
             "Choisis un serveur MCP local ou distant et un outil. "
-            "L'appel ne part qu'après ta confirmation."))
-        form = QFormLayout()
+            "L'appel ne part qu'après ta confirmation.")
+        intro.setWordWrap(True)
+        racine.addWidget(intro)
+        racine.addWidget(QLabel("Serveur :"))
         self.combo_serveur = QComboBox()
         self.combo_serveur.addItems(list(self.serveurs))
-        form.addRow("Serveur :", self.combo_serveur)
-        layout.addLayout(form)
+        racine.addWidget(self.combo_serveur)
+        racine.addWidget(QLabel("Outil :"))
         self.liste_outils = QListWidget()
-        layout.addWidget(QLabel("Outil :"))
-        layout.addWidget(self.liste_outils)
-        layout.addWidget(QLabel("Arguments (objet JSON) :"))
+        self.liste_outils.setMinimumHeight(90)
+        racine.addWidget(self.liste_outils, 1)
+        racine.addWidget(QLabel("Arguments (objet JSON) :"))
         self.champ_args = QPlainTextEdit("{}")
         self.champ_args.setMaximumHeight(90)
-        layout.addWidget(self.champ_args)
+        racine.addWidget(self.champ_args)
         self.label_etat = QLabel("")
         self.label_etat.setWordWrap(True)
-        layout.addWidget(self.label_etat)
+        racine.addWidget(self.label_etat)
         ligne = QHBoxLayout()
-        self.bouton_appeler = QPushButton("Demander l'accord pour appeler")
+        self.bouton_appeler = self._bouton("Demander l'accord pour appeler", "primaire")
         self.bouton_appeler.clicked.connect(self._proposer)
-        self.bouton_annuler = QPushButton("Annuler")
+        self.bouton_annuler = self._bouton("Annuler", "secondaire")
         self.bouton_annuler.clicked.connect(self.reject)
-        ligne.addWidget(self.bouton_appeler)
         ligne.addWidget(self.bouton_annuler)
+        ligne.addWidget(self.bouton_appeler)
         ligne.addStretch(1)
-        layout.addLayout(ligne)
+        racine.addLayout(ligne)
         self.combo_serveur.currentTextChanged.connect(self._charger_outils)
         if self.serveurs:
             self._charger_outils(self.combo_serveur.currentText())

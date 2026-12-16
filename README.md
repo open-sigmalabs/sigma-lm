@@ -140,6 +140,8 @@ pythonw gemma.pyw
   (démarrage, mises à jour, clé NVIDIA, diagnostics).
 - La fenêtre **Réglages** regroupe le modèle, l'envoi en ligne, les mots privés, la clé
   NVIDIA, le filtre PII local, le démarrage, les mises à jour et l'onglet MCP.
+- L'accueil guidé et la fenêtre **Outil MCP** reprennent le design de la barre flottante
+  (carte arrondie, logo, boutons pilules, thème clair/sombre).
 
 ## Comment il choisit qui répond
 

@@ -55,6 +55,7 @@ import web  # noqa: E402
 
 # les tests n'ecrivent jamais dans la vraie memoire
 _BAC = Path(tempfile.mkdtemp(prefix="gemma-tests-"))
+os.environ["GEMMA_MEMOIRE"] = str(_BAC)
 memoire_obsidian.VAULT = _BAC
 memoire_obsidian.BASE = _BAC / ".memoire.db"
 memoire_obsidian.CORBEILLE = _BAC / ".corbeille.md"
@@ -732,8 +733,7 @@ class TestDemarrageEtUI(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as tmp:
             q = routeur_nim.quota_defaut(Path(tmp) / "nim.json")
-            fen = self.gemma_mod.Gemma(quota=q)
-            fen.cle_nim = lambda: "nim-key"
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp, quota=q)
             fen.mode_en_ligne = "demander"  # le defaut est desormais « automatique »
             vus, appels = [], []
             vrai_afficher = fen.afficher
@@ -777,8 +777,7 @@ class TestDemarrageEtUI(unittest.TestCase):
             q = routeur_nim.quota_defaut(Path(tmp) / "nim.json")
             q.rpd_limite = 1
             q.reserver_appel()
-            fen = self.gemma_mod.Gemma(quota=q)
-            fen.cle_nim = lambda: "nim-key"
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp, quota=q)
             appels = []
             fen._demarrer_execution = lambda msgs, c, h, utiliser_cloud=False: appels.append(utiliser_cloud)
             fen.lancer("SYS", code_complexe, True)
@@ -792,8 +791,7 @@ class TestDemarrageEtUI(unittest.TestCase):
                  + "\n```\nMon numéro de téléphone est le 06 12 34 56 78.")
         with tempfile.TemporaryDirectory() as tmp:
             q = routeur_nim.quota_defaut(Path(tmp) / "nim.json")
-            fen = self.gemma_mod.Gemma(quota=q)
-            fen.cle_nim = lambda: "nim-key"
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp, quota=q)
             appels = []
             fen._demarrer_execution = lambda msgs, c, h, utiliser_cloud=False: appels.append(utiliser_cloud)
             fen.lancer("SYS", texte, True)
@@ -1056,8 +1054,7 @@ class TestModeEnLigne(unittest.TestCase):
 
     def fenetre(self, tmp, mode="auto", avis=True):
         q = routeur_nim.quota_defaut(Path(tmp) / "nim.json")
-        fen = self.gemma_mod.Gemma(quota=q)
-        fen.cle_nim = lambda: "nim-key"
+        fen, _ = _Isole.fenetre(self.gemma_mod, tmp, quota=q)
         fen.mode_en_ligne, fen.avis_en_ligne = mode, avis
         fen.historique.clear()
         fen.appels = []
@@ -1233,7 +1230,7 @@ class _Isole:
     """Fenetre dont les reglages vivent dans un .ini temporaire (pas dans le registre)."""
 
     @staticmethod
-    def fenetre(gemma_mod, tmp, valeurs=None):
+    def fenetre(gemma_mod, tmp, valeurs=None, quota=None):
         from PySide6.QtCore import QSettings as QS
         ini = str(Path(tmp) / "reglages.ini")
         pre = QS(ini, QS.IniFormat)
@@ -1243,7 +1240,8 @@ class _Isole:
         vrai = gemma_mod.QSettings
         gemma_mod.QSettings = lambda *a, **k: QS(ini, QS.IniFormat)
         try:
-            fen = gemma_mod.Gemma(quota=routeur_nim.quota_defaut(Path(tmp) / "q.json"))
+            q = quota or routeur_nim.quota_defaut(Path(tmp) / "q.json")
+            fen = gemma_mod.Gemma(quota=q)
         finally:
             gemma_mod.QSettings = vrai
         fen.cle_nim = lambda: "nim-key"
@@ -2351,7 +2349,11 @@ class TestMcpDistant(unittest.TestCase):
                     self.assertFalse(any("secret-token-123" in t for t in textes))
                     dlg.close()
                     mcp_dlg = fenetre_dialogue.DialogueMcp(fen)
+                    from PySide6.QtCore import Qt
                     self.assertIn("Outil MCP", mcp_dlg.windowTitle())
+                    self.assertTrue(mcp_dlg.testAttribute(Qt.WA_TranslucentBackground))
+                    self.assertTrue(bool(mcp_dlg.windowFlags() & Qt.FramelessWindowHint))
+                    self.assertIn("QPushButton#primaire", mcp_dlg.styleSheet())
                     self.assertEqual(mcp_dlg.combo_serveur.currentText(), "distant")
                     self.assertEqual(mcp_dlg.liste_outils.item(0).text(), "echo")
                     self.assertNotIn("secret-token-123", mcp_dlg.label_etat.text())
