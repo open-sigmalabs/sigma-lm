@@ -3,6 +3,7 @@ import time
 
 import en_fond
 import mise_a_jour
+import securite
 from config import DEPOT_GITHUB, VERSION
 from interface import DOSSIER, DOUX
 
@@ -22,7 +23,7 @@ class MiseAJour:
             return
         if manuel:
             self.recu, self.sources, self._detail = "", [], ""
-            self.afficher("### Mise à jour\\n\\nVérification en cours…", DOUX,
+            self.afficher("### Mise à jour\n\nVérification en cours…", DOUX,
                           statut="Mise à jour")
         self.reglages.setValue("maj_derniere", time.time())
         en_fond.lancer(
@@ -33,8 +34,9 @@ class MiseAJour:
         if erreur is not None or info is None:
             if manuel and not self.busy:
                 self.afficher(
-                    f"### Mise à jour\\n\\nImpossible de vérifier : {erreur}" if erreur
-                    else f"### Mise à jour\\n\\nGemma {VERSION} est à jour.",
+                    f"### Mise à jour\n\nImpossible de vérifier : {erreur}" if erreur
+                    else f"### Mise à jour\n\nGemma {VERSION} est à jour "
+                         f"(dépôt surveillé : `{DEPOT_GITHUB}`).",
                     DOUX, statut="Mise à jour")
             return
         self._maj_info = info
@@ -52,8 +54,9 @@ class MiseAJour:
             from PySide6.QtCore import QTimer
             QTimer.singleShot(60000, lambda: self._proposer_maj(False))
             return
-        notes = f"\\n\\n{info['notes']}" if info.get("notes") else ""
-        texte = (f"### Mise à jour disponible : {info['version']}\\n\\n"
+        notes = (f"\n\n{securite.neutraliser_blocs(info['notes'])}"
+                 if info.get("notes") else "")
+        texte = (f"### Mise à jour disponible : {info['version']}\n\n"
                  f"Tu as la version {VERSION}. Le programme sera remplacé ; "
                  "tes notes, ta clé et tes réglages ne sont pas touchés, et "
                  "l'ancienne version est gardée dans `.sauvegarde`."
@@ -65,7 +68,7 @@ class MiseAJour:
         self.demande_en_attente = None
         info = attente["info"]
         self.recu, self.sources, self._detail = "", [], ""
-        self.afficher(f"### Mise à jour\\n\\nTéléchargement de {info['version']}…", DOUX,
+        self.afficher(f"### Mise à jour\n\nTéléchargement de {info['version']}…", DOUX,
                       statut="Mise à jour")
         en_fond.lancer(
             lambda: mise_a_jour.installer(info, DOSSIER),
@@ -73,18 +76,18 @@ class MiseAJour:
 
     def _maj_terminee(self, res, erreur):
         if erreur is not None:
-            texte = (f"### Mise à jour échouée\\n\\n{erreur}\\n\\n"
+            texte = (f"### Mise à jour échouée\n\n{erreur}\n\n"
                      "Rien n'a été remplacé à moitié : tu peux réessayer plus tard.")
             statut = "Mise à jour échouée"
         else:
             self._maj_info = None
-            texte = (f"### Gemma {res['version']} installée\\n\\n"
+            texte = (f"### Gemma {res['version']} installée\n\n"
                      f"{res['fichiers']} fichier(s) remplacé(s). **Relance Gemma** pour "
-                     "l'utiliser.")
+                     "l'utiliser (la barre actuelle tourne encore sur l'ancien code).")
             if res["sauvegarde"]:
-                texte += f"\\n\\nAncienne version : `{res['sauvegarde']}`."
+                texte += f"\n\nAncienne version : `{res['sauvegarde']}`."
             if res["dependances"]:
-                texte += ("\\n\\nLes dépendances ont changé : relance `installer.bat` "
+                texte += ("\n\nLes dépendances ont changé : relance `installer.bat` "
                           "avant de rouvrir Gemma.")
             statut = "Mise à jour installée"
         self.recu = texte

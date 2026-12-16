@@ -9,7 +9,7 @@ ROLES = {"user": "Toi", "assistant": "Gemma"}
 
 def rediger(historique: list[dict], maintenant: datetime.datetime | None = None) -> str:
     quand = (maintenant or datetime.datetime.now()).strftime("%d/%m/%Y %H:%M")
-    lignes = [f"# Conversation avec Gemma", "", f"*Exportée le {quand}*", ""]
+    lignes = ["# Conversation avec Gemma", "", f"*Exportée le {quand}*", ""]
     for message in historique:
         nom = ROLES.get(message.get("role"), "")
         if not nom:

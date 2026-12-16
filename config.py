@@ -2,7 +2,7 @@
 
 
 
-VERSION = "5.1"
+VERSION = "5.2"
 
 
 DEPOT_GITHUB = "Simonc44/gemma"  # « proprietaire/depot » surveille pour les mises a jour
@@ -26,7 +26,22 @@ MEMOIRE = 0  # echanges envoyes au modele (0 = aucun : tout passe par la memoire
 MEMOIRE_LOCALE = 8  # echanges gardes en memoire vive (actions rapides, export, envoi en ligne)
 
 
-HISTORIQUE_EN_LIGNE = 12  # derniers echanges (filtres) joints a une demande en ligne
+# Niveaux de contexte du modele EN LIGNE (le petit modele local garde ses limites).
+#  echanges/caracteres : historique filtre joint ; resultats/extrait/pages/passage/liens :
+#  recherche web (pages_court : pages lues pour une question de moins de 8 mots) ;
+#  notes/notes_car : extraits Obsidian, seulement si l'option « Joindre mes notes » est active.
+NIVEAUX = {
+    "small": {"libelle": "Small", "echanges": 3, "caracteres": 600,
+              "resultats": 3, "extrait": 300, "pages": 1, "pages_court": 0,
+              "passage": 600, "liens": 3, "notes": 0, "notes_car": 0},
+    "medium": {"libelle": "Medium", "echanges": 6, "caracteres": 3000,
+               "resultats": 5, "extrait": 450, "pages": 3, "pages_court": 3,
+               "passage": 1200, "liens": 4, "notes": 3, "notes_car": 900},
+    "high": {"libelle": "High", "echanges": 12, "caracteres": 6000,
+             "resultats": 8, "extrait": 600, "pages": 5, "pages_court": 5,
+             "passage": 2200, "liens": 5, "notes": 5, "notes_car": 2000},
+}
+NIVEAU_DEFAUT = "medium"
 
 
 SYSTEM_EN_LIGNE = (

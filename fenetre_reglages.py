@@ -124,6 +124,22 @@ class Reglages:
             groupe_ligne.addAction(action)
             action.triggered.connect(
                 lambda _=False, m=mode: self.choisir_en_ligne(m))
+        sous_niveau = menu.addMenu("Contexte en ligne")
+        arrondir(sous_niveau)
+        groupe_niveau = QActionGroup(sous_niveau)
+        descriptions = {"small": "Small : rapide et économe", "medium": "Medium : équilibré",
+                        "high": "High : approfondi"}
+        for cle, texte in descriptions.items():
+            action = sous_niveau.addAction(texte)
+            action.setCheckable(True)
+            action.setChecked(cle == self.niveau_contexte)
+            groupe_niveau.addAction(action)
+            action.triggered.connect(lambda _=False, c=cle: self.choisir_niveau(c))
+        sous_niveau.addSeparator()
+        notes = sous_niveau.addAction("Joindre mes notes pertinentes (Medium et High)")
+        notes.setCheckable(True)
+        notes.setChecked(self.notes_en_ligne)
+        notes.triggered.connect(lambda on: self.basculer_notes_en_ligne(bool(on)))
         menu.addAction("Mots privés (toujours en local)…", self.configurer_mots_prives)
         menu.addAction("Exporter la conversation…", self.exporter)
         sous_web = menu.addMenu("Recherche web")
@@ -262,6 +278,14 @@ class Reglages:
     def choisir_en_ligne(self, mode):
         self.mode_en_ligne = mode
         self.reglages.setValue("en_ligne", mode)
+
+    def choisir_niveau(self, niveau):
+        self.niveau_contexte = niveau
+        self.reglages.setValue("niveau_contexte", niveau)
+
+    def basculer_notes_en_ligne(self, actif):
+        self.notes_en_ligne = actif
+        self.reglages.setValue("notes_en_ligne", actif)
 
     def configurer_mots_prives(self):
         actuels = str(self.reglages.value("mots_prives", "") or "")

@@ -80,6 +80,20 @@ def detecter(texte: str) -> tuple[bool, str]:
     return False, ""
 
 
+def masquer(texte: str) -> str:
+    """Remplace les formats sensibles et les mots prives par un repere neutre.
+
+    Sert aux extraits de pages web : une page peut contenir un e-mail ou un
+    telephone d'un tiers ; mieux vaut ne pas le transmettre.
+    """
+    for _nom, motif in MOTIFS:
+        texte = motif.sub("[masqué]", texte)
+    for mot in _MOTS_PRIVES:
+        texte = re.sub(r"(?<!\w)" + re.escape(mot) + r"(?!\w)", "[mot privé]",
+                       texte, flags=re.I)
+    return texte
+
+
 def epurer(messages: list[dict]) -> list[dict]:
     """Retire de l'historique les echanges qui contiennent une donnee personnelle.
 

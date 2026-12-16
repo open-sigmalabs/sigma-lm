@@ -64,6 +64,8 @@ from config import (
     MEMOIRE,
     MEMOIRE_LOCALE,
     MODEL,
+    NIVEAU_DEFAUT,
+    NIVEAUX,
     SYSTEM,
     URL,
     VERSION,
@@ -214,6 +216,7 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self.rapport_memoire = {}
         self._messages = None
         self._locaux = None
+        self._extraits = []
         self._maj_info = None
         self._cloud_utilise = False
         self._reessai_cloud = False
@@ -312,6 +315,10 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self.mode_web = self.reglages.value("web", "auto")
         mode = str(self.reglages.value("en_ligne", "auto"))
         self.mode_en_ligne = mode if mode in en_ligne.MODES else "auto"
+        niveau = str(self.reglages.value("niveau_contexte", NIVEAU_DEFAUT))
+        self.niveau_contexte = niveau if niveau in NIVEAUX else NIVEAU_DEFAUT
+        self.notes_en_ligne = str(
+            self.reglages.value("notes_en_ligne", False)).lower() in ("true", "1")
         self.avis_en_ligne = str(
             self.reglages.value("avis_en_ligne", False)).lower() in ("true", "1")
         filtre_sensible.regler_mots_prives(
@@ -448,9 +455,17 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                 gauche = 430 if self.b_etapes.isHidden() else 546
                 zone = QRectF(MARGE + gauche, MARGE + self.h_reponse - 52,
                               LARGEUR - gauche - 16, 36)
-                p.drawText(zone, Qt.AlignRight | Qt.AlignVCenter,
-                           p.fontMetrics().elidedText(
-                               self.statut, Qt.ElideRight, int(zone.width())))
+                if zone.width() >= 120:
+                    # « Medium · Nemotron Super · 38/40 » tient sur deux lignes, sans couper le niveau
+                    p.save()
+                    p.setClipRect(zone)
+                    p.drawText(zone, Qt.AlignRight | Qt.AlignVCenter | Qt.TextWordWrap,
+                               self.statut)
+                    p.restore()
+                else:
+                    p.drawText(zone, Qt.AlignRight | Qt.AlignVCenter,
+                               p.fontMetrics().elidedText(
+                                   self.statut, Qt.ElideRight, int(zone.width())))
         if self.ouvert and self.busy and not self.recu:  # trois points
             p.setPen(Qt.NoPen)
             for i in range(3):
@@ -801,6 +816,7 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self._reessai_local = False
         self.demande = (systeme, contenu, avec_historique)
         self._locaux = None
+        self._extraits = []
         self._prive = False
         forcer_local = False
         trouve = re.match(r"(?is)/local\s+(.+)", contenu)
@@ -905,16 +921,21 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                 messages += [
                     {"role": m["role"], "content": m["content"][:800]}
                     for m in self.historique[-2 * MEMOIRE:]]
+            niveau = self._niveau()
+            voulues = niveau["notes"] if self.notes_en_ligne else 0
             try:
-                extraits = memoire_obsidian.chercher(contenu)
+                extraits = memoire_obsidian.chercher(
+                    contenu, max(memoire_obsidian.MAX_CARTES, voulues))
             except Exception:
                 extraits = []
-            if extraits:
+            self._extraits = extraits  # le local n'en lit que les 3 premiers
+            locales = extraits[:memoire_obsidian.MAX_CARTES]
+            if locales:
                 messages.append({
                     "role": "system",
-                    "content": memoire_obsidian.texte_contexte(extraits),
+                    "content": memoire_obsidian.texte_contexte(locales),
                 })
-                self._note_memoire = f"Mémoire : {len(extraits)} note(s)"
+                self._note_memoire = f"Mémoire : {len(locales)} note(s)"
         messages.append({"role": "user", "content": contenu})
 
         self._locaux = messages
@@ -984,7 +1005,8 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
     def travailler(self, messages, file, stop, recherche=None, utiliser_cloud=False):
         # ce fil ne touche jamais a Qt : tout passe par la file
         temperature = None if utiliser_cloud else 0.4
-        profil = web.EN_LIGNE if utiliser_cloud else web.LOCAL
+        profil = (web.profil_niveau(self._niveau(), (recherche or ("", ""))[1])
+                  if utiliser_cloud else web.LOCAL)
         if recherche:
             file.put(("statut", "Recherche sur le web…"))
             try:
@@ -1102,7 +1124,8 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                     and self._outil != "devise"  # un taux perime ne sert pas de memoire
                     and len(rep) >= 60 and len(self.demande[1]) >= 6):
                 memoire_obsidian.enregistrer(
-                    re.sub(r"(?i)^/(web|local)\s+", "", self.demande[1]), rep)
+                    re.sub(r"(?i)^/(web|local)\s+", "", self.demande[1]), rep,
+                    source="prive" if self._prive else "")
             try:
                 self.minuteur_memoire.start()
             except Exception:

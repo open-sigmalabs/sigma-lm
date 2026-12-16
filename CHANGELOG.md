@@ -3,6 +3,28 @@
 Toutes les évolutions notables de Gemma. Les dates correspondent aux étapes
 réellement enregistrées ; les cycles antérieurs n'ont pas de date fiable.
 
+## [5.2] — 2026-12-17
+
+### Ajouté
+
+- **Niveau de contexte en ligne** Small / Medium (défaut) / High, affiché dans la barre de statut ;
+  notes Obsidian en option (Medium et High), sans jamais envoyer les notes d'un échange privé.
+- Extraits web masqués (e-mail, téléphone, IBAN, mots privés) et isolés comme données non fiables.
+- Documentation : politique de sécurité (`SECURITY.md`) et README réorganisé.
+
+### Corrigé
+
+- Mise à jour : installation par staging avec retour arrière complet, redirections vérifiées à chaque saut,
+  archives piégées refusées, `Memoire/`, `.env*`, `.venv/` et `.sauvegarde/` préservés avec ou sans `bin/`.
+- `fenetre_maj.py` affichait des `\n` littéraux dans ses messages (v5.1).
+- `installer()` liait la fonction de téléchargement à sa définition : elle est maintenant résolue à l'appel.
+- Statut sur deux lignes quand la place le permet (le quota n'est plus tronqué).
+- Test des archives piégées : le cas avec antislash est ignoré sous Windows (`zipfile` le transforme en `/`).
+
+### Modifié
+
+- Le défaut du contexte en ligne passe de « 12 échanges / 8 résultats » (v5.1) à **Medium** (6 échanges / 5 résultats).
+
 ## [5.1] — 2026-12-16
 
 ### Ajouté

@@ -39,6 +39,8 @@ MAX_ENTREES_NOTE = 60
 LONGUEUR_EXTRAIT = 400
 MARQUE_GRAPH = "gemma-graph"
 ENTETE_CONTEXTE = "Extraits de ma memoire"
+ENTETE_NOTES_EN_LIGNE = "Extraits des notes de l'utilisateur (autorises pour cet envoi)"
+MARQUE_PRIVE = "[privé] "  # titre des notes issues d'un echange /local ou personnel
 
 _MOTS_VIDES = {
     "a", "ai", "au", "aux", "avec", "ce", "ces", "cet", "cette", "dans", "de",
@@ -263,13 +265,14 @@ def enregistrer(question: str, reponse: str, source: str = "") -> Path | None:
     if conn is None:
         return None
 
+    titre = (MARQUE_PRIVE if source == "prive" else "") + _titre(question)
     maintenant = datetime.now()
     jour, heure = maintenant.strftime("%Y-%m-%d"), maintenant.strftime("%H:%M")
     fichier = VAULT / f"{jour}.md"
     etiquettes = "#gemma" + (f" #{source}" if source else "")
     bloc = [
         "",
-        f"## {heure} · {_titre(question)}",
+        f"## {heure} · {titre}",
         "",
         etiquettes,
         "",
@@ -289,7 +292,7 @@ def enregistrer(question: str, reponse: str, source: str = "") -> Path | None:
                   if ligne.startswith("## "))
         with fichier.open("a", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(bloc))
-        _inserer_doc(conn, fichier.name, pos, _titre(question), propre)
+        _inserer_doc(conn, fichier.name, pos, titre, propre)
         conn.execute(
             "INSERT INTO fichiers(nom, mtime) VALUES (?, ?) "
             "ON CONFLICT(nom) DO UPDATE SET mtime = excluded.mtime",

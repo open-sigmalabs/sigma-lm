@@ -28,6 +28,8 @@ MODELES = {
     "rapide": "nvidia/nemotron-3.5-lightning-30b-a3b",
 }
 MODELE_DEFAUT = MODELES["generaliste"]
+NOMS_COURTS = {"generaliste": "Nemotron Super", "code": "Kimi K3.1", "rapide": "Nemotron Lite",
+               "vision": "Nemotron VL"}  # pour la barre de statut, etroite
 RPM_DEFAUT = 40
 # L'acces d'essai NVIDIA n'a plus de credits ni de duree limitee : seul le debit
 # de 40 requetes par minute compte. On garde un compteur journalier informatif.

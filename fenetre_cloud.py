@@ -9,7 +9,8 @@ import memoire_obsidian
 import routeur_gemini
 import routeur_nim
 from config import (
-    HISTORIQUE_EN_LIGNE,
+    NIVEAU_DEFAUT,
+    NIVEAUX,
     SYSTEM,
     SYSTEM_EN_LIGNE,
 )
@@ -21,12 +22,34 @@ from interface import (
 class Cloud:
     """Proposition, apercu et confirmation d'un envoi a NVIDIA."""
 
-    def _messages_en_ligne(self, systeme, contenu, avec_historique):
-        """Ce qu'un grand modele recoit : consigne dediee et fil recent.
+    def _niveau(self):
+        return NIVEAUX.get(getattr(self, "niveau_contexte", NIVEAU_DEFAUT), NIVEAUX[NIVEAU_DEFAUT])
 
-        Les notes de memoire n'y entrent jamais ; le filtre retire en plus,
-        au moment de l'envoi, les echanges contenant une donnee personnelle.
+    def _notes_en_ligne(self, niveau):
+        """Extraits de notes autorises pour l'envoi : jamais ceux d'un echange prive."""
+        if not (self.notes_en_ligne and niveau["notes"] and not self._prive):
+            return ""
+        lignes = []
+        for note in self._extraits:
+            texte = f"{note['titre']} {note['extrait']}"
+            if note["titre"].startswith(memoire_obsidian.MARQUE_PRIVE) \
+                    or filtre_sensible.detecter(texte)[0]:
+                continue
+            lignes.append(f"- [{note['titre']}] {note['extrait']}")
+            if len(lignes) >= niveau["notes"]:
+                break
+        if not lignes:
+            return ""
+        return "\n".join([memoire_obsidian.ENTETE_NOTES_EN_LIGNE + " :"] + lignes)[:niveau["notes_car"]]
+
+    def _messages_en_ligne(self, systeme, contenu, avec_historique):
+        """Ce qu'un grand modele recoit, selon le niveau Small / Medium / High.
+
+        Historique : les derniers echanges non prives. Notes : seulement si l'option
+        est active, jamais celles d'un echange prive. Le filtre retire en plus, a
+        l'envoi, tout echange contenant une donnee personnelle ou un mot prive.
         """
+        niveau = self._niveau()
         base = SYSTEM_EN_LIGNE if systeme == SYSTEM else systeme
         base += "\nDate du jour : " + datetime.date.today().strftime("%d/%m/%Y") + "."
         messages = [{"role": "system", "content": base}]
@@ -36,8 +59,11 @@ class Cloud:
                     and re.sub(r"(?i)^/(web|local)\s+", "", fil[-2]["content"]).strip()
                     == contenu.strip()):
                 del fil[-2:]  # la demande en cours est deja dans le fil (reprise)
-            messages += [{"role": m["role"], "content": m["content"][:6000]}
-                         for m in fil[-2 * HISTORIQUE_EN_LIGNE:]]
+            messages += [{"role": m["role"], "content": m["content"][:niveau["caracteres"]]}
+                         for m in fil[-2 * niveau["echanges"]:]]
+            notes = self._notes_en_ligne(niveau)
+            if notes:
+                messages.append({"role": "system", "content": notes})
         messages.append({"role": "user", "content": contenu})
         return messages
 
@@ -149,9 +175,10 @@ class Cloud:
                      else routeur_nim.classer(attente.get("contenu") or ""))
         if categorie == "rapide":  # le « simple » reste en local : ici on veut le gros modele
             categorie = "generaliste"
-        modele = routeur_nim.modele_pour(categorie).split("/")[-1]
+        modele = routeur_nim.NOMS_COURTS.get(categorie, "NVIDIA")
+        niveau = self._niveau()["libelle"]
         self._note_routage = (
-            f"En ligne · {modele} · {etat.rpm_restant}/{etat.rpm_limite} min")
+            f"{niveau} · {modele} · {etat.rpm_restant}/{etat.rpm_limite}")
         self._demarrer_execution(
             attente["messages"],
             attente["contenu"],

@@ -6,8 +6,8 @@ Seule la dernière version publiée reçoit des correctifs de sécurité.
 
 | Version | Prise en charge |
 |---|---|
-| 5.1.x (dernière version) | Oui |
-| Plus ancienne que 5.1 | Non |
+| 5.2.x (dernière version) | Oui |
+| Plus ancienne que 5.2 | Non |
 
 ## Signaler une vulnérabilité
 

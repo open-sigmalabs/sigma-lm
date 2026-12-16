@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/Simonc44/gemma/actions/workflows/ci.yml"><img src="https://github.com/Simonc44/gemma/actions/workflows/ci.yml/badge.svg?branch=main" alt="État de la CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue.svg" alt="Licence MIT"></a>
-  <img src="https://img.shields.io/badge/version-5.1-success.svg" alt="Version 5.1">
+  <img src="https://img.shields.io/badge/version-5.2-success.svg" alt="Version 5.2">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6.svg" alt="Windows 10 et 11">
   <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
 </p>
@@ -77,7 +77,9 @@ pythonw gemma.pyw
 - **Vérifier ses réponses.** Toute égalité `a op b = c` citée dans une réponse libre
   est recalculée ; une erreur est signalée et corrigée à l'écran.
 - **Chercher sur le web.** DuckDuckGo, avec repli Wikipédia, résultats datés et sourcés.
-  Les grands modèles reçoivent jusqu'à 8 résultats et lisent 5 pages.
+  Le niveau de contexte (Small, Medium ou High) règle le nombre de résultats reçus et de
+  pages lues. Les extraits sont masqués (e-mail, téléphone, IBAN, mots privés) et isolés
+  comme données non fiables.
 - **Faire les tâches quotidiennes.** Heure, cartes et lieux, taux de change réels,
   pourcentages, comptage de texte, contrôles d'applications.
 - **Voir une image.** Une image jointe (PNG, JPG, JPEG, WEBP, GIF, 8 Mo max) est
@@ -101,7 +103,8 @@ pythonw gemma.pyw
 - « 100 euros en dollars » : taux de référence réel, jamais deviné.
 - « restaurants près de Clisson » : recherche sur la carte.
 - Le menu propose : joindre une image, recherche web (auto / toujours / jamais),
-  choix du modèle NVIDIA, clé, diagnostics, démarrage auto, actions rapides, export Markdown.
+  niveau de contexte en ligne (Small / Medium / High) et notes, choix du modèle NVIDIA,
+  clé, diagnostics, démarrage auto, actions rapides, export Markdown.
 
 ## Comment il choisit qui répond
 
@@ -123,13 +126,15 @@ Même en mode automatique, un avis est montré au premier envoi.
 
 ## Confidentialité et sécurité
 
-- Les notes de mémoire ne quittent jamais la machine.
+- Les notes de mémoire restent sur la machine, sauf si tu actives « Joindre mes notes
+  pertinentes » (niveaux Medium et High) : jamais celles d'un échange privé.
 - Une question contenant une donnée personnelle reste locale, même si tu demandes NVIDIA
   ou la recherche web.
 - Avant un envoi cloud, les échanges de l'historique qui contiennent une donnée
   personnelle sont retirés par paires (`filtre_sensible.epurer`).
-- Les grands modèles reçoivent les 12 derniers échanges et jusqu'à 8 résultats web,
-  sans les échanges marqués privés ni les notes de mémoire.
+- Le niveau de contexte (Small / Medium / High) fixe ce que reçoit le grand modèle :
+  3, 6 ou 12 échanges et 3, 5 ou 8 résultats web. Les échanges marqués privés ne partent jamais.
+- Les extraits web envoyés au grand modèle sont masqués et présentés comme des données non fiables.
 - NVIDIA (essai) enregistre les échanges : n'y mets rien de personnel.
 - La clé API est stockée chiffrée (préfixe `pq:`), jamais en clair sur le disque.
 - Les mises à jour ne sont pas signées : la confiance repose sur le compte GitHub
@@ -182,8 +187,8 @@ https://github.com/Simonc44/gemma/security/advisories/new
 py -3.12 -m unittest tests_assistant
 ```
 
-La suite compte **73 tests** : solveurs, sécurité, filtre, routage, quota, vision,
-recherche web, historique, démarrage, rendu hors écran et mise à jour.
+La suite compte **87 tests** : solveurs, sécurité, filtre, routage, quota, vision,
+recherche web, niveaux de contexte, historique, démarrage, rendu hors écran et mise à jour.
 
 Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compile tous les
 fichiers et lance la suite sur `windows-latest` à chaque `push` sur `main` et à
