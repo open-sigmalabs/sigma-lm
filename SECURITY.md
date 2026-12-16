@@ -85,7 +85,8 @@ Ces points sont des choix de conception, pas des failles :
 - Les mises à jour ne sont pas signées : une empreinte SHA-256 lue dans la release est
   vérifiée avant extraction, mais la confiance repose sur le compte GitHub `Simonc44`.
 - Le modèle local `piily-small` est heuristique : il peut manquer une donnée ou signaler
-  un nom public. S'il est absent, la regex reste seule.
+  un nom public. C'est le seul détecteur : s'il est absent ou désactivé, aucune donnée
+  n'est détectée et le filtre ne bloque plus aucun envoi.
 - Les appels MCP locaux lancent un processus choisi par l'utilisateur, après confirmation
   explicite. Les appels MCP distants envoient l'outil et ses arguments, après confirmation
   explicite, uniquement à un hôte HTTPS de `hotes_autorises`. Les jetons lus dans les
@@ -104,8 +105,10 @@ Ces points sont des choix de conception, pas des failles :
 ## Mesures déjà en place
 
 - Filtre de données personnelles à trois points du parcours, épuration de
-  l'historique avant envoi (`filtre_sensible.epurer`) : regex puis modèle ONNX local
-  facultatif (`piily-small`, révision figée, SHA-256 vérifié par `installer_filtre.py`).
+  l'historique avant envoi (`filtre_sensible.epurer`) : modèle ONNX local `piily-small`
+  seul (révision figée, SHA-256 vérifié par `installer_filtre.py`). Sans modèle installé
+  ou activé, rien n'est filtré. Les règles par expressions régulières et les mots privés
+  ont été retirés.
 - Clé API stockée chiffrée : ML-KEM-1024 (FIPS 203), HKDF-SHA256, AES-256-GCM,
   clé ML-KEM scellée par DPAPI, préfixe `pq:`.
 - Mise à jour limitée à HTTPS vers les hôtes GitHub, archive refusée sans

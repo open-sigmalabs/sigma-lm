@@ -55,14 +55,14 @@ py -3.12 -m pip install -r requirements.txt
 Dépendances : PySide6, pygments, ddgs, sympy, numpy, psutil, cryptography,
 onnxruntime, tokenizers (voir `requirements.txt`).
 
-Pour le filtre de données personnelles renforcé (facultatif, ~73 Mo) :
+Pour le filtre de données personnelles (~73 Mo, nécessaire pour filtrer) :
 
 ```bat
 python installer_filtre.py
 ```
 
 Il télécharge le modèle `Jwuthrich/piily-small` (révision figée, SHA-256 vérifié) dans
-`modele_pii/`, ignoré par git. Sans ce dossier, la regex du filtre reste seule.
+`modele_pii/`, ignoré par git. Sans ce dossier, aucune donnée personnelle n'est détectée.
 
 ### Lancement
 
@@ -81,10 +81,10 @@ pythonw gemma.pyw
 
 - **Répondre en local.** Le petit modèle tourne sur la machine. Les salutations,
   les demandes simples et tout ce qui contient une donnée personnelle restent à la maison.
-- **Filtre local renforcé.** Une regex repère e-mail, IBAN, téléphone, adresse, date de
-  naissance et clés d'API. Un modèle ONNX local (`piily-small`) complète la détection des
-  noms, adresses et numéros sans format, hors ligne. La question reste locale si l'un des
-  deux signale une donnée personnelle.
+- **Filtre local PiiLy-small.** Un modèle ONNX local (`piily-small`) est le seul détecteur :
+  il repère les noms, adresses, numéros, e-mails, IBAN, cartes bancaires et dates de
+  naissance, hors ligne. La question reste locale s'il signale une donnée personnelle.
+  Sans modèle installé ou activé, aucune donnée n'est détectée.
 - **Outils MCP locaux et distants.** Un serveur MCP défini dans `mcp.json` peut être
   appelé en local (stdio) ou à distance (HTTPS, hôte dans `hotes_autorises`) par `/mcp`,
   après confirmation explicite et dans la limite de la liste blanche d'outils. Chaque
@@ -120,8 +120,8 @@ pythonw gemma.pyw
   est recalculée ; une erreur est signalée et corrigée à l'écran.
 - **Chercher sur le web.** DuckDuckGo, avec repli Wikipédia, résultats datés et sourcés.
   Le niveau de contexte (Small, Medium ou High) règle le nombre de résultats reçus et de
-  pages lues. Les extraits sont masqués (e-mail, téléphone, IBAN, mots privés) et isolés
-  comme données non fiables.
+  pages lues. Les extraits sont masqués (données personnelles repérées par PiiLy-small)
+  et isolés comme données non fiables.
 - **Faire les tâches quotidiennes.** Heure, cartes et lieux, taux de change réels,
   pourcentages, comptage de texte, contrôles d'applications.
 - **Voir une image.** Une image jointe (PNG, JPG, JPEG, WEBP, GIF, 8 Mo max) est
@@ -157,10 +157,10 @@ pythonw gemma.pyw
 - « 100 euros en dollars » : taux de référence réel, jamais deviné.
 - « restaurants près de Clisson » : recherche sur la carte.
 - Le menu est organisé en sections : Conversation (image, document, skill, capture, export, aide, accueil),
-  Modèle (local, en ligne, contexte, mots privés, Réglages), Web et outils (MCP), Système
+  Modèle (local, en ligne, contexte, Réglages), Web et outils (MCP), Système
   (démarrage, mises à jour, clé NVIDIA, diagnostics).
-- La fenêtre **Réglages** regroupe le modèle, l'envoi en ligne, les mots privés, la clé
-  NVIDIA, le filtre PII local, le démarrage, les mises à jour et l'onglet MCP.
+- La fenêtre **Réglages** regroupe le modèle, l'envoi en ligne, la clé NVIDIA, le filtre
+  PII local, le démarrage, les mises à jour et l'onglet MCP.
 - L'accueil guidé, les fenêtres **Outil MCP**, **Réglages**, **Aide et raccourcis** et
   **Clé API NVIDIA** reprennent le design de la barre flottante (carte arrondie,
   logo, boutons pilules, thème clair/sombre) et s'affichent devant elle.
@@ -168,10 +168,10 @@ pythonw gemma.pyw
 ## Comment il choisit qui répond
 
 1. **Les outils exacts d'abord** : applications, maths, cartes, taux, texte.
-2. **Le filtre de données personnelles** : une regex (e-mail, IBAN, téléphone, carte
-   bancaire, adresse, code postal, date de naissance, clé d'API) puis, s'il est installé,
-   le modèle local `piily-small` (noms, adresses, numéros sans format). Si l'un des deux
-   détecte une donnée, la question reste en local, à trois endroits du parcours.
+2. **Le filtre de données personnelles** : le modèle local `piily-small` est le seul
+   détecteur (noms, adresses, numéros, e-mails, IBAN, cartes bancaires, dates de
+   naissance...). S'il détecte une donnée, la question reste en local, à trois endroits du
+   parcours. Sans modèle installé ou activé, rien n'est détecté.
 3. **Une question simple** (salutation, remerciement, bavardage) : le local répond.
 4. **Sinon, le réglage « Modèle en ligne »** :
    - *Automatique* (défaut) : un grand modèle NVIDIA répond ;
@@ -180,7 +180,7 @@ pythonw gemma.pyw
 5. **Une image, un document joint ou un texte pris dans le presse-papiers** demande toujours
    un clic, car le filtre ne peut pas lire une image et tu n'as pas relu ce texte. Pour un
    document, la confirmation montre le début du texte envoyé, même en mode Automatique.
-6. `/local` force le local ; les mots privés du menu aussi.
+6. `/local` force le local.
    « Voir l'envoi » montre le texte exact qui part.
 
 Même en mode automatique, un avis est montré au premier envoi.
@@ -260,7 +260,7 @@ https://github.com/Simonc44/gemma/security/advisories/new
 | `maths_numworks.py` + `maths_base/algebre/analyse/donnees.py` | solveurs exacts |
 | `calcul.py` | calculs dans un processus séparé |
 | `verificateur.py` | recalcul des égalités citées, alertes anti-invention |
-| `filtre_sensible.py`, `filtre_pii.py`, `piily_onnx.py`, `installer_filtre.py` | détection des données personnelles (regex + modèle local optionnel), épuration de l'historique, installation vérifiée du modèle |
+| `filtre_sensible.py`, `filtre_pii.py`, `piily_onnx.py`, `installer_filtre.py` | détection des données personnelles (modèle local PiiLy-small seul), épuration de l'historique, installation vérifiée du modèle |
 | `securite.py` | enveloppe post-quantique de la clé, neutralisation des blocs |
 | `memoire_obsidian.py` | notes Markdown, vecteurs, reprise de contexte |
 | `web.py`, `cartes.py`, `outils.py`, `apps_controle.py`, `problemes_texte.py` | recherche, outils locaux déterministes |
@@ -275,8 +275,8 @@ https://github.com/Simonc44/gemma/security/advisories/new
 py -3.12 -m unittest tests_assistant
 ```
 
-La suite compte **163 tests** : solveurs, racines n-ièmes, sécurité, filtre (regex et
-modèle local simulé ou réel), MCP local et distant simulé, accueil guidé, documents joints
+La suite compte **163 tests** : solveurs, racines n-ièmes, sécurité, filtre (modèle local
+PiiLy-small réel ou simulé), MCP local et distant simulé, accueil guidé, documents joints
 (extraction, limites, archives DOCX piégées, isolation non fiable) et skills, ergonomie,
 routage, quota, vision, recherche web, niveaux de contexte, historique, démarrage, rendu
 hors écran et mise à jour.

@@ -198,7 +198,7 @@ def _isoler(texte):
 def messages_en_ligne(question, resultats, base):
     """Pour un grand modele : historique conserve, sources ajoutees comme donnees isolees.
 
-    Les extraits sont masques (e-mail, telephone, IBAN, mots prives...) puis
+    Les extraits sont masques (donnees personnelles reperees par PiiLy-small) puis
     enfermes entre des balises a nonce aleatoire qu'une page ne peut pas deviner.
     """
     nonce = secrets.token_hex(6)

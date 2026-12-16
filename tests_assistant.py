@@ -70,6 +70,18 @@ def charger_gemma_module():
     return mod
 
 
+def faux_pii(texte):
+    """Detecteur de test (sans le modele ONNX) : e-mail, telephone, noms connus."""
+    spans = []
+    for classe, motif in (
+            ("EMAIL", r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}"),
+            ("PHONE", r"(?:\+33|0)\s?[1-9](?:[\s.\-]?\d{2}){4}"),
+            ("PERSON_NAME", r"Claire Dupont")):
+        for trouve in re.finditer(motif, texte):
+            spans.append((trouve.start(), trouve.end(), classe))
+    return spans
+
+
 class TestMathsNumWorks(unittest.TestCase):
     def test_equations_et_systemes(self):
         rep = maths_numworks.repondre("résous l'équation x^2 - 5x + 6 = 0")
@@ -256,14 +268,14 @@ class TestFactorisationSymbolique(unittest.TestCase):
 
 class TestEtiquettesEtPrechargement(unittest.TestCase):
     def test_iban_etiquete_correctement(self):
+        if not filtre_pii.disponible():
+            self.skipTest("modele PII local absent (installer_filtre.py)")
         sensible, raison = filtre_sensible.detecter(
             "FR76 3000 6000 0112 3456 7890 189")
         self.assertTrue(sensible)
-        self.assertEqual(raison, "IBAN")
-        self.assertEqual(filtre_sensible.detecter("06 12 34 56 78")[1],
-                         "numéro de téléphone")
-        self.assertEqual(filtre_sensible.detecter("jean@example.com")[1],
-                         "adresse e-mail")
+        self.assertIn("compte bancaire", raison)
+        self.assertIn("téléphone", filtre_sensible.detecter("06 12 34 56 78")[1])
+        self.assertIn("e-mail", filtre_sensible.detecter("jean@example.com")[1])
 
     def test_prechargement_memoire(self):
         self.assertTrue(memoire_obsidian.precharger())
@@ -271,8 +283,12 @@ class TestEtiquettesEtPrechargement(unittest.TestCase):
 
     def test_recherche_web_et_confidentialite(self):
         # une donnee personnelle ne part jamais sur le web
-        self.assertFalse(web.faut_chercher(
-            "mon IBAN FR76 3000 6000 0112 3456 7890 189")[0])
+        def faux(texte):
+            i = texte.find("FR76")
+            return [(i, i + 4, "BANK_ACCOUNT")] if i >= 0 else []
+        with mock.patch.object(filtre_pii, "detecter", side_effect=faux):
+            self.assertFalse(web.faut_chercher(
+                "mon IBAN FR76 3000 6000 0112 3456 7890 189")[0])
         # un fait stable ne declenche plus de recherche
         self.assertFalse(web.faut_chercher("quelle est la capitale de l'Italie ?")[0])
         # une question d'actualite, si
@@ -365,18 +381,21 @@ class TestEnoncesEtVerificateur(unittest.TestCase):
 
 
 class TestFiltreSensible(unittest.TestCase):
+    def setUp(self):
+        filtre_sensible.activer_modele_pii(True)
+
     def test_donnees_personnelles(self):
+        if not filtre_pii.disponible():
+            self.skipTest("modele PII local absent (installer_filtre.py)")
         cas = (
             "écris à jean.dupont@example.com pour lui répondre",
             "appelle-moi au 06 12 34 56 78",
             "mon IBAN est FR76 3000 6000 0112 3456 7890 189",
             "règle ça avec la carte 4532 0151 1283 0366",
             "j'habite 12 rue des Lilas, 75011 Paris",
-            "voici ma clé nvapi-abcdefghijklmnop",
             "je m'appelle Camille et je gagne 2 400 euros",
-            "mon fils a 10 ans et il est malade",
             "je suis née le 12/03/1985",
-            "mon médecin m'a changé mon ordonnance",
+            "ma clé API est sk-abcdefghijklmnop",
         )
         for texte in cas:
             sensible, raison = filtre_sensible.detecter(texte)
@@ -794,7 +813,8 @@ class TestDemarrageEtUI(unittest.TestCase):
             fen, _ = _Isole.fenetre(self.gemma_mod, tmp, quota=q)
             appels = []
             fen._demarrer_execution = lambda msgs, c, h, utiliser_cloud=False: appels.append(utiliser_cloud)
-            fen.lancer("SYS", texte, True)
+            with mock.patch.object(filtre_pii, "detecter", side_effect=faux_pii):
+                fen.lancer("SYS", texte, True)
             # aucun envoi possible, meme apres acceptation
             self.assertIsNone(fen.demande_en_attente)
             self.assertEqual(appels, [False])
@@ -1029,13 +1049,14 @@ class TestCorrectifs(unittest.TestCase):
     def test_historique_personnel_reste_local(self):
         messages = [
             {"role": "system", "content": "consigne"},
-            {"role": "user", "content": "j'habite 12 rue des Lilas, où aller courir ?"},
+            {"role": "user", "content": "appelle-moi au 06 12 34 56 78, où aller courir ?"},
             {"role": "assistant", "content": "Près de chez toi, au parc."},
             {"role": "user", "content": "c'est quoi une dérivée ?"},
             {"role": "assistant", "content": "Une pente."},
             {"role": "user", "content": "démontre le théorème"},
         ]
-        envoye = [m["content"] for m in filtre_sensible.epurer(messages)]
+        with mock.patch.object(filtre_pii, "detecter", side_effect=faux_pii):
+            envoye = [m["content"] for m in filtre_sensible.epurer(messages)]
         self.assertEqual(envoye, ["consigne", "c'est quoi une dérivée ?", "Une pente.", "démontre le théorème"])
 
     def test_demarrage_dechiffre_la_cle(self):
@@ -1093,22 +1114,23 @@ class TestModeEnLigne(unittest.TestCase):
         self.assertEqual(en_ligne.decider(g, cle_refusee=True)[0], "local")
         self.assertEqual(en_ligne.decider(g, quota=Plein())[0], "local")
         self.assertEqual(en_ligne.decider(g, externe=True, quota=Etat())[0], "demander")
-        action, raison = en_ligne.decider("mon numéro est le 06 12 34 56 78", quota=Etat())
-        self.assertEqual(action, "local")
-        self.assertIn("Données personnelles", raison)
-        self.assertEqual(en_ligne.decider(
-            g, texte_supplementaire="contact : a.b@example.com", quota=Etat())[0], "local")
+        def faux(texte):
+            i = texte.find("06 12 34 56 78")
+            if i >= 0:
+                return [(i, i + 14, "PHONE")]
+            i = texte.find("a.b@example.com")
+            if i >= 0:
+                return [(i, i + 15, "EMAIL")]
+            return []
+        with mock.patch.object(filtre_pii, "detecter", side_effect=faux):
+            action, raison = en_ligne.decider("mon numéro est le 06 12 34 56 78", quota=Etat())
+            self.assertEqual(action, "local")
+            self.assertIn("Données personnelles", raison)
+            self.assertEqual(en_ligne.decider(
+                g, texte_supplementaire="contact : a.b@example.com", quota=Etat())[0], "local")
 
-    def test_mots_prives(self):
-        try:
-            filtre_sensible.regler_mots_prives(["Projet Phoenix", "Dupont"])
-            self.assertTrue(filtre_sensible.detecter("où en est le projet phoenix ?")[0])
-            self.assertTrue(filtre_sensible.detecter("un mail pour M. Dupont")[0])
-            self.assertFalse(filtre_sensible.detecter("le phénix est un oiseau")[0])
-            self.assertFalse(filtre_sensible.detecter("Dupontel joue bien")[0])
-        finally:
-            filtre_sensible.regler_mots_prives([])
-        self.assertFalse(filtre_sensible.detecter("projet phoenix")[0])
+    def test_plus_de_mots_prives(self):
+        self.assertFalse(hasattr(filtre_sensible, "regler_mots_prives"))
 
     def test_defaut_automatique_envoie_en_ligne(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1131,8 +1153,9 @@ class TestModeEnLigne(unittest.TestCase):
     def test_personnel_et_local_force_ne_partent_pas(self):
         with tempfile.TemporaryDirectory() as tmp:
             fen, q = self.fenetre(tmp)
-            fen.lancer("SYS", "j'habite 12 rue des Lilas, où courir ?", True)
-            fen.lancer("SYS", "/local explique la photosynthèse", True)
+            with mock.patch.object(filtre_pii, "detecter", side_effect=faux_pii):
+                fen.lancer("SYS", "mon numéro est le 06 12 34 56 78, où courir ?", True)
+                fen.lancer("SYS", "/local explique la photosynthèse", True)
             self.assertEqual([c for c, _ in fen.appels], [False, False])
             self.assertEqual(fen.demande[1], "/local explique la photosynthèse")
             self.assertEqual(q.etat().rpd_utilise, 0)
@@ -1351,37 +1374,41 @@ class TestNiveauxContexte(unittest.TestCase):
                 return [m["content"] for m in msgs
                         if m["role"] == "system" and m["content"].startswith(memoire_obsidian.ENTETE_NOTES_EN_LIGNE)]
 
-            self.assertEqual(notes("medium", False), [])   # option explicite requise
-            self.assertEqual(notes("high", False), [])
-            self.assertEqual(notes("small", True), [])      # jamais en Small
-            self.assertEqual(notes("medium", True, prive=True), [])
-            m = notes("medium", True)[0]
-            self.assertEqual(m.count("\n- ["), 3)
-            self.assertLessEqual(len(m), 900)
-            self.assertNotIn("Secret", m)
-            self.assertNotIn("jean@example.com", m)
-            h = notes("high", True)[0]
-            self.assertEqual(h.count("\n- ["), 5)  # 7 notes, 2 exclues -> 5 gardees (plafond High : 5)
+            with mock.patch.object(filtre_pii, "detecter", side_effect=faux_pii):
+                self.assertEqual(notes("medium", False), [])   # option explicite requise
+                self.assertEqual(notes("high", False), [])
+                self.assertEqual(notes("small", True), [])      # jamais en Small
+                self.assertEqual(notes("medium", True, prive=True), [])
+                m = notes("medium", True)[0]
+                self.assertEqual(m.count("\n- ["), 3)
+                self.assertLessEqual(len(m), 900)
+                self.assertNotIn("Secret", m)
+                self.assertNotIn("jean@example.com", m)
+                h = notes("high", True)[0]
+                self.assertEqual(h.count("\n- ["), 5)  # 7 notes, 2 exclues -> 5 gardees (plafond High : 5)
             fen.close()
 
-    def test_mots_prives_exclus_de_l_envoi(self):
+    def test_donnees_personnelles_exclues_de_l_envoi(self):
+        def faux(texte):
+            i = texte.find("Claire Dupont")
+            return [(i, i + 13, "PERSON_NAME")] if i >= 0 else []
         with tempfile.TemporaryDirectory() as tmp:
             fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
             try:
-                filtre_sensible.regler_mots_prives(["phoenix"])
-                fen.historique += [
-                    {"role": "user", "prive": False, "content": "où en est Phoenix ?"},
-                    {"role": "assistant", "prive": False, "content": "En retard."},
-                    {"role": "user", "prive": False, "content": "et la dérivée de x² ?"},
-                    {"role": "assistant", "prive": False, "content": "2x."}]
-                envoi = fen._preparer_envoi(fen._messages_en_ligne(self.gemma_mod.SYSTEM, "suite", True))
+                with mock.patch.object(filtre_pii, "detecter", side_effect=faux):
+                    fen.historique += [
+                        {"role": "user", "prive": False, "content": "où en est Claire Dupont ?"},
+                        {"role": "assistant", "prive": False, "content": "En retard."},
+                        {"role": "user", "prive": False, "content": "et la dérivée de x² ?"},
+                        {"role": "assistant", "prive": False, "content": "2x."}]
+                    envoi = fen._preparer_envoi(
+                        fen._messages_en_ligne(self.gemma_mod.SYSTEM, "suite", True))
                 texte = " ".join(m["content"] for m in envoi)
-                self.assertNotIn("Phoenix", texte)
+                self.assertNotIn("Claire Dupont", texte)
                 self.assertNotIn("En retard", texte)
                 self.assertIn("2x.", texte)
             finally:
-                filtre_sensible.regler_mots_prives([])
-            fen.close()
+                fen.close()
 
     def test_flux_complet_reel_avec_faux_nvidia(self):
         """Question -> confirmation -> execution reelle -> reponse en ligne -> historique."""
@@ -1456,11 +1483,13 @@ class TestNiveauxContexte(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 fen, _ = _Isole.fenetre(self.gemma_mod, tmp, {"niveau_contexte": "small"})
-                msgs = fen._messages_en_ligne(self.gemma_mod.SYSTEM, "actualité de la fusée Ariane", True)
                 import queue
                 import threading
                 file, stop = queue.Queue(), threading.Event()
-                fen.travailler(msgs, file, stop, ("actualité de la fusée Ariane", "fusée Ariane"), True)
+                with mock.patch.object(filtre_pii, "detecter", side_effect=faux_pii):
+                    msgs = fen._messages_en_ligne(self.gemma_mod.SYSTEM,
+                                                  "actualité de la fusée Ariane", True)
+                    fen.travailler(msgs, file, stop, ("actualité de la fusée Ariane", "fusée Ariane"), True)
                 self.assertEqual((profils[0].resultats, profils[0].pages), (3, 0))
                 envoye = recus[0][-1]["content"]
                 self.assertNotIn("paul@exemple.fr", envoye)
@@ -1822,14 +1851,14 @@ class TestMiseAJourDurcie(unittest.TestCase):
 
 class TestWebIsolation(unittest.TestCase):
     def test_masquer(self):
-        try:
-            filtre_sensible.regler_mots_prives(["Phoenix"])
-            t = filtre_sensible.masquer("écris à a.b@exemple.fr ou 06 12 34 56 78, projet phoenix")
-            self.assertNotIn("a.b@exemple.fr", t)
-            self.assertNotIn("06 12", t)
-            self.assertNotIn("phoenix", t.lower())
-        finally:
-            filtre_sensible.regler_mots_prives([])
+        texte = "écris à a.b@exemple.fr ou 06 12 34 56 78, projet phoenix"
+        spans = [(8, 22, "EMAIL"), (26, 40, "PHONE")]
+        with mock.patch.object(filtre_pii, "detecter", return_value=spans):
+            t = filtre_sensible.masquer(texte)
+        self.assertEqual(t.count("[masqué]"), 2)
+        self.assertNotIn("a.b@exemple.fr", t)
+        self.assertNotIn("06 12", t)
+        self.assertIn("projet phoenix", t)  # plus de mots privés à masquer
 
 
 class TestRacinesNiemes(unittest.TestCase):
@@ -1975,10 +2004,7 @@ class TestErgonomie13(unittest.TestCase):
                 self.assertEqual(fen.mode_en_ligne, "demander")
                 dlg.combo_niveau.setCurrentIndex(dlg.combo_niveau.findData("high"))
                 self.assertEqual(fen.niveau_contexte, "high")
-                dlg.champ_mots.setText("alpha; bêta")
-                dlg._enregistrer_mots()
-                self.assertTrue(filtre_sensible.detecter("pour alpha")[0])
-                filtre_sensible.regler_mots_prives([])
+                self.assertFalse(hasattr(dlg, "champ_mots"))
                 dlg.close()
             finally:
                 fen.close()
@@ -2140,14 +2166,14 @@ class TestFiltrePiiLocal(unittest.TestCase):
         filtre_pii.activer(True)
         filtre_sensible.activer_modele_pii(True)
 
-    def test_desactivation_et_regex_seule(self):
+    def test_desactivation_seul_detecteur(self):
         filtre_sensible.activer_modele_pii(False)
         self.assertFalse(filtre_pii.disponible())
         self.assertEqual(filtre_pii.detecter("Claire Dupont habite Lyon."), [])
         self.assertFalse(filtre_sensible.detecter("Claire Dupont a appelé.")[0])
-        sensible, raison = filtre_sensible.detecter("écris à jean@example.com")
-        self.assertTrue(sensible)
-        self.assertIn("e-mail", raison)
+        self.assertFalse(filtre_sensible.detecter("écris à jean@example.com")[0])
+        self.assertEqual(filtre_sensible.masquer("écris à jean@example.com"),
+                         "écris à jean@example.com")
 
     def test_modele_local_si_present(self):
         if not filtre_pii.modele_present():
@@ -2868,9 +2894,13 @@ class TestDocumentNonFiable(unittest.TestCase):
     def test_envoi_en_ligne_masque_les_formats_sensibles(self):
         import documents
         d = self.doc("Contact : marie@example.org pour la suite.")
-        self.assertTrue(documents.contient_donnee_personnelle(d)[0])
-        self.assertNotIn("marie@example.org", documents.bloc_isole(d, masquer=True))
-        self.assertNotIn("marie@example.org", documents.debut_envoi(d))
+        def faux(texte):
+            i = texte.find("marie@example.org")
+            return [(i, i + 17, "EMAIL")] if i >= 0 else []
+        with mock.patch.object(filtre_pii, "detecter", side_effect=faux):
+            self.assertTrue(documents.contient_donnee_personnelle(d)[0])
+            self.assertNotIn("marie@example.org", documents.bloc_isole(d, masquer=True))
+            self.assertNotIn("marie@example.org", documents.debut_envoi(d))
         self.assertLessEqual(len(documents.debut_envoi(self.doc("a " * 2000))), 601)
 
 
@@ -3030,7 +3060,8 @@ class TestDocumentConfianceEtConfidentialite(_AvecFenetre, unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fen = self.fenetre(tmp, mode="auto")
             try:
-                self.poser(fen, tmp, "Écrire à marie.durand@example.org avant lundi.")
+                with mock.patch.object(filtre_pii, "detecter", side_effect=faux_pii):
+                    self.poser(fen, tmp, "Écrire à marie.durand@example.org avant lundi.")
                 self.assertIsNone(fen.demande_en_attente)
                 self.assertEqual(len(fen.appels), 1)
                 self.assertFalse(fen.appels[0][0])  # local
@@ -3043,8 +3074,9 @@ class TestDocumentConfianceEtConfidentialite(_AvecFenetre, unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fen = self.fenetre(tmp, mode="auto")
             try:
-                self.poser(fen, tmp, "Un texte banal sur les nuages.",
-                           question="Résume, c'est mon salaire")
+                with mock.patch.object(filtre_pii, "detecter", side_effect=faux_pii):
+                    self.poser(fen, tmp, "Un texte banal sur les nuages.",
+                               question="Résume pour Claire Dupont")
                 self.assertFalse(fen.appels[0][0])
                 self.assertIsNone(fen.demande_en_attente)
             finally:
@@ -3303,9 +3335,10 @@ class TestSkillsDansLaBarre(_AvecFenetre, unittest.TestCase):
             # 1. donnee personnelle dans la question : local malgre la skill
             fen = self.fenetre(tmp, mode="auto")
             try:
-                fen.lancer(self.gemma_mod.SYSTEM, "/skill puces", True)
-                fen.lancer(self.gemma_mod.SYSTEM,
-                           "Rédige un courrier pour marie@example.org sur les nuages", True)
+                with mock.patch.object(filtre_pii, "detecter", side_effect=faux_pii):
+                    fen.lancer(self.gemma_mod.SYSTEM, "/skill puces", True)
+                    fen.lancer(self.gemma_mod.SYSTEM,
+                               "Rédige un courrier pour marie@example.org sur les nuages", True)
                 self.assertFalse(fen.appels[0][0])
                 self.assertIsNone(fen.demande_en_attente)
             finally:
@@ -3329,8 +3362,9 @@ class TestSkillsDansLaBarre(_AvecFenetre, unittest.TestCase):
             self.avec_skills(tmp, "Signe toujours : contact jean@example.org")
             fen = self.fenetre(tmp, mode="auto")
             try:
-                fen.lancer(self.gemma_mod.SYSTEM, "/skill puces", True)
-                fen.lancer(self.gemma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
+                with mock.patch.object(filtre_pii, "detecter", side_effect=faux_pii):
+                    fen.lancer(self.gemma_mod.SYSTEM, "/skill puces", True)
+                    fen.lancer(self.gemma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
                 self.assertFalse(fen.appels[0][0])
                 self.assertIsNone(fen.demande_en_attente)
                 self.assertTrue(fen._prive)

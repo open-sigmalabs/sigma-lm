@@ -348,10 +348,6 @@ class DialogueReglages(_DialogueCarte):
             lambda _i: self.fen.choisir_web(self.combo_web.currentData()))
         form.addRow("Recherche web :", self.combo_web)
 
-        self.champ_mots = QLineEdit(str(self.fen.reglages.value("mots_prives", "") or ""))
-        self.champ_mots.setPlaceholderText("séparés par des points-virgules")
-        self.champ_mots.editingFinished.connect(self._enregistrer_mots)
-        form.addRow("Mots privés :", self.champ_mots)
         page.addLayout(form)
 
         ligne = QHBoxLayout()
@@ -366,12 +362,6 @@ class DialogueReglages(_DialogueCarte):
         page.addStretch(1)
         return page
 
-    def _enregistrer_mots(self):
-        mots = [m.strip() for m in self.champ_mots.text().split(";") if m.strip()]
-        self.fen.reglages.setValue("mots_prives", ";".join(mots))
-        import filtre_sensible
-        filtre_sensible.regler_mots_prives(mots)
-
     def _statut_nim(self):
         self.accept()
         self.fen.afficher_statut_nim()
@@ -383,15 +373,15 @@ class DialogueReglages(_DialogueCarte):
     # ---------- onglet 2 ----------
     def _page_confidentialite(self):
         page = QVBoxLayout()
-        etat = "actif (regex + modèle local piily-small)" if filtre_pii.disponible() \
-            else "regex seule (modèle local absent ou désactivé)"
+        etat = "actif (modèle local piily-small)" if filtre_pii.disponible() \
+            else "inactif (modèle local absent ou désactivé)"
         info = QLabel(f"Filtre de données personnelles : {etat}.\n"
-                      "Le modèle est facultatif : lance `python installer_filtre.py` "
-                      "pour l'installer dans `modele_pii/`.")
+                      "Sans ce modèle local, aucune donnée personnelle n'est détectée. "
+                      "Lance `python installer_filtre.py` pour l'installer dans `modele_pii/`.")
         info.setWordWrap(True)
         page.addWidget(info)
         self.case_filtre_pii = QCheckBox(
-            "Utiliser le modèle local en plus de la regex (noms, adresses, numéros)")
+            "Utiliser le modèle local piily-small (noms, adresses, numéros, e-mails)")
         self.case_filtre_pii.setChecked(
             str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
         self.case_filtre_pii.toggled.connect(
@@ -675,21 +665,21 @@ class DialogueAccueil(_DialogueCarte):
         page = QVBoxLayout()
         page.setSpacing(8)
         intro = QLabel(
-            "Filtre de données personnelles. La regex repère les e-mails, téléphones, "
-            "IBAN et adresses. Le modèle local optionnel ajoute les noms et adresses "
-            "sans format. Tout reste sur ta machine.")
+            "Filtre de données personnelles. Le modèle local piily-small repère "
+            "les noms, adresses, numéros, e-mails, IBAN et cartes bancaires. "
+            "Tout reste sur ta machine. Sans ce modèle, rien n'est filtré.")
         intro.setWordWrap(True)
         page.addWidget(intro)
         self.case_filtre = self._bouton_choix(
-            "Utiliser le filtre renforcé (regex + modèle local si installé)")
+            "Utiliser le filtre local PiiLy-small")
         self.case_filtre.setChecked(
             str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
         page.addWidget(self.case_filtre)
         if filtre_pii.modele_present():
             etat = "Le modèle local est installé."
         else:
-            etat = ("Le modèle local n'est pas installé : la regex reste active. "
-                    "Installe-le plus tard avec `python installer_filtre.py`.")
+            etat = ("Le modèle local n'est pas installé : aucune donnée n'est filtrée. "
+                    "Installe-le avec `python installer_filtre.py`.")
         label = QLabel(etat)
         label.setWordWrap(True)
         page.addWidget(label)

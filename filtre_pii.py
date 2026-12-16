@@ -1,11 +1,11 @@
 """Modele local de detection des donnees personnelles (piily-small, ONNX int8).
 
-Deuxieme barriere apres la regex de `filtre_sensible.py` : repere les noms,
-adresses et numeros sans format fixe. Tout reste sur la machine : le modele et le
-tokenizer sont lus dans `modele_pii/` (voir `installer_filtre.py`).
+Seul detecteur du filtre de `filtre_sensible.py` : repere les noms, adresses,
+numeros, e-mails et autres donnees personnelles. Tout reste sur la machine : le
+modele et le tokenizer sont lus dans `modele_pii/` (voir `installer_filtre.py`).
 
-Si le modele ou les dependances (onnxruntime, tokenizers) manquent, le filtre
-regex continue de fonctionner seul : aucune erreur.
+Si le modele ou les dependances (onnxruntime, tokenizers) manquent, aucune
+erreur n'est levee et rien n'est detecte.
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def modele_present(dossier=None) -> bool:
 
 
 def activer(actif: bool) -> None:
-    """Active ou desactive le modele (la regex reste toujours active)."""
+    """Active ou desactive le detecteur local."""
     global _actif, _modele, _essaye
     _actif = bool(actif)
     with _verrou:

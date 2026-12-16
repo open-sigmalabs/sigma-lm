@@ -3,6 +3,15 @@
 Toutes les évolutions notables de Gemma. Les dates correspondent aux étapes
 réellement enregistrées ; les cycles antérieurs n'ont pas de date fiable.
 
+## [Non publié] — 2026-12-16
+
+### Modifié
+
+- **Filtre de données personnelles** : PiiLy-small devient le seul détecteur
+  (`filtre_sensible.py`). Les règles par expressions régulières, les indices et les mots
+  privés sont retirés, ainsi que le champ et le menu « Mots privés ». Sans modèle PiiLy
+  installé ou activé, aucune donnée n'est détectée.
+
 ## [5.5] — 2026-12-16
 
 ### Ajouté
