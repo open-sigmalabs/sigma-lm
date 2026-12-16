@@ -95,9 +95,27 @@ _STYLE_MCP = _STYLE_ACCUEIL + c(
     "border: 1px solid #e3e6ea; }"
 )
 
+_STYLE_REGLAGES = _STYLE_MCP + c(
+    "QTabWidget { background: transparent; }"
+    "QTabWidget::pane { border: none; background: transparent; top: -1px; }"
+    "QTabBar { background: transparent; }"
+    "QTabBar::tab { background: transparent; color: #444746; padding: 8px 14px; "
+    "margin-right: 4px; border-radius: 16px; font-size: 13px; }"
+    "QTabBar::tab:hover { background: #f0f2f5; }"
+    "QTabBar::tab:selected { background: #d3e3fd; color: #0b57d0; font-weight: 600; }"
+    "QCheckBox { color: #1f1f1f; font-size: 13px; spacing: 8px; }"
+    "QLineEdit:focus { border: 1px solid #3186ff; }"
+    "QPushButton { background: #f0f2f5; color: #1f1f1f; border: 1px solid #e3e6ea; "
+    "border-radius: 16px; padding: 8px 16px; font-size: 13px; }"
+    "QPushButton:hover { background: #e2e6ec; }"
+    "QPushButton:disabled { color: #a8adb4; }"
+)
+
 
 def _onglet(layout):
     page = QWidget()
+    page.setObjectName("page")
+    layout.setContentsMargins(4, 12, 4, 4)
     page.setLayout(layout)
     return page
 
@@ -108,8 +126,14 @@ class _DialogueCarte(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._glisse = None
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
+        self.setWindowFlags(
+            Qt.FramelessWindowHint | Qt.Dialog | Qt.WindowStaysOnTopHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.raise_()
+        self.activateWindow()
 
     def _bouton(self, texte, genre):
         bouton = QPushButton(texte)
@@ -201,26 +225,32 @@ class DialogueAide(QDialog):
         return [self.tableau.item(i).text() for i in range(self.tableau.count())]
 
 
-class DialogueReglages(QDialog):
+class DialogueReglages(_DialogueCarte):
     """Fenetre de reglages : modele, envoi en ligne, confidentialite, systeme, MCP."""
 
     def __init__(self, fen):
         super().__init__(fen)
         self.fen = fen
         self.setWindowTitle(f"Gemma {VERSION} — Réglages")
-        self.setStyleSheet(_STYLE)
-        self.resize(540, 470)
-        layout = QVBoxLayout(self)
+        self.setStyleSheet(_STYLE_REGLAGES)
+        self.resize(620, 540)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(10)
+        self._entete(racine, "Réglages")
         onglets = QTabWidget()
         self.onglets = onglets
         onglets.addTab(_onglet(self._page_modele()), "Modèle et envoi")
         onglets.addTab(_onglet(self._page_confidentialite()), "Confidentialité")
         onglets.addTab(_onglet(self._page_systeme()), "Système")
         onglets.addTab(_onglet(self._page_mcp()), "MCP")
-        layout.addWidget(onglets)
-        bouton = QPushButton("Fermer")
+        racine.addWidget(onglets, 1)
+        ligne = QHBoxLayout()
+        ligne.addStretch(1)
+        bouton = self._bouton("Fermer", "secondaire")
         bouton.clicked.connect(self.accept)
-        layout.addWidget(bouton, alignment=Qt.AlignRight)
+        ligne.addWidget(bouton)
+        racine.addLayout(ligne)
 
     # ---------- onglet 1 ----------
     def _page_modele(self):
@@ -280,9 +310,9 @@ class DialogueReglages(QDialog):
         page.addLayout(form)
 
         ligne = QHBoxLayout()
-        self.btn_statut = QPushButton("Quota & statut NVIDIA…")
+        self.btn_statut = self._bouton("Quota & statut NVIDIA…", "secondaire")
         self.btn_statut.clicked.connect(self._statut_nim)
-        self.btn_diag = QPushButton("Diagnostics de démarrage")
+        self.btn_diag = self._bouton("Diagnostics de démarrage", "secondaire")
         self.btn_diag.clicked.connect(self._diagnostics)
         ligne.addWidget(self.btn_statut)
         ligne.addWidget(self.btn_diag)
@@ -331,7 +361,7 @@ class DialogueReglages(QDialog):
         self.champ_cle.setText(actuelle)
         form.addRow("Clé API NVIDIA :", self.champ_cle)
         page.addLayout(form)
-        self.btn_enregistrer_cle = QPushButton("Enregistrer la clé")
+        self.btn_enregistrer_cle = self._bouton("Enregistrer la clé", "primaire")
         self.btn_enregistrer_cle.clicked.connect(self._enregistrer_cle)
         page.addWidget(self.btn_enregistrer_cle, alignment=Qt.AlignLeft)
         self.label_cle = QLabel("")
@@ -372,7 +402,7 @@ class DialogueReglages(QDialog):
             lambda actif: self.fen.reglages.setValue("maj_auto", bool(actif)))
         form.addRow("", self.case_maj_auto)
         page.addLayout(form)
-        self.btn_maj = QPushButton("Rechercher une mise à jour…")
+        self.btn_maj = self._bouton("Rechercher une mise à jour…", "secondaire")
         self.btn_maj.clicked.connect(self._verifier_maj)
         page.addWidget(self.btn_maj, alignment=Qt.AlignLeft)
         page.addWidget(QLabel(f"Version {VERSION} — dossier : {DOSSIER}"))
@@ -395,11 +425,13 @@ class DialogueReglages(QDialog):
         self.liste_mcp = QListWidget()
         self._remplir_mcp()
         page.addWidget(self.liste_mcp)
-        page.addWidget(QLabel(f"Configuration : {mcp.CONFIG}  (modèle : mcp.exemple.json)"))
+        config = QLabel(f"Configuration : {mcp.CONFIG}  (modèle : mcp.exemple.json)")
+        config.setWordWrap(True)
+        page.addWidget(config)
         ligne = QHBoxLayout()
-        self.btn_mcp_recharger = QPushButton("Recharger")
+        self.btn_mcp_recharger = self._bouton("Recharger", "secondaire")
         self.btn_mcp_recharger.clicked.connect(self._remplir_mcp)
-        self.btn_mcp_appeler = QPushButton("Appeler un outil MCP…")
+        self.btn_mcp_appeler = self._bouton("Appeler un outil MCP…", "primaire")
         self.btn_mcp_appeler.clicked.connect(self._ouvrir_mcp)
         ligne.addWidget(self.btn_mcp_recharger)
         ligne.addWidget(self.btn_mcp_appeler)

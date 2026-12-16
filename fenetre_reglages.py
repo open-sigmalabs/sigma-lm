@@ -101,6 +101,7 @@ class Reglages:
         self._dialogue_reglages = DialogueReglages(self)
         self._dialogue_reglages.show()
         self._dialogue_reglages.raise_()
+        self._dialogue_reglages.activateWindow()
 
     def afficher_raccourcis(self):
         from fenetre_dialogue import DialogueAide

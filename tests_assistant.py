@@ -1893,8 +1893,13 @@ class TestErgonomie13(unittest.TestCase):
                 self.assertTrue(any("Ctrl+L" in t for t in aide.textes()))
                 aide.close()
                 dlg = fenetre_dialogue.DialogueReglages(fen)
+                from PySide6.QtCore import Qt
                 self.assertEqual([dlg.onglets.tabText(i) for i in range(dlg.onglets.count())],
                                  ["Modèle et envoi", "Confidentialité", "Système", "MCP"])
+                self.assertTrue(dlg.testAttribute(Qt.WA_TranslucentBackground))
+                self.assertTrue(bool(dlg.windowFlags() & Qt.FramelessWindowHint))
+                self.assertTrue(bool(dlg.windowFlags() & Qt.WindowStaysOnTopHint))
+                self.assertIn("QPushButton#primaire", dlg.styleSheet())
                 dlg.combo_en_ligne.setCurrentIndex(dlg.combo_en_ligne.findData("demander"))
                 self.assertEqual(fen.mode_en_ligne, "demander")
                 dlg.combo_niveau.setCurrentIndex(dlg.combo_niveau.findData("high"))
