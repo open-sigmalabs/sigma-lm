@@ -241,7 +241,7 @@ https://github.com/Simonc44/gemma/security/advisories/new
 py -3.12 -m unittest tests_assistant
 ```
 
-La suite compte **125 tests** : solveurs, racines n-ièmes, sécurité, filtre (regex et
+La suite compte **126 tests** : solveurs, racines n-ièmes, sécurité, filtre (regex et
 modèle local simulé ou réel), MCP local et distant simulé, accueil guidé, ergonomie,
 routage, quota, vision, recherche web, niveaux de contexte, historique, démarrage, rendu
 hors écran et mise à jour.

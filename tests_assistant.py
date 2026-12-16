@@ -1408,6 +1408,36 @@ class TestNiveauxContexte(unittest.TestCase):
         finally:
             routeur_nim.demander_nim = vrai
 
+    def test_nvidia_surcharge_reessaie_puis_reussit(self):
+        appels = []
+
+        def faux(messages, stop, cle, modele=None, temperature=None, categorie=None):
+            appels.append(1)
+            if len(appels) == 1:
+                raise RuntimeError(
+                    "Erreur NVIDIA HTTP 503 : Overloaded queue max_wait_ms limit reached")
+            yield "Réponse après reprise. " + "z" * 70
+
+        vrai = routeur_nim.demander_nim
+        routeur_nim.demander_nim = faux
+        vrai_sleep = self.gemma_mod.time.sleep
+        self.gemma_mod.time.sleep = lambda s: None
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                fen, _ = _Isole.fenetre(self.gemma_mod, tmp, {"en_ligne": "auto"})
+                fen.avis_en_ligne = True
+                fen.afficher_apres = None
+                fen.lancer(self.gemma_mod.SYSTEM, "explique la photosynthèse aux enfants", True)
+                _pomper(self.app, fen)
+                self.assertEqual(len(appels), 2)
+                self.assertIn("après reprise", fen.recu)
+                self.assertIn("Nemotron", fen.statut)
+                self.assertNotIn("reprise en local", fen._note_routage)
+                fen.close()
+        finally:
+            self.gemma_mod.time.sleep = vrai_sleep
+            routeur_nim.demander_nim = vrai
+
     def test_web_en_ligne_masque_isole_et_niveau(self):
         recus, profils = [], []
 
@@ -1869,6 +1899,11 @@ class TestErgonomie13(unittest.TestCase):
     def test_messages_erreur(self):
         cas = (("Connection refused", "LM Studio"), ("HTTP 401", "clé API"),
                ("timed out", "trop de temps"), ("429 Too Many Requests", "Trop de demandes"),
+               ("Limite par minute atteinte (40/40)", "Trop de demandes"),
+               ("Erreur NVIDIA HTTP 503 : Overloaded queue max_wait", "très demandé"),
+               ("Erreur NVIDIA HTTP 404 : model not found", "modèle"),
+               ("Erreur NVIDIA HTTP 400 : Bad Request", "refusée"),
+               ("RemoteDisconnected", "connexion"),
                ("Name or service not known", "connexion réseau"),
                ("Traceback (most recent call last)", "erreur"))
         for brut, attendu in cas:

@@ -115,6 +115,18 @@ from theme import (
 )
 
 
+_MOTIF_PASSAGER = re.compile(
+    r"timed out|timeout|\b429\b|overload|queue max_wait|satur|temporar|"
+    r"\b50[0234]\b|Bad Gateway|Service Unavailable|RemoteDisconnected|"
+    r"Remote end closed|Connection reset|Connection aborted|BrokenPipe|"
+    r"WinError 10054|WinError 10053", re.I)
+
+
+def erreur_passagere(erreur) -> bool:
+    """Vrai si l'erreur en ligne peut disparaitre en reessayant une fois."""
+    return bool(_MOTIF_PASSAGER.search(str(erreur or "")))
+
+
 def demander(messages, stop, modele, temperature=0.4):
     """Genere la reponse morceau par morceau (streaming SSE)."""
     body = json.dumps({
@@ -1108,9 +1120,22 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                 cle = self.cle_nim()
                 sans_notes = self._preparer_envoi(messages)
                 choix = None if self.modele_nim in ("", "auto") else self.modele_nim
-                for morceau in routeur_nim.demander_nim(
-                        sans_notes, stop, cle, choix, temperature=temperature):
-                    file.put(("texte", morceau))
+                for essai in range(2):
+                    texte_recu = False
+                    try:
+                        for morceau in routeur_nim.demander_nim(
+                                sans_notes, stop, cle, choix, temperature=temperature):
+                            texte_recu = True
+                            file.put(("texte", morceau))
+                        break
+                    except Exception as exc:
+                        if (essai == 0 and not texte_recu and not stop.is_set()
+                                and erreur_passagere(exc)):
+                            time.sleep(1.5)  # laisse passer une surcharge passagere
+                            if stop.is_set():
+                                return
+                            continue
+                        raise
             else:
                 for morceau in demander(
                         messages, stop, self.modele, temperature):

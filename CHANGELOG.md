@@ -35,8 +35,11 @@ réellement enregistrées ; les cycles antérieurs n'ont pas de date fiable.
 - Fenêtres Accueil, MCP, Réglages et Aide et raccourcis : même design que la barre
   flottante (carte arrondie, logo, onglets, touches en pastilles et boutons pilules,
   thème clair/sombre) et affichage devant la barre flottante.
+- Envoi en ligne : une erreur passagère de NVIDIA (surcharge HTTP 503, 429, délai,
+  coupure) est réessayée une fois, puis reprise en local si possible ; les messages
+  d'erreur indiquent la vraie cause.
 - `README.md`, `SECURITY.md`, `ROADMAP.md` : MCP distant, accueil guidé, version 5.4.
-- La suite passe de 107 à **125 tests**.
+- La suite passe de 107 à **126 tests**.
 
 ## [5.3] — 2026-12-16
 
