@@ -1039,9 +1039,11 @@ class TestCorrectifs(unittest.TestCase):
         self.assertEqual(envoye, ["consigne", "c'est quoi une dérivée ?", "Une pente.", "démontre le théorème"])
 
     def test_demarrage_dechiffre_la_cle(self):
+        import fenetre_dialogue
         source = Path(demarrage.__file__).read_text(encoding="utf-8")
         self.assertIn('securite.reveler(str(self.reglages.value("nim_api_key"', source)
-        self.assertIn('setValue("nim_api_key", securite.proteger(', source)
+        dialogue = Path(fenetre_dialogue.__file__).read_text(encoding="utf-8")
+        self.assertIn('setValue("nim_api_key", securite.proteger(', dialogue)
 
 
 class TestModeEnLigne(unittest.TestCase):
@@ -1911,6 +1913,35 @@ class TestErgonomie13(unittest.TestCase):
             self.assertIn(attendu, phrase, brut)
             self.assertNotIn("Traceback", phrase)
             self.assertNotIn("\n", phrase)
+
+    def test_dialogue_cle_en_carte(self):
+        import fenetre_dialogue
+        import securite
+        from PySide6.QtCore import Qt
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
+            try:
+                fen._cle_nim_invalide = True
+                appels = []
+                dlg = fenetre_dialogue.DialogueCle(fen, apres=lambda: appels.append(True))
+                self.assertTrue(dlg.testAttribute(Qt.WA_TranslucentBackground))
+                self.assertTrue(bool(dlg.windowFlags() & Qt.FramelessWindowHint))
+                self.assertTrue(bool(dlg.windowFlags() & Qt.WindowStaysOnTopHint))
+                self.assertEqual(dlg.champ_cle.echoMode(),
+                                 fenetre_dialogue.QLineEdit.PasswordEchoOnEdit)
+                dlg.champ_cle.setText("  nvapi-test-0123456789abcdef  ")
+                dlg.bouton_enregistrer.click()
+                self.assertEqual(securite.reveler(str(fen.reglages.value("nim_api_key"))),
+                                 "nvapi-test-0123456789abcdef")
+                self.assertFalse(fen._cle_nim_invalide)
+                self.assertEqual(appels, [True])
+                dlg2 = fenetre_dialogue.DialogueCle(fen, apres=lambda: None)
+                self.assertEqual(dlg2.champ_cle.text(), "nvapi-test-0123456789abcdef")
+                dlg2.champ_cle.setText("")
+                dlg2._enregistrer()
+                self.assertEqual(securite.reveler(str(fen.reglages.value("nim_api_key"))), "")
+            finally:
+                fen.close()
 
     def test_menu_et_dialogues(self):
         import fenetre_dialogue

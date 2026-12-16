@@ -122,6 +122,11 @@ _STYLE_AIDE = _STYLE_REGLAGES + c(
     "font-size: 12px; font-weight: 600; }"
 )
 
+_STYLE_CLE = _STYLE_REGLAGES + c(
+    "QLabel#alerte { color: #b3261e; background: #fce8e6; border-radius: 10px; "
+    "padding: 8px 10px; font-size: 13px; }"
+)
+
 
 def _onglet(layout):
     page = QWidget()
@@ -501,6 +506,66 @@ class DialogueReglages(_DialogueCarte):
     def _ouvrir_mcp(self):
         self.accept()
         self.fen.ouvrir_mcp()
+
+
+class DialogueCle(_DialogueCarte):
+    """Saisie de la cle API NVIDIA, dans le style de la barre flottante."""
+
+    def __init__(self, fen, apres=None):
+        super().__init__(fen)
+        self.fen = fen
+        self.apres = apres
+        self.setWindowTitle(f"Gemma {VERSION} — Clé API NVIDIA")
+        self.setStyleSheet(_STYLE_CLE)
+        self.resize(560, 400)
+        actuelle = securite.reveler(
+            str(fen.reglages.value("nim_api_key", "") or ""))
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(10)
+        self._entete(racine, "Clé API NVIDIA")
+        intro = QLabel(
+            "Crée une clé sur build.nvidia.com, puis colle-la ici. "
+            "Elle est chiffrée sur cet ordinateur et n'apparaît jamais dans les journaux.")
+        intro.setWordWrap(True)
+        racine.addWidget(intro)
+        if getattr(fen, "_cle_nim_invalide", False):
+            alerte = QLabel("La clé enregistrée a été refusée. Colle une nouvelle clé.")
+            alerte.setObjectName("alerte")
+            alerte.setWordWrap(True)
+            racine.addWidget(alerte)
+        racine.addWidget(QLabel("Clé API NVIDIA :"))
+        self.champ_cle = QLineEdit()
+        self.champ_cle.setEchoMode(QLineEdit.PasswordEchoOnEdit)
+        self.champ_cle.setPlaceholderText("nvapi-…")
+        self.champ_cle.setText(actuelle)
+        self.champ_cle.returnPressed.connect(self._enregistrer)
+        racine.addWidget(self.champ_cle)
+        aide = QLabel("Laisse le champ vide puis enregistre pour effacer la clé.")
+        aide.setWordWrap(True)
+        racine.addWidget(aide)
+        racine.addStretch(1)
+        ligne = QHBoxLayout()
+        ligne.addStretch(1)
+        self.bouton_annuler = self._bouton("Annuler", "secondaire")
+        self.bouton_annuler.clicked.connect(self.reject)
+        self.bouton_enregistrer = self._bouton("Enregistrer la clé", "primaire")
+        self.bouton_enregistrer.clicked.connect(self._enregistrer)
+        ligne.addWidget(self.bouton_annuler)
+        ligne.addWidget(self.bouton_enregistrer)
+        racine.addLayout(ligne)
+        self.champ_cle.setFocus()
+
+    def _enregistrer(self):
+        cle = self.champ_cle.text().strip()
+        self.fen.reglages.setValue("nim_api_key", securite.proteger(cle))
+        if hasattr(self.fen, "_cle_nim_invalide"):
+            self.fen._cle_nim_invalide = False
+        self.accept()
+        if self.apres is not None:
+            self.apres()
+        elif hasattr(self.fen, "afficher_statut_nim"):
+            self.fen.afficher_statut_nim()
 
 
 class DialogueAccueil(_DialogueCarte):

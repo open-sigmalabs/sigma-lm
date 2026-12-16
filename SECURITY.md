@@ -106,7 +106,7 @@ Ces points sont des choix de conception, pas des failles :
 - Calculs dans un processus séparé, plafond de 15 s.
 - `.gitignore` exclut `.env`, `Memoire/`, `.venv/`, `.sauvegarde/`, `modele_pii/`,
   `mcp.json`, `mcp_journal.jsonl` et les logs.
-- Suite de tests (126 tests) lancée par la CI GitHub à chaque envoi sur `main`.
+- Suite de tests (127 tests) lancée par la CI GitHub à chaque envoi sur `main`.
 
 ## Bonnes pratiques pour l'utilisateur
 

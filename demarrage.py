@@ -13,9 +13,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
-    QLineEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -386,17 +384,11 @@ class EcranDemarrage(QWidget):
         self.b_continuer.show()
 
     def configurer_cle(self):
-        actuelle = securite.reveler(str(self.reglages.value("nim_api_key", "") or ""))
-        cle, ok = QInputDialog.getText(
-            self,
-            "Clé API NVIDIA",
-            "Entre ta clé API NVIDIA (build.nvidia.com, vide pour effacer) :",
-            QLineEdit.PasswordEchoOnEdit,
-            actuelle,
-        )
-        if ok:
-            self.reglages.setValue("nim_api_key", securite.proteger(cle.strip()))
-            self.lancer_tests()
+        from fenetre_dialogue import DialogueCle
+        self._dialogue_cle = DialogueCle(self, apres=self.lancer_tests)
+        self._dialogue_cle.show()
+        self._dialogue_cle.raise_()
+        self._dialogue_cle.activateWindow()
 
     def _valider_sortie(self):
         self.timer_anim.stop()

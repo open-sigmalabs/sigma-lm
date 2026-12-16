@@ -355,18 +355,11 @@ class Reglages:
         return routeur_nim.lire_cle_nim(cle)
 
     def configurer_cle_nim(self):
-        actuelle = securite.reveler(str(self.reglages.value("nim_api_key", "") or ""))
-        cle, ok = QInputDialog.getText(
-            self,
-            "Clé API NVIDIA",
-            "Entre ta clé API NVIDIA (build.nvidia.com, vide pour effacer) :",
-            QLineEdit.PasswordEchoOnEdit,
-            actuelle,
-        )
-        if ok:
-            self.reglages.setValue("nim_api_key", securite.proteger(cle.strip()))
-            self._cle_nim_invalide = False
-            self.afficher_statut_nim()
+        from fenetre_dialogue import DialogueCle
+        self._dialogue_cle = DialogueCle(self)
+        self._dialogue_cle.show()
+        self._dialogue_cle.raise_()
+        self._dialogue_cle.activateWindow()
 
     def _en_fond_affiche(self, titre, statut, fonction, rediger):
         """Montre tout de suite un message d'attente, puis le resultat du reseau."""
