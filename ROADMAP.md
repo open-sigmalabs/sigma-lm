@@ -1,6 +1,6 @@
 # Feuille de route Gemma
 
-État au 16 décembre 2026. La version 5.3 est prête (non publiée) ; la 5.2 est la dernière publiée.
+État au 16 décembre 2026. La version 5.4 est prête (non publiée) ; la 5.3 est la dernière publiée.
 
 Les notes sont **estimées**, pas mesurées. Elles restent des projections.
 

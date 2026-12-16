@@ -1,4 +1,5 @@
 {
+  "hotes_autorises": ["mcp.exemple.fr"],
   "serveurs": {
     "exemple": {
       "commande": "python",
@@ -6,6 +7,13 @@
       "env": {},
       "outils": ["outil1"],
       "actif": true
+    },
+    "exemple_distant": {
+      "url": "https://mcp.exemple.fr/rpc",
+      "jeton_env": "MCP_JETON",
+      "entetes_env": {},
+      "outils": ["outil1"],
+      "actif": false
     }
   }
 }

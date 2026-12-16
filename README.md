@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/Simonc44/gemma/actions/workflows/ci.yml"><img src="https://github.com/Simonc44/gemma/actions/workflows/ci.yml/badge.svg?branch=main" alt="État de la CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue.svg" alt="Licence MIT"></a>
-  <img src="https://img.shields.io/badge/version-5.3-success.svg" alt="Version 5.3">
+  <img src="https://img.shields.io/badge/version-5.4-success.svg" alt="Version 5.4">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6.svg" alt="Windows 10 et 11">
   <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
 </p>
@@ -85,9 +85,13 @@ pythonw gemma.pyw
   naissance et clés d'API. Un modèle ONNX local (`piily-small`) complète la détection des
   noms, adresses et numéros sans format, hors ligne. La question reste locale si l'un des
   deux signale une donnée personnelle.
-- **Outils MCP locaux.** Un serveur MCP défini dans `mcp.json` peut être appelé en local
-  (stdio) par `/mcp`, après confirmation explicite et dans la limite de la liste blanche
-  d'outils. Chaque appel est noté dans `mcp_journal.jsonl`.
+- **Outils MCP locaux et distants.** Un serveur MCP défini dans `mcp.json` peut être
+  appelé en local (stdio) ou à distance (HTTPS, hôte dans `hotes_autorises`) par `/mcp`,
+  après confirmation explicite et dans la limite de la liste blanche d'outils. Chaque
+  appel est noté dans `mcp_journal.jsonl`, sans jeton.
+- **Accueil guidé.** Au premier lancement, un dialogue en cinq étapes aide à choisir le
+  mode local ou en ligne, la clé NVIDIA (facultative), le filtre, le dossier de notes et
+  MCP. Le bouton « Passer » ferme l'accueil sans rien changer. Le menu permet de le revoir.
 - **Calculer juste.** Arithmétique, factorisation, algèbre, matrices, statistiques,
   intégrales, dérivées, limites, suites, équations et systèmes passent par SymPy,
   dans un processus séparé (plafond 15 s, interruption par `Échap`). Les racines n-ièmes
@@ -122,14 +126,14 @@ pythonw gemma.pyw
 | `↑` (champ vide) | rappeler la dernière question |
 | `/web ta question` | forcer une recherche web |
 | `/local ta question` | forcer le modèle local |
-| `/mcp liste` | lister les outils MCP locaux |
+| `/mcp liste` | lister les outils MCP locaux et distants |
 | `/mcp serveur outil {"clé": "valeur"}` | proposer un appel MCP (confirmation obligatoire) |
 | « Étapes » | déplier le détail d'une réponse de maths |
 
 - « 100 euros en dollars » : taux de référence réel, jamais deviné.
 - « restaurants près de Clisson » : recherche sur la carte.
-- Le menu est organisé en sections : Conversation (image, capture, export, aide), Modèle
-  (local, en ligne, contexte, mots privés, Réglages), Web et outils (MCP local), Système
+- Le menu est organisé en sections : Conversation (image, capture, export, aide, accueil),
+  Modèle (local, en ligne, contexte, mots privés, Réglages), Web et outils (MCP), Système
   (démarrage, mises à jour, clé NVIDIA, diagnostics).
 - La fenêtre **Réglages** regroupe le modèle, l'envoi en ligne, les mots privés, la clé
   NVIDIA, le filtre PII local, le démarrage, les mises à jour et l'onglet MCP.
@@ -169,9 +173,11 @@ Même en mode automatique, un avis est montré au premier envoi.
 - Une mise à jour n'est installée que si son empreinte SHA-256 correspond à celle
   écrite dans la release (ligne `SHA256: …`). Ce n'est pas une signature : la confiance
   repose toujours sur le compte GitHub `Simonc44`.
-- Les outils MCP s'exécutent dans des processus locaux ; Gemma n'appelle un outil
-  qu'après ton clic de confirmation. Leur sortie reste locale et n'entre pas dans
-  l'historique envoyé en ligne.
+- Les outils MCP locaux s'exécutent dans des processus locaux ; les outils MCP distants
+  passent par HTTPS vers un hôte de la liste blanche `hotes_autorises`. Gemma n'appelle
+  un outil qu'après ton clic de confirmation. Un jeton lu dans une variable
+  d'environnement (`jeton_env`) ou un en-tête (`entetes_env`) n'est ni journalisé ni
+  affiché. La sortie MCP reste locale et n'entre pas dans l'historique envoyé en ligne.
 - Le filtre PII par modèle est heuristique : il peut manquer une donnée ou signaler
   un nom public. Il reste facultatif et ne remplace pas les bons réflexes.
 
@@ -189,8 +195,9 @@ https://github.com/Simonc44/gemma/security/advisories/new
   de la barre sont acceptés.
 - La recherche web prend 1,5 à 4 s et ne vérifie pas le contenu des pages.
 - `installer.bat` suppose Python 3.12 et LM Studio déjà installés.
-- Les serveurs MCP distants (HTTPS) ne sont pas encore gérés : seuls les serveurs
-  locaux en stdio le sont.
+- MCP distant : HTTPS avec JSON-RPC uniquement, hôte obligatoirement dans
+  `hotes_autorises` ; la suite de tests utilise des réponses simulées, pas un vrai
+  serveur distant.
 - Le filtre PII par modèle n'est pas fourni dans le dépôt : il faut lancer
   `python installer_filtre.py` (ou prévoir `onnxruntime` et `tokenizers`).
 - Les racines d'un exposant non entier (`x^(2/3)`) s'affichent encore avec une
@@ -203,9 +210,9 @@ https://github.com/Simonc44/gemma/security/advisories/new
 | `gemma.pyw` | fenêtre, déroulé d'une question, historique |
 | `routage.py` | aiguillage unique : outil local ou modèle |
 | `en_ligne.py` | local, demande ou cloud (fonctions pures, testables) |
-| `fenetre_cloud.py`, `fenetre_reglages.py`, `fenetre_maj.py`, `fenetre_dialogue.py` | envoi NVIDIA ; menu et clé ; mise à jour ; fenêtres Réglages, Aide, MCP |
+| `fenetre_cloud.py`, `fenetre_reglages.py`, `fenetre_maj.py`, `fenetre_dialogue.py` | envoi NVIDIA ; menu et clé ; mise à jour ; fenêtres Réglages, Aide, MCP, Accueil |
 | `raccourcis.py`, `messages_erreur.py` | liste unique des raccourcis ; phrases d'erreur lisibles |
-| `mcp.py`, `mcp.exemple.json` | client MCP local stdio, accord obligatoire, journal |
+| `mcp.py`, `mcp.exemple.json` | client MCP local stdio et distant HTTPS, liste blanche d'hôtes, accord obligatoire, journal |
 | `interface.py`, `config.py`, `theme.py` | styles, petits widgets, réglages fixes, thème clair/sombre |
 | `devises.py`, `capture.py`, `apercu.py`, `etapes.py`, `en_fond.py` | taux, capture, aperçu, détail replié, appels en arrière-plan |
 | `routeur_nim.py` | client NVIDIA NIM, choix des modèles, quota 40/min |
@@ -228,9 +235,10 @@ https://github.com/Simonc44/gemma/security/advisories/new
 py -3.12 -m unittest tests_assistant
 ```
 
-La suite compte **107 tests** : solveurs, racines n-ièmes, sécurité, filtre (regex et
-modèle local simulé ou réel), MCP local, ergonomie, routage, quota, vision, recherche web,
-niveaux de contexte, historique, démarrage, rendu hors écran et mise à jour.
+La suite compte **122 tests** : solveurs, racines n-ièmes, sécurité, filtre (regex et
+modèle local simulé ou réel), MCP local et distant simulé, accueil guidé, ergonomie,
+routage, quota, vision, recherche web, niveaux de contexte, historique, démarrage, rendu
+hors écran et mise à jour.
 
 Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compile tous les
 fichiers et lance la suite sur `windows-latest` à chaque `push` sur `main` et à
@@ -252,7 +260,7 @@ Si la ligne manque ou si l'empreinte diffère, la mise à jour est refusée, ava
 extraction : rien n'est modifié. Ce n'est pas une signature : si le compte GitHub est
 piraté, l'attaquant peut aussi changer la ligne.
 
-Pour publier, crée une *release* dont l'étiquette (ex. `v5.3`) est supérieure à `VERSION`,
+Pour publier, crée une *release* dont l'étiquette (ex. `v5.4`) est supérieure à `VERSION`,
 puis ajoute dans son texte la ligne `SHA256: …`. L'archive que Gemma télécharge est le
 `zipball` généré par GitHub pour cette étiquette ; calcule son empreinte avec
 `certutil -hashfile archive.zip SHA256` (ou `sha256sum archive.zip`).

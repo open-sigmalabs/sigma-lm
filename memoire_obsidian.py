@@ -65,6 +65,20 @@ _CACHE: dict[str, object] = {"cle": None, "ids": None, "mat": None}
 _VERROU = threading.Lock()
 
 
+def regler_dossier(chemin=None) -> None:
+    """Change le dossier des notes (None : dossier par defaut ou GEMMA_MEMOIRE)."""
+    global VAULT, BASE, CORBEILLE
+    if chemin:
+        VAULT = Path(chemin).expanduser()
+    elif os.environ.get("GEMMA_MEMOIRE"):
+        VAULT = Path(os.environ["GEMMA_MEMOIRE"]).expanduser()
+    else:
+        VAULT = Path(__file__).resolve().parent / "Memoire"
+    BASE = VAULT / ".memoire.db"
+    CORBEILLE = VAULT / ".corbeille.md"
+    _CACHE.update({"cle": None, "ids": None, "mat": None})
+
+
 # ---------------------------------------------------------------- utilitaires
 def _sans_accents(texte: str) -> str:
     retour = unicodedata.normalize("NFD", texte)

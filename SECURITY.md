@@ -6,8 +6,8 @@ Seule la dernière version publiée reçoit des correctifs de sécurité.
 
 | Version | Prise en charge |
 |---|---|
-| 5.3.x (dernière version) | Oui |
-| Plus ancienne que 5.3 | Non |
+| 5.4.x (dernière version) | Oui |
+| Plus ancienne que 5.4 | Non |
 
 ## Signaler une vulnérabilité
 
@@ -46,8 +46,9 @@ Sont dans le périmètre :
 - le stockage de la clé API NVIDIA (`securite.py`) et son enveloppe ;
 - le filtre de données personnelles (`filtre_sensible.py`, `filtre_pii.py`) et tout
   contournement qui envoie une donnée personnelle vers un service en ligne ;
-- le client MCP local (`mcp.py`) : commandes lancées, accord obligatoire, liste blanche
-  d'outils, journal ;
+- le client MCP (`mcp.py`) : commandes locales lancées, serveurs distants HTTPS, liste
+  blanche d'hôtes, redirections, certificats TLS, accord obligatoire, liste blanche
+  d'outils, journal sans jeton ;
 - l'envoi de données vers NVIDIA ou la recherche web sans action de l'utilisateur ;
 - la mise à jour automatique (`mise_a_jour.py`) : hôtes autorisés, chemins,
   archives, empreinte SHA-256, remplacement de fichiers ;
@@ -80,8 +81,12 @@ Ces points sont des choix de conception, pas des failles :
   vérifiée avant extraction, mais la confiance repose sur le compte GitHub `Simonc44`.
 - Le modèle local `piily-small` est heuristique : il peut manquer une donnée ou signaler
   un nom public. S'il est absent, la regex reste seule.
-- Les appels MCP lancent un processus local choisi par l'utilisateur, après confirmation
-  explicite. L'utilisateur est responsable des commandes qu'il configure dans `mcp.json`.
+- Les appels MCP locaux lancent un processus choisi par l'utilisateur, après confirmation
+  explicite. Les appels MCP distants envoient l'outil et ses arguments, après confirmation
+  explicite, uniquement à un hôte HTTPS de `hotes_autorises`. Les jetons lus dans les
+  variables d'environnement ne sont ni journalisés ni affichés. L'utilisateur est
+  responsable des serveurs qu'il configure dans `mcp.json`.
+- L'accueil guidé ne fait aucun appel réseau et le mode local reste le choix par défaut.
 - Le modèle local et les notes restent sur la machine ; `Memoire/` et `.env` ne
   sont jamais versionnés.
 
@@ -94,12 +99,14 @@ Ces points sont des choix de conception, pas des failles :
   clé ML-KEM scellée par DPAPI, préfixe `pq:`.
 - Mise à jour limitée à HTTPS vers les hôtes GitHub, archive refusée sans
   `gemma.pyw` ou sans empreinte SHA-256 valide, sauvegarde dans `.sauvegarde/`.
-- MCP local en stdio : aucun serveur lancé au démarrage, accord explicite avant chaque
-  appel, liste blanche d'outils par serveur, journal local `mcp_journal.jsonl`.
+- MCP local en stdio et distant en HTTPS : aucun serveur lancé au démarrage, accord
+  explicite avant chaque appel, liste blanche d'outils par serveur, liste blanche d'hôtes
+  et redirections contrôlées, certificats TLS vérifiés, réponse limitée à 200 Ko, jeton
+  jamais journalisé, journal local `mcp_journal.jsonl`.
 - Calculs dans un processus séparé, plafond de 15 s.
 - `.gitignore` exclut `.env`, `Memoire/`, `.venv/`, `.sauvegarde/`, `modele_pii/`,
   `mcp.json`, `mcp_journal.jsonl` et les logs.
-- Suite de tests (107 tests) lancée par la CI GitHub à chaque envoi sur `main`.
+- Suite de tests (122 tests) lancée par la CI GitHub à chaque envoi sur `main`.
 
 ## Bonnes pratiques pour l'utilisateur
 

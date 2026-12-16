@@ -4,11 +4,12 @@ from __future__ import annotations
 import json
 import sys
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
+    QFileDialog,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -16,13 +17,17 @@ from PySide6.QtWidgets import (
     QListWidget,
     QPlainTextEdit,
     QPushButton,
+    QRadioButton,
+    QStackedWidget,
     QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
 import filtre_pii
+import filtre_sensible
 import mcp
+import memoire_obsidian
 import raccourcis
 import routeur_nim
 import securite
@@ -262,7 +267,8 @@ class DialogueReglages(QDialog):
     def _page_mcp(self):
         page = QVBoxLayout()
         intro = QLabel(
-            "Serveurs MCP locaux (stdio). Aucun serveur n'est lancé au démarrage.\n"
+            "Serveurs MCP locaux (stdio) ou distants (HTTPS, liste blanche d'hôtes). "
+            "Aucun serveur n'est lancé au démarrage.\n"
             "Chaque appel d'outil demande ta confirmation et est noté dans le journal local.")
         intro.setWordWrap(True)
         page.addWidget(intro)
@@ -290,28 +296,253 @@ class DialogueReglages(QDialog):
             return
         for nom, cfg in serveurs.items():
             outils = cfg.get("outils")
-            detail = f"outils autorisés : {', '.join(outils)}" if outils else "tous les outils (avec accord)"
-            self.liste_mcp.addItem(f"{nom} — {cfg['commande']} {' '.join(cfg['arguments'])} ({detail})")
+            detail = (f"outils autorisés : {', '.join(outils)}" if outils
+                      else "tous les outils (avec accord)")
+            if mcp.est_distant(cfg):
+                hote = mcp.hote_serveur(cfg) or "hôte inconnu"
+                self.liste_mcp.addItem(f"{nom} — HTTPS {hote} ({detail})")
+            else:
+                arguments = " ".join(cfg.get("arguments") or [])
+                self.liste_mcp.addItem(
+                    f"{nom} — {cfg.get('commande', '?')} {arguments} ({detail})")
 
     def _ouvrir_mcp(self):
         self.accept()
         self.fen.ouvrir_mcp()
 
 
+class DialogueAccueil(QDialog):
+    """Accueil guidé au premier lancement : mode, clé, filtre, notes, MCP."""
+
+    ETAPES = ("Mode", "Clé API", "Confidentialité", "Notes", "MCP")
+
+    def __init__(self, fen):
+        super().__init__(fen)
+        self.fen = fen
+        self.setWindowTitle(f"Gemma {VERSION} — Accueil")
+        self.setStyleSheet(_STYLE)
+        self.resize(560, 430)
+        layout = QVBoxLayout(self)
+        titre = QLabel("Bienvenue dans Gemma")
+        titre.setStyleSheet("font-size: 18px; font-weight: 600;")
+        layout.addWidget(titre)
+        self.label_etape = QLabel("")
+        layout.addWidget(self.label_etape)
+        self.pages = QStackedWidget()
+        self.pages.addWidget(_onglet(self._page_mode()))
+        self.pages.addWidget(_onglet(self._page_cle()))
+        self.pages.addWidget(_onglet(self._page_filtre()))
+        self.pages.addWidget(_onglet(self._page_notes()))
+        self.pages.addWidget(_onglet(self._page_mcp()))
+        layout.addWidget(self.pages, 1)
+        ligne = QHBoxLayout()
+        self.bouton_passer = QPushButton("Passer")
+        self.bouton_passer.clicked.connect(self.passer)
+        self.bouton_precedent = QPushButton("Précédent")
+        self.bouton_precedent.clicked.connect(self._precedent)
+        self.bouton_suivant = QPushButton("Suivant")
+        self.bouton_suivant.clicked.connect(self._suivant)
+        ligne.addWidget(self.bouton_passer)
+        ligne.addStretch(1)
+        ligne.addWidget(self.bouton_precedent)
+        ligne.addWidget(self.bouton_suivant)
+        layout.addLayout(ligne)
+        self._afficher_etape()
+
+    def _page_mode(self):
+        page = QVBoxLayout()
+        intro = QLabel(
+            "Comment Gemma doit-il répondre ? Tu pourras changer ce choix dans "
+            "le menu → Modèle en ligne.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        self.choix_local = QRadioButton("Rester en local (recommandé)")
+        self.choix_demander = QRadioButton("Utiliser un modèle en ligne après mon accord")
+        self.choix_auto = QRadioButton("Utiliser un modèle en ligne automatiquement")
+        self._modes = {self.choix_local: "jamais", self.choix_demander: "demander",
+                       self.choix_auto: "auto"}
+        mode = str(self.fen.reglages.value("en_ligne", "jamais"))
+        if mode not in MODES:
+            mode = "jamais"
+        for bouton, valeur in self._modes.items():
+            bouton.setChecked(valeur == mode)
+            page.addWidget(bouton)
+        aide = QLabel("En local, rien ne quitte ta machine. En ligne, le filtre de "
+                      "données personnelles reste actif.")
+        aide.setWordWrap(True)
+        page.addWidget(aide)
+        page.addStretch(1)
+        return page
+
+    def _page_cle(self):
+        page = QVBoxLayout()
+        intro = QLabel(
+            "Clé API NVIDIA (facultatif). Sans clé, Gemma reste en local. "
+            "La clé est chiffrée sur cet ordinateur et n'est jamais affichée ici.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        self.champ_cle = QLineEdit()
+        self.champ_cle.setEchoMode(QLineEdit.PasswordEchoOnEdit)
+        actuelle = securite.reveler(str(self.fen.reglages.value("nim_api_key", "") or ""))
+        self.champ_cle.setPlaceholderText(
+            "Clé déjà enregistrée — laisse vide pour la garder" if actuelle
+            else "Colle ta clé API NVIDIA (facultatif)")
+        page.addWidget(self.champ_cle)
+        page.addWidget(QLabel("Clé gratuite sur build.nvidia.com. Elle sert seulement "
+                              "aux modèles en ligne et à la vision."))
+        page.addStretch(1)
+        return page
+
+    def _page_filtre(self):
+        page = QVBoxLayout()
+        intro = QLabel(
+            "Filtre de données personnelles. La regex repère les e-mails, téléphones, "
+            "IBAN et adresses. Le modèle local optionnel ajoute les noms et adresses "
+            "sans format. Tout reste sur ta machine.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        self.case_filtre = QCheckBox(
+            "Utiliser le filtre renforcé (regex + modèle local si installé)")
+        self.case_filtre.setChecked(
+            str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
+        page.addWidget(self.case_filtre)
+        if filtre_pii.modele_present():
+            etat = "Le modèle local est installé."
+        else:
+            etat = ("Le modèle local n'est pas installé : la regex reste active. "
+                    "Installe-le plus tard avec `python installer_filtre.py`.")
+        label = QLabel(etat)
+        label.setWordWrap(True)
+        page.addWidget(label)
+        page.addStretch(1)
+        return page
+
+    def _page_notes(self):
+        page = QVBoxLayout()
+        intro = QLabel(
+            "Dossier de notes (facultatif). Gemma garde ses notes Markdown dans ce "
+            "dossier. Laisse vide pour utiliser `Memoire/` dans son dossier.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        self.champ_notes = QLineEdit(str(self.fen.reglages.value("dossier_notes", "") or ""))
+        self.champ_notes.setPlaceholderText(str(DOSSIER / "Memoire"))
+        page.addWidget(self.champ_notes)
+        self.btn_choisir_notes = QPushButton("Choisir un dossier…")
+        self.btn_choisir_notes.clicked.connect(self._choisir_dossier_notes)
+        page.addWidget(self.btn_choisir_notes, alignment=Qt.AlignLeft)
+        page.addStretch(1)
+        return page
+
+    def _choisir_dossier_notes(self):
+        depart = self.champ_notes.text().strip() or str(DOSSIER)
+        chemin = QFileDialog.getExistingDirectory(self, "Dossier de notes", depart)
+        if chemin:
+            self.champ_notes.setText(chemin)
+
+    def _page_mcp(self):
+        page = QVBoxLayout()
+        intro = QLabel(
+            "Outils MCP (facultatif). Les serveurs se déclarent dans `mcp.json` "
+            "(modèle `mcp.exemple.json`), en local (stdio) ou à distance (HTTPS avec "
+            "liste blanche d'hôtes). Aucun serveur n'est lancé au démarrage ; chaque "
+            "appel demande ta confirmation.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        serveurs = mcp.lire_config()
+        etat = (f"{len(serveurs)} serveur(s) configuré(s)." if serveurs
+                else "Aucun serveur configuré pour l'instant.")
+        label = QLabel(etat)
+        label.setWordWrap(True)
+        page.addWidget(label)
+        self.case_ouvrir_mcp = QCheckBox("Ouvrir la fenêtre MCP après l'accueil")
+        page.addWidget(self.case_ouvrir_mcp)
+        page.addStretch(1)
+        return page
+
+    def _afficher_etape(self):
+        index = self.pages.currentIndex()
+        total = self.pages.count()
+        self.label_etape.setText(f"Étape {index + 1} / {total} — {self.ETAPES[index]}")
+        self.bouton_precedent.setEnabled(index > 0)
+        self.bouton_suivant.setText("Terminer" if index == total - 1 else "Suivant")
+
+    def _precedent(self):
+        if self.pages.currentIndex() > 0:
+            self.pages.setCurrentIndex(self.pages.currentIndex() - 1)
+            self._afficher_etape()
+
+    def _suivant(self):
+        if self.pages.currentIndex() < self.pages.count() - 1:
+            self.pages.setCurrentIndex(self.pages.currentIndex() + 1)
+            self._afficher_etape()
+        else:
+            self.terminer()
+
+    def mode_choisi(self) -> str:
+        for bouton, valeur in self._modes.items():
+            if bouton.isChecked():
+                return valeur
+        return "jamais"
+
+    def _marquer_vu(self):
+        self.fen.reglages.setValue("accueil_fait", True)
+        self.fen.reglages.sync()
+
+    def passer(self):
+        """« Passer » : ferme l'accueil sans changer les réglages."""
+        self._marquer_vu()
+        self.accept()
+
+    def terminer(self):
+        mode = self.mode_choisi()
+        if mode in MODES:
+            if hasattr(self.fen, "choisir_en_ligne"):
+                self.fen.choisir_en_ligne(mode)
+            else:
+                self.fen.reglages.setValue("en_ligne", mode)
+            self.fen.mode_en_ligne = mode
+        cle = self.champ_cle.text().strip()
+        if cle:
+            self.fen.reglages.setValue("nim_api_key", securite.proteger(cle))
+            if hasattr(self.fen, "_cle_nim_invalide"):
+                self.fen._cle_nim_invalide = False
+        filtre = bool(self.case_filtre.isChecked())
+        self.fen.reglages.setValue("filtre_pii", filtre)
+        filtre_sensible.activer_modele_pii(filtre)
+        dossier = self.champ_notes.text().strip()
+        existant = str(self.fen.reglages.value("dossier_notes", "") or "").strip()
+        if dossier:
+            self.fen.reglages.setValue("dossier_notes", dossier)
+            memoire_obsidian.regler_dossier(dossier)
+        elif existant:
+            self.fen.reglages.remove("dossier_notes")
+            memoire_obsidian.regler_dossier(None)
+        self._marquer_vu()
+        if self.case_ouvrir_mcp.isChecked():
+            QTimer.singleShot(0, self.fen.ouvrir_mcp)
+        self.accept()
+
+    def reject(self):
+        # Fermer la fenêtre (croix ou Échap) vaut « Passer ».
+        self._marquer_vu()
+        super().reject()
+
+
 class DialogueMcp(QDialog):
-    """Choisit un serveur MCP local, un outil et des arguments JSON."""
+    """Choisit un serveur MCP local ou distant, un outil et des arguments JSON."""
 
     def __init__(self, fen):
         super().__init__(fen)
         self.fen = fen
         self.serveurs = mcp.lire_config()
         self.outils: list[dict] = []
-        self.setWindowTitle(f"Gemma {VERSION} — Outil MCP local")
+        self.setWindowTitle(f"Gemma {VERSION} — Outil MCP")
         self.setStyleSheet(_STYLE)
         self.resize(480, 430)
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel(
-            "Choisis un serveur MCP local et un outil. L'appel ne part qu'après ta confirmation."))
+            "Choisis un serveur MCP local ou distant et un outil. "
+            "L'appel ne part qu'après ta confirmation."))
         form = QFormLayout()
         self.combo_serveur = QComboBox()
         self.combo_serveur.addItems(list(self.serveurs))

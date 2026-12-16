@@ -312,6 +312,9 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         # processus de calcul pret avant la premiere question
         self.calcul = calcul.Calculateur(self)
         self.calcul.demarrer()
+        dossier_notes = str(self.reglages.value("dossier_notes", "") or "").strip()
+        if dossier_notes:
+            memoire_obsidian.regler_dossier(dossier_notes)
         # precharge l'index memoire pendant que la fenetre s'installe
         threading.Thread(
             target=memoire_obsidian.precharger, daemon=True).start()
@@ -821,7 +824,7 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         return taux
 
     def commande_mcp(self, contenu, avec_historique=True):
-        """« /mcp » : liste les outils locaux ou prépare un appel (accord obligatoire)."""
+        """« /mcp » : liste les outils locaux/distants ou prépare un appel (accord obligatoire)."""
         reste = re.sub(r"(?is)^/mcp\s*", "", contenu).strip()
         if not reste:
             self.ouvrir_mcp()
@@ -835,15 +838,16 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                     self.recu = "### Outils MCP\n\nÉchec : " + messages_erreur.lisible(erreur)
                     self.afficher(self.recu, ROUGE, statut="MCP")
                     return
-                lignes = ["### Outils MCP locaux", ""]
+                lignes = ["### Outils MCP", ""]
                 if not resultat:
                     lignes.append("Aucun serveur configuré (`mcp.json`, modèle `mcp.exemple.json`).")
                 for nom, info in resultat.items():
+                    marque = " (distant)" if info.get("distant") else ""
                     if info["erreur"]:
-                        lignes.append(f"- **{nom}** : échec — {info['erreur']}")
+                        lignes.append(f"- **{nom}**{marque} : échec — {info['erreur']}")
                         continue
                     outils = ", ".join(f"`{o['nom']}`" for o in info["outils"]) or "aucun"
-                    lignes.append(f"- **{nom}** : {outils}")
+                    lignes.append(f"- **{nom}**{marque} : {outils}")
                 self.recu = "\n".join(lignes)
                 self.afficher(self.recu, statut="MCP")
 
@@ -1271,9 +1275,15 @@ if __name__ == "__main__":
         fenetre.show()
         fenetre.activateWindow()
         fenetre.champ.setFocus()
+        QTimer.singleShot(0, fenetre.verifier_accueil)
     else:
         ecran_demarrage = demarrage.EcranDemarrage(quota=quota_global)
-        ecran_demarrage.termine.connect(fenetre.demarrer_apres_diagnostics)
+
+        def apres_demarrage(rapport):
+            fenetre.demarrer_apres_diagnostics(rapport)
+            QTimer.singleShot(0, fenetre.verifier_accueil)
+
+        ecran_demarrage.termine.connect(apres_demarrage)
         ecran_demarrage.show()
         ecran_demarrage.lancer_tests()
 

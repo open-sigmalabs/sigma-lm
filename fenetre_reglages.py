@@ -107,6 +107,23 @@ class Reglages:
         self._dialogue_mcp.show()
         self._dialogue_mcp.raise_()
 
+    def verifier_accueil(self):
+        """Au premier lancement seulement : ouvre l'accueil guide."""
+        if str(self.reglages.value("accueil_fait", False)).lower() in ("true", "1"):
+            return None
+        return self._ouvrir_accueil()
+
+    def revoir_accueil(self):
+        """Menu : rouvre l'accueil guide a la demande."""
+        return self._ouvrir_accueil()
+
+    def _ouvrir_accueil(self):
+        from fenetre_dialogue import DialogueAccueil
+        self._dialogue_accueil = DialogueAccueil(self)
+        self._dialogue_accueil.show()
+        self._dialogue_accueil.raise_()
+        return self._dialogue_accueil
+
     def basculer_filtre_pii(self, actif):
         self.reglages.setValue("filtre_pii", bool(actif))
         filtre_sensible.activer_modele_pii(bool(actif))
@@ -115,14 +132,26 @@ class Reglages:
         if self.busy:
             return
         apercu = json.dumps(arguments, ensure_ascii=False)
-        texte = (
-            "### Appeler un outil MCP ?\n\n"
-            f"- Serveur : **{serveur}**\n"
-            f"- Outil : **{outil}**\n"
-            f"- Arguments : `{apercu[:400]}`\n\n"
-            "L'outil s'exécute dans un processus local sur ta machine. "
-            "Confirme pour l'appeler ; rien n'est envoyé par Gemma."
-        )
+        cfg = mcp.lire_config().get(serveur) or {}
+        if mcp.est_distant(cfg):
+            hote = mcp.hote_serveur(cfg) or "hôte inconnu"
+            texte = (
+                "### Appeler un outil MCP ?\n\n"
+                f"- Serveur distant : **{serveur}** (hôte `{hote}`)\n"
+                f"- Outil : **{outil}**\n"
+                f"- Arguments : `{apercu[:400]}`\n\n"
+                "Les arguments seront envoyés à ce serveur distant par HTTPS. "
+                "Confirme pour l'appeler ; aucun jeton n'est affiché ni journalisé."
+            )
+        else:
+            texte = (
+                "### Appeler un outil MCP ?\n\n"
+                f"- Serveur : **{serveur}**\n"
+                f"- Outil : **{outil}**\n"
+                f"- Arguments : `{apercu[:400]}`\n\n"
+                "L'outil s'exécute dans un processus local sur ta machine. "
+                "Confirme pour l'appeler ; rien n'est envoyé par Gemma."
+            )
         self.demande_en_attente = {"type": "mcp", "serveur": serveur, "outil": outil,
                                    "arguments": arguments, "texte": texte}
         self.afficher(texte, statut="Accord MCP requis")
@@ -172,6 +201,7 @@ class Reglages:
         menu.addAction("Capturer une zone de l'écran…  (Ctrl+Maj+S)", self.capturer)
         menu.addAction("Exporter la conversation…", self.exporter)
         menu.addAction("Aide et raccourcis clavier…  (?)", self.afficher_raccourcis)
+        menu.addAction("Revoir l'accueil guidé…", self.revoir_accueil)
         # Modele
         self._section(menu, "Modèle")
         sous = menu.addMenu("Modèle local")

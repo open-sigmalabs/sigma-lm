@@ -2092,5 +2092,420 @@ class TestFiltrePiiLocal(unittest.TestCase):
         self.assertEqual(filtre_pii.detecter("V"), [])
 
 
+class _ReponseHttpFausse:
+    def __init__(self, corps=b"", entetes=None):
+        self.corps = corps
+        self.headers = entetes or {}
+
+    def read(self, n=-1):
+        if n is None or n < 0:
+            return self.corps
+        return self.corps[:n]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+
+class _ServeurHttpFaux:
+    """Serveur MCP distant simule : repond en JSON ou en SSE, sans reseau."""
+
+    def __init__(self, mode="json"):
+        self.mode = mode
+        self.appels = []
+
+    def ouvrir(self, req, timeout, hotes):
+        charge = json.loads(req.data.decode("utf-8"))
+        self.appels.append({
+            "url": req.full_url,
+            "entetes": {k.lower(): v for k, v in req.header_items()},
+            "charge": charge,
+            "timeout": timeout,
+        })
+        entetes = {"Mcp-Session-Id": "session-1"}
+        if "id" not in charge:
+            return _ReponseHttpFausse(b"", entetes)
+        ident, methode = charge["id"], charge.get("method")
+        if methode == "initialize":
+            resultat = {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}},
+                        "serverInfo": {"name": "faux", "version": "1"}}
+        elif methode == "tools/list":
+            resultat = {"tools": [{"name": "echo", "description": "renvoie le texte"},
+                                  {"name": "cache", "description": "non autorise"}]}
+        elif methode == "tools/call":
+            nom = charge.get("params", {}).get("name")
+            args = charge.get("params", {}).get("arguments", {})
+            if nom == "echo":
+                resultat = {"content": [{"type": "text",
+                                         "text": "echo:" + str(args.get("texte", ""))}],
+                            "isError": False}
+            else:
+                return _ReponseHttpFausse(json.dumps({
+                    "jsonrpc": "2.0", "id": ident,
+                    "error": {"code": -32601, "message": "outil inconnu"}}).encode("utf-8"),
+                    entetes)
+        else:
+            resultat = {}
+        if self.mode == "sse":
+            corps = ("event: message\ndata: " + json.dumps({
+                "jsonrpc": "2.0", "id": ident, "result": resultat}) + "\n\n").encode("utf-8")
+            return _ReponseHttpFausse(corps, {**entetes, "Content-Type": "text/event-stream"})
+        return _ReponseHttpFausse(json.dumps({
+            "jsonrpc": "2.0", "id": ident, "result": resultat}).encode("utf-8"), entetes)
+
+
+class TestMcpDistant(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        cls.gemma_mod = charger_gemma_module()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+        self.journal = self.d / "journal.jsonl"
+        self.serveurs = {
+            "distant": {
+                "transport": "https",
+                "url": "https://mcp.exemple.fr/rpc",
+                "hotes_autorises": ["mcp.exemple.fr"],
+                "jeton_env": "MCP_JETON",
+                "entetes_env": {},
+                "outils": ["echo"],
+            }
+        }
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_config_distant_et_liste_blanche(self):
+        chemin = self.d / "mcp.json"
+        chemin.write_text(json.dumps({
+            "hotes_autorises": ["MCP.Exemple.FR", ".", ""],
+            "serveurs": {
+                "local": {"commande": "python", "arguments": ["s.py"]},
+                "distant": {"url": "https://mcp.exemple.fr/rpc", "outils": ["echo"],
+                            "jeton_env": "MCP_JETON", "entetes_env": {"X-Test": "MCP_JETON"}},
+                "inactif": {"url": "https://mcp.exemple.fr/rpc", "actif": False},
+                "ambigu": {"commande": "python", "url": "https://mcp.exemple.fr/rpc"},
+                "mauvais_jeton": {"url": "https://mcp.exemple.fr/rpc", "jeton_env": "pas un nom"},
+                "mauvais_entete": {"url": "https://mcp.exemple.fr/rpc",
+                                   "entetes_env": {"X-Test\nInjection": "MCP_JETON"}},
+            },
+        }), encoding="utf-8")
+        config = mcp.lire_config(chemin)
+        self.assertEqual(sorted(config), ["distant", "local"])
+        self.assertEqual(config["local"]["transport"], "stdio")
+        self.assertEqual(config["distant"]["transport"], "https")
+        self.assertEqual(config["distant"]["hotes_autorises"], ["mcp.exemple.fr"])
+        self.assertEqual(config["distant"]["entetes_env"], {"X-Test": "MCP_JETON"})
+
+        # sans liste blanche globale, le serveur distant est refuse a l'usage
+        chemin.write_text(json.dumps({"serveurs": {"distant": {
+            "url": "https://mcp.exemple.fr/rpc"}}}), encoding="utf-8")
+        sans_allowlist = mcp.lire_config(chemin)
+        self.assertEqual(sans_allowlist["distant"]["hotes_autorises"], [])
+        with self.assertRaises(mcp.ErreurMcp) as cm:
+            mcp.lister_outils("distant", sans_allowlist)
+        self.assertIn("hôte MCP non autorisé", str(cm.exception))
+
+    def test_https_accepte_jeton_et_journal_sans_secret(self):
+        faux = _ServeurHttpFaux()
+        with mock.patch.dict(os.environ, {"MCP_JETON": "secret-token-123"}), \
+                mock.patch.object(mcp, "_ouvrir_http", faux.ouvrir):
+            outils = mcp.lister_outils("distant", self.serveurs, delai=3)
+            self.assertEqual([o["nom"] for o in outils], ["echo"])
+            self.assertEqual(faux.appels[0]["timeout"], 3)
+            self.assertTrue(all(a["entetes"].get("authorization") == "Bearer secret-token-123"
+                                for a in faux.appels))
+            self.assertTrue(all(a["url"] == "https://mcp.exemple.fr/rpc" for a in faux.appels))
+            # la session renvoyee par le serveur est rejouee ensuite
+            self.assertEqual(faux.appels[-1]["entetes"].get("mcp-session-id"), "session-1")
+            tous = mcp.lister_tous(self.serveurs, delai=3)
+            self.assertTrue(tous["distant"]["distant"])
+            self.assertEqual([o["nom"] for o in tous["distant"]["outils"]], ["echo"])
+
+            with self.assertRaises(mcp.ErreurMcp):
+                mcp.appeler_outil("distant", "echo", {"texte": "salut"}, self.serveurs,
+                                  consentement=False, chemin_journal=self.journal)
+            self.assertFalse(self.journal.exists())
+            res = mcp.appeler_outil("distant", "echo", {"texte": "salut"}, self.serveurs,
+                                    consentement=True, chemin_journal=self.journal, delai=3)
+        self.assertIn("echo:salut", mcp.texte_resultat(res))
+        texte_journal = self.journal.read_text(encoding="utf-8")
+        self.assertNotIn("secret-token-123", texte_journal)
+        entree = json.loads(texte_journal.splitlines()[0])
+        self.assertEqual((entree["transport"], entree["hote"], entree["accord"], entree["ok"]),
+                         ("https", "mcp.exemple.fr", True, True))
+
+    def test_reponse_sse_acceptee(self):
+        faux = _ServeurHttpFaux(mode="sse")
+        with mock.patch.object(mcp, "_ouvrir_http", faux.ouvrir):
+            outils = mcp.lister_outils("distant", self.serveurs, delai=3)
+        self.assertEqual([o["nom"] for o in outils], ["echo"])
+
+    def test_http_et_hote_non_autorise_refuses(self):
+        for url, hotes, attendu in (
+            ("http://mcp.exemple.fr/rpc", ["mcp.exemple.fr"], "HTTPS"),
+            ("https://evil.example/rpc", ["mcp.exemple.fr"], "non autorisé"),
+            ("https://mcp.exemple.fr/rpc", [], "non autorisé"),
+            ("https://user:motdepasse@mcp.exemple.fr/rpc", ["mcp.exemple.fr"], "identifiants"),
+            ("pas une url", ["mcp.exemple.fr"], "invalide"),
+        ):
+            serveurs = {"x": {**self.serveurs["distant"], "url": url,
+                              "hotes_autorises": hotes}}
+            with self.assertRaises(mcp.ErreurMcp) as cm:
+                mcp.lister_outils("x", serveurs, delai=1)
+            self.assertIn(attendu, str(cm.exception), url)
+        self.assertEqual(mcp.hote_serveur(self.serveurs["distant"]), "mcp.exemple.fr")
+        self.assertTrue(mcp.est_distant(self.serveurs["distant"]))
+        self.assertFalse(mcp.est_distant({"commande": "python"}))
+        refus = mcp.lister_tous({"x": {**self.serveurs["distant"],
+                                         "url": "https://evil.example/rpc"}}, delai=1)
+        self.assertEqual(refus["x"]["outils"], [])
+        self.assertIn("non autorisé", refus["x"]["erreur"])
+
+    def test_redirection_refusee_hors_liste_blanche(self):
+        import urllib.request
+        gestion = mcp._RedirectionMcp(["mcp.exemple.fr"])
+        req = urllib.request.Request("https://mcp.exemple.fr/rpc")
+        ok = gestion.redirect_request(req, None, 302, "Found", {},
+                                      "https://mcp.exemple.fr/rpc2")
+        self.assertIsNotNone(ok)
+        for cible in ("https://evil.example/rpc", "http://mcp.exemple.fr/rpc",
+                      "https://mcp.exemple.fr.evil.example/rpc",
+                      "https://autre.exemple.fr/rpc"):
+            with self.assertRaises(mcp.ErreurMcp):
+                gestion.redirect_request(req, None, 302, "Found", {}, cible)
+
+    def test_certificat_invalide_et_tls_verifie(self):
+        import ssl
+        import urllib.error
+        contexte = mcp._contexte_tls()
+        self.assertEqual(contexte.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(contexte.check_hostname)
+        for erreur in (ssl.SSLCertVerificationError("certificat invalide"),
+                       urllib.error.URLError(ssl.SSLCertVerificationError("certificat invalide"))):
+            with mock.patch.object(mcp, "_ouvrir_http", side_effect=erreur):
+                with self.assertRaises(mcp.ErreurMcp) as cm:
+                    mcp.lister_outils("distant", self.serveurs, delai=1)
+            self.assertIn("certificat", str(cm.exception))
+
+    def test_delai_et_taille_max_respectes(self):
+        for erreur in (TimeoutError(), OSError("timed out")):
+            with mock.patch.object(mcp, "_ouvrir_http", side_effect=erreur):
+                with self.assertRaises(mcp.ErreurMcp) as cm:
+                    mcp.lister_outils("distant", self.serveurs, delai=1)
+            self.assertIn("délai dépassé", str(cm.exception))
+
+        classe = type("TropGros", (), {
+            "__enter__": lambda self: self,
+            "__exit__": lambda self, *_: False,
+            "headers": {"Mcp-Session-Id": "s"},
+            "read": lambda self, n=-1: b"x" * (n if n and n > 0 else 1000),
+        })
+        with mock.patch.object(mcp, "TAILLE_MAX_REPONSE", 100), \
+                mock.patch.object(mcp, "_ouvrir_http", return_value=classe()):
+            with self.assertRaises(mcp.ErreurMcp) as cm:
+                mcp.lister_outils("distant", self.serveurs, delai=1)
+        self.assertIn("trop volumineuse", str(cm.exception))
+
+    def test_outil_non_autorise_et_erreur_http(self):
+        import urllib.error
+        faux = _ServeurHttpFaux()
+        with mock.patch.object(mcp, "_ouvrir_http", faux.ouvrir):
+            with self.assertRaises(mcp.ErreurMcp) as cm:
+                mcp.appeler_outil("distant", "cache", {}, self.serveurs,
+                                  consentement=True, chemin_journal=self.journal, delai=3)
+            self.assertIn("non autorisé", str(cm.exception))
+            self.assertFalse(self.journal.exists())
+        with mock.patch.object(mcp, "_ouvrir_http", side_effect=urllib.error.HTTPError(
+                "https://mcp.exemple.fr/rpc", 403, "Forbidden", {}, None)):
+            with self.assertRaises(mcp.ErreurMcp) as cm:
+                mcp.lister_outils("distant", self.serveurs, delai=1)
+        self.assertIn("HTTP 403", str(cm.exception))
+
+    def test_dialogues_et_accord_montrent_le_distant_sans_jeton(self):
+        import fenetre_dialogue
+        config = self.d / "mcp.json"
+        config.write_text(json.dumps({
+            "hotes_autorises": ["mcp.exemple.fr"],
+            "serveurs": {"distant": {
+                "url": "https://mcp.exemple.fr/rpc", "jeton_env": "MCP_JETON",
+                "outils": ["echo"]}},
+        }), encoding="utf-8")
+        faux = _ServeurHttpFaux()
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
+            vrai = mcp.CONFIG
+            mcp.CONFIG = config
+            try:
+                with mock.patch.dict(os.environ, {"MCP_JETON": "secret-token-123"}), \
+                        mock.patch.object(mcp, "_ouvrir_http", faux.ouvrir):
+                    dlg = fenetre_dialogue.DialogueReglages(fen)
+                    textes = [dlg.liste_mcp.item(i).text()
+                              for i in range(dlg.liste_mcp.count())]
+                    self.assertTrue(any("HTTPS mcp.exemple.fr" in t for t in textes), textes)
+                    self.assertFalse(any("secret-token-123" in t for t in textes))
+                    dlg.close()
+                    mcp_dlg = fenetre_dialogue.DialogueMcp(fen)
+                    self.assertIn("Outil MCP", mcp_dlg.windowTitle())
+                    self.assertEqual(mcp_dlg.combo_serveur.currentText(), "distant")
+                    self.assertEqual(mcp_dlg.liste_outils.item(0).text(), "echo")
+                    self.assertNotIn("secret-token-123", mcp_dlg.label_etat.text())
+                    mcp_dlg.close()
+                    fen.proposer_appel_mcp("distant", "echo", {"texte": "salut"})
+                    self.assertEqual(fen.demande_en_attente["type"], "mcp")
+                    self.assertIn("HTTPS", fen.demande_en_attente["texte"])
+                    self.assertIn("mcp.exemple.fr", fen.demande_en_attente["texte"])
+                    self.assertNotIn("secret-token-123", fen.demande_en_attente["texte"])
+                    self.assertEqual(fen.statut, "Accord MCP requis")
+            finally:
+                mcp.CONFIG = vrai
+                fen.close()
+
+
+class TestAccueilGuide(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        cls.gemma_mod = charger_gemma_module()
+
+    def setUp(self):
+        self.vault = (memoire_obsidian.VAULT, memoire_obsidian.BASE, memoire_obsidian.CORBEILLE)
+        self.filtre = filtre_pii.actif()
+
+    def tearDown(self):
+        memoire_obsidian.VAULT, memoire_obsidian.BASE, memoire_obsidian.CORBEILLE = self.vault
+        memoire_obsidian._CACHE.update({"cle": None, "ids": None, "mat": None})
+        filtre_sensible.activer_modele_pii(self.filtre)
+
+    def test_premier_lancement_une_seule_fois(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
+            try:
+                self.assertFalse(str(fen.reglages.value("accueil_fait", False)).lower()
+                                 in ("true", "1"))
+                dlg = fen.verifier_accueil()
+                self.assertIsNotNone(dlg)
+                self.assertEqual(dlg.pages.count(), 5)
+                self.assertEqual(list(dlg.ETAPES),
+                                 ["Mode", "Clé API", "Confidentialité", "Notes", "MCP"])
+                self.assertEqual(dlg.bouton_passer.text(), "Passer")
+                self.assertIn("Étape 1 / 5 — Mode", dlg.label_etape.text())
+                self.assertTrue(dlg.choix_local.isChecked())
+                self.assertEqual(dlg.mode_choisi(), "jamais")
+                dlg.close()
+                self.assertEqual(str(fen.reglages.value("accueil_fait")).lower(), "true")
+                self.assertIsNone(fen.verifier_accueil())
+                # revoir l'accueil reste possible depuis le menu
+                dlg2 = fen.revoir_accueil()
+                self.assertIsNotNone(dlg2)
+                dlg2.close()
+            finally:
+                fen.close()
+
+    def test_navigation_et_passer_sans_enregistrer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
+            try:
+                dlg = fen.revoir_accueil()
+                self.assertEqual(dlg.pages.currentIndex(), 0)
+                self.assertFalse(dlg.bouton_precedent.isEnabled())
+                for attendu in (1, 2, 3, 4):
+                    dlg.bouton_suivant.click()
+                    self.assertEqual(dlg.pages.currentIndex(), attendu)
+                    self.assertIn(dlg.ETAPES[attendu], dlg.label_etape.text())
+                self.assertEqual(dlg.bouton_suivant.text(), "Terminer")
+                dlg.bouton_precedent.click()
+                self.assertEqual(dlg.pages.currentIndex(), 3)
+                # des choix modifies ne doivent pas etre enregistres par « Passer »
+                dlg.choix_auto.setChecked(True)
+                dlg.champ_cle.setText("nvapi-cle-ignoree-0123456789")
+                dlg.case_filtre.setChecked(False)
+                dlg.champ_notes.setText(str(Path(tmp) / "notes"))
+                dlg.case_ouvrir_mcp.setChecked(True)
+                dlg.bouton_passer.click()
+                self.assertEqual(str(fen.reglages.value("accueil_fait")).lower(), "true")
+                self.assertFalse(fen.reglages.contains("en_ligne"))
+                self.assertFalse(fen.reglages.contains("nim_api_key"))
+                self.assertFalse(fen.reglages.contains("dossier_notes"))
+                self.assertFalse(fen.reglages.contains("filtre_pii"))
+                self.assertEqual(filtre_pii.actif(), self.filtre)
+            finally:
+                fen.close()
+
+    def test_terminer_enregistre_les_reglages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            notes = Path(tmp) / "MesNotes"
+            notes.mkdir()
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
+            try:
+                dlg = fen.revoir_accueil()
+                dlg.choix_demander.setChecked(True)
+                dlg.champ_cle.setText("nvapi-test-0123456789abcdef")
+                dlg.case_filtre.setChecked(False)
+                dlg.champ_notes.setText(str(notes))
+                dlg.case_ouvrir_mcp.setChecked(False)
+                dlg.terminer()
+                self.assertEqual(fen.mode_en_ligne, "demander")
+                self.assertEqual(str(fen.reglages.value("en_ligne")), "demander")
+                self.assertEqual(
+                    securite.reveler(str(fen.reglages.value("nim_api_key"))),
+                    "nvapi-test-0123456789abcdef")
+                self.assertEqual(str(fen.reglages.value("filtre_pii")).lower(), "false")
+                self.assertFalse(filtre_pii.actif())
+                self.assertEqual(str(fen.reglages.value("dossier_notes")), str(notes))
+                self.assertEqual(memoire_obsidian.VAULT, notes)
+                self.assertEqual(str(fen.reglages.value("accueil_fait")).lower(), "true")
+                self.assertIsNone(fen.verifier_accueil())
+            finally:
+                fen.close()
+
+    def test_mode_local_par_defaut(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
+            try:
+                dlg = fen.revoir_accueil()
+                self.assertTrue(dlg.choix_local.isChecked())
+                dlg.terminer()
+                self.assertEqual(fen.mode_en_ligne, "jamais")
+                self.assertEqual(str(fen.reglages.value("en_ligne")), "jamais")
+            finally:
+                fen.close()
+
+    def test_aucun_reseau_pendant_l_accueil(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
+            try:
+                with mock.patch.object(mcp, "_ouvrir_http",
+                                       side_effect=AssertionError("reseau MCP")), \
+                        mock.patch.object(mcp._Session, "__enter__",
+                                          side_effect=AssertionError("processus MCP")), \
+                        mock.patch("urllib.request.urlopen",
+                                   side_effect=AssertionError("reseau urllib")):
+                    dlg = fen.verifier_accueil()
+                    dlg.show()
+                    for _ in range(4):
+                        dlg.bouton_suivant.click()
+                    dlg.terminer()
+                    self.app.processEvents()
+                self.assertEqual(str(fen.reglages.value("accueil_fait")).lower(), "true")
+            finally:
+                fen.close()
+
+    def test_menu_revoir_accueil(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
+            try:
+                menu = fen.menu()
+                textes = [a.text() for a in menu.actions()]
+                self.assertIn("Revoir l'accueil guidé…", textes)
+            finally:
+                fen.close()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

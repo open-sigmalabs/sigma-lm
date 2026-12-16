@@ -3,6 +3,34 @@
 Toutes les évolutions notables de Gemma. Les dates correspondent aux étapes
 réellement enregistrées ; les cycles antérieurs n'ont pas de date fiable.
 
+## [5.4] — 2026-12-16
+
+### Ajouté
+
+- **MCP distant (HTTPS)** : `mcp.py` accepte des serveurs distants en plus du stdio local.
+  Seul HTTPS est accepté, avec certificat vérifié, liste blanche d'hôtes obligatoire
+  (`hotes_autorises` dans `mcp.json`), redirections hors liste blanche refusées, délai
+  maximal et taille de réponse limitée à 200 Ko. Le jeton est lu dans une variable
+  d'environnement (`jeton_env`) ou des en-têtes (`entetes_env`), jamais écrit dans le
+  journal ni affiché. Le consentement, la liste blanche d'outils, le journal local et
+  l'absence d'ajout à l'historique cloud restent en place. Dialogues, `/mcp liste` et
+  accord distinguent serveur local et serveur distant.
+- **Accueil guidé** (`DialogueAccueil`) : au premier lancement (`accueil_fait`), un
+  dialogue en cinq étapes règle le mode local/en ligne (local par défaut), la clé API
+  facultative, le filtre de données personnelles, le dossier de notes facultatif
+  (`dossier_notes`, appliqué au démarrage) et MCP. Bouton « Passer » à chaque étape,
+  aucun réseau pendant l'accueil. Entrée « Revoir l'accueil guidé… » dans le menu.
+
+### Corrigé
+
+- Aucun correctif spécifique dans cette version.
+
+### Modifié
+
+- `mcp.exemple.json` : exemple de serveur distant et liste blanche `hotes_autorises`.
+- `README.md`, `SECURITY.md`, `ROADMAP.md` : MCP distant, accueil guidé, version 5.4.
+- La suite passe de 107 à **122 tests**.
+
 ## [5.3] — 2026-12-16
 
 ### Ajouté
