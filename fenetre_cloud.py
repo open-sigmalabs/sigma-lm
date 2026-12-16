@@ -68,7 +68,7 @@ class Cloud:
         return messages
 
     def _proposer_cloud(self, genre, motif, etat, messages, contenu, avec_historique,
-                        locaux=None, avis=False):
+                        locaux=None, avis=False, extra=None):
         """Demande l'accord avant d'envoyer quoi que ce soit chez NVIDIA."""
         self.demande_en_attente = {
             "type": genre,
@@ -77,6 +77,7 @@ class Cloud:
             "avis": avis,
             "contenu": contenu,
             "avec_historique": avec_historique,
+            **(extra or {}),
         }
         question = (
             f"### Utiliser un modèle en ligne (NVIDIA) ?\n\n{motif}\n\n"
@@ -161,7 +162,8 @@ class Cloud:
         """Dernier controle puis envoi : sert au mode automatique comme a l'accord."""
         locaux = attente.get("locaux") or attente["messages"]
         self._locaux = locaux
-        sensible, pourquoi = filtre_sensible.detecter(attente.get("contenu") or "")
+        sensible, pourquoi = filtre_sensible.detecter(
+            (attente.get("contenu") or "") + "\n" + (attente.get("document_texte") or ""))
         if sensible:  # ceinture et bretelles : rien de personnel ne part
             self._note_routage = (
                 f"Données personnelles ({pourquoi}) · reste en local")[:90]

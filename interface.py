@@ -81,6 +81,7 @@ RAYON = 36             # arrondi des cartes
 
 
 H_MIN, H_MAX = 120, 540
+H_PASTILLE = 36        # pastilles du document et de la skill joints
 
 
 def arrondir(menu):

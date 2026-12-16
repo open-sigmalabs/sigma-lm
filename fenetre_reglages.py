@@ -26,6 +26,7 @@ import memoire_obsidian
 import messages_erreur
 import routeur_nim
 import securite
+import skills
 from config import (
     ACTIONS,
     URL,
@@ -251,6 +252,22 @@ class Reglages:
                 lambda _=False, aid=action_id, lib=libelle, s=systeme, d=demande:
                 self.action_rapide(aid, lib, s, d))
         menu.addAction("Joindre une image…", self.joindre_image)
+        menu.addAction("Joindre un document…  (Ctrl+O)", self.joindre_document)
+        sous_skill = menu.addMenu("Skill pour la prochaine question")
+        arrondir(sous_skill)
+        trouvees, problemes = skills.lister()
+        for s in trouvees:
+            action = sous_skill.addAction(s.titre)
+            action.setCheckable(True)
+            action.setChecked(self.skill is not None and self.skill.nom == s.nom)
+            action.triggered.connect(lambda _=False, n=s.nom: self.choisir_skill(n))
+        if not trouvees:
+            sous_skill.addAction("Aucune skill (modèles : skills.exemple/)").setEnabled(False)
+        if problemes:
+            sous_skill.addAction(f"{len(problemes)} fichier(s) illisible(s) : /skill liste").setEnabled(False)
+        sous_skill.addSeparator()
+        sous_skill.addAction("Lister les skills", lambda: self.commande_skill("/skill liste"))
+        sous_skill.addAction("Aucune skill", lambda: self.commande_skill("/skill aucune"))
         menu.addAction("Capturer une zone de l'écran…  (Ctrl+Maj+S)", self.capturer)
         menu.addAction("Exporter la conversation…", self.exporter)
         menu.addAction("Aide et raccourcis clavier…  (?)", self.afficher_raccourcis)

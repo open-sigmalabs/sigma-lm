@@ -1,6 +1,6 @@
 # Feuille de route Gemma
 
-État au 16 décembre 2026. La version 5.4 est prête (non publiée) ; la 5.3 est la dernière publiée.
+État au 16 décembre 2026. La version 5.4 est publiée ; la 5.5 est prête (non publiée).
 
 Les notes sont **estimées**, pas mesurées. Elles restent des projections.
 
@@ -8,7 +8,7 @@ Les notes sont **estimées**, pas mesurées. Elles restent des projections.
 | --- | --- | --- |
 | 5.3 | Corrections, ergonomie, MCP local et vérification SHA-256 des mises à jour | — |
 | 5.4 | MCP distant (HTTPS strict, liste blanche d'hôtes) et accueil guidé | — |
-| 5.5 | Documents et skills (contenus lus traités comme non fiables) | — |
+| 5.5 | Documents (.txt, .md, .pdf, .docx) et skills locales, contenus lus traités comme non fiables | — |
 | 5.6 | Quatre modes : Agent borné, Apprentissage, Coding restreint à un dossier, Entreprise simple via `C:\ProgramData\Gemma\entreprise.json` ; aiguilleur Python amélioré | — |
 | 5.7 | Passage conditionnel en Rust si les tests le justifient, avec secours Python et parité sur corpus | 83 |
 | 5.8 | Mises à jour signées (minisign / cosign), dépendances figées + SBOM, bac à sable Windows, tests d'attaque en CI et revue externe | 86–87 |

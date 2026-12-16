@@ -6,8 +6,8 @@ Seule la dernière version publiée reçoit des correctifs de sécurité.
 
 | Version | Prise en charge |
 |---|---|
-| 5.4.x (dernière version) | Oui |
-| Plus ancienne que 5.4 | Non |
+| 5.5.x (dernière version) | Oui |
+| Plus ancienne que 5.5 | Non |
 
 ## Signaler une vulnérabilité
 
@@ -49,6 +49,11 @@ Sont dans le périmètre :
 - le client MCP (`mcp.py`) : commandes locales lancées, serveurs distants HTTPS, liste
   blanche d'hôtes, redirections, certificats TLS, accord obligatoire, liste blanche
   d'outils, journal sans jeton ;
+- les documents joints (`documents.py`) : extraction du texte (.txt, .md, .pdf, .docx),
+  limites de taille, archives DOCX piégées, isolation du contenu non fiable dans le prompt,
+  absence d'action déclenchée par un document, exclusion de l'historique et de `Memoire/` ;
+- les skills locales (`skills.py`) : une skill ne doit jamais lever le filtre, l'accord MCP,
+  la confirmation d'envoi en ligne ni les règles système ;
 - l'envoi de données vers NVIDIA ou la recherche web sans action de l'utilisateur ;
 - la mise à jour automatique (`mise_a_jour.py`) : hôtes autorisés, chemins,
   archives, empreinte SHA-256, remplacement de fichiers ;
@@ -86,6 +91,12 @@ Ces points sont des choix de conception, pas des failles :
   explicite, uniquement à un hôte HTTPS de `hotes_autorises`. Les jetons lus dans les
   variables d'environnement ne sont ni journalisés ni affichés. L'utilisateur est
   responsable des serveurs qu'il configure dans `mcp.json`.
+- Un document joint reste une donnée non fiable : le modèle peut quand même être influencé
+  dans le texte de sa réponse par une phrase piégée (l'isolation réduit ce risque, elle ne
+  l'élimine pas), mais Gemma ne lance ni commande, ni outil MCP, ni recherche web à cause
+  de lui. Un envoi en ligne d'un document demande toujours une confirmation, même en mode
+  « Automatique ». Les skills sont écrites par l'utilisateur ; elles ne sont pas un moyen
+  d'exécuter quoi que ce soit.
 - L'accueil guidé ne fait aucun appel réseau et le mode local reste le choix par défaut.
 - Le modèle local et les notes restent sur la machine ; `Memoire/` et `.env` ne
   sont jamais versionnés.
@@ -103,10 +114,15 @@ Ces points sont des choix de conception, pas des failles :
   explicite avant chaque appel, liste blanche d'outils par serveur, liste blanche d'hôtes
   et redirections contrôlées, certificats TLS vérifiés, réponse limitée à 200 Ko, jeton
   jamais journalisé, journal local `mcp_journal.jsonl`.
+- Documents : 10 Mo et 20 000 caractères au plus, fichiers chiffrés ou corrompus refusés,
+  archive DOCX lue sans extraction sur disque (seul `word/document.xml` est lu, taille
+  décompressée et taux de compression limités, DTD et entités XML refusées), PDF lu par
+  QtPdf, texte isolé par des balises à jeton aléatoire, filtre de données personnelles
+  appliqué au texte extrait.
 - Calculs dans un processus séparé, plafond de 15 s.
 - `.gitignore` exclut `.env`, `Memoire/`, `.venv/`, `.sauvegarde/`, `modele_pii/`,
-  `mcp.json`, `mcp_journal.jsonl` et les logs.
-- Suite de tests (127 tests) lancée par la CI GitHub à chaque envoi sur `main`.
+  `mcp.json`, `mcp_journal.jsonl`, `skills/` et les logs.
+- Suite de tests (163 tests) lancée par la CI GitHub à chaque envoi sur `main`.
 
 ## Bonnes pratiques pour l'utilisateur
 

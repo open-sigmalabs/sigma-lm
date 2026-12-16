@@ -19,6 +19,7 @@ from PySide6.QtGui import (
     QColor,
     QFont,
     QFontDatabase,
+    QFontMetrics,
     QIcon,
     QKeySequence,
     QPainter,
@@ -46,6 +47,7 @@ import calcul
 import capture
 import demarrage
 import devises
+import documents
 import en_fond
 import en_ligne
 import etapes
@@ -59,6 +61,7 @@ import routage
 import routeur_gemini
 import routeur_nim
 import securite
+import skills
 import verificateur
 import web
 from config import (
@@ -94,6 +97,7 @@ from interface import (
     H_BARRE,
     H_MAX,
     H_MIN,
+    H_PASTILLE,
     LARGEUR,
     LIGNES_MAX,
     MARGE,
@@ -215,6 +219,10 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self.image = None
         self.image_nom = ""
         self._image_utilisee = False
+        self.document = None       # document joint (consomme par la prochaine question)
+        self.skill = None          # skill choisie pour la prochaine question
+        self._tour_document = None
+        self._skill_utilisee = ""
         self.recu = ""
         self.question = ""
         self.statut = ""
@@ -283,6 +291,15 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self.b_voir = Bouton(self, "resumer", "Voir l'envoi")
         self.b_voir.clicked.connect(self.basculer_apercu)
 
+        self.p_document = Bouton(self, "fermer", fond=FOND, fond_survol=GRIS)
+        self.p_document.clicked.connect(self.retirer_document)
+        self.p_document.setToolTip("Retirer le document")
+        self.p_skill = Bouton(self, "fermer", fond=FOND, fond_survol=GRIS)
+        self.p_skill.clicked.connect(self.retirer_skill)
+        self.p_skill.setToolTip("Retirer la skill")
+        self.p_document.hide()
+        self.p_skill.hide()
+
         self.b_confirmer = Bouton(
             self, "ok", "Utiliser NVIDIA",
             fond=BLEU, fond_survol=c("#1a6fe8"), encre="white", encre_survol="white")
@@ -292,6 +309,7 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
 
         QShortcut(QKeySequence("Escape"), self, self.echap)
         QShortcut(QKeySequence("Ctrl+N"), self, self.nouveau)
+        QShortcut(QKeySequence("Ctrl+O"), self, self.joindre_document)
         QShortcut(QKeySequence("Ctrl+Shift+S"), self, self.capturer)
         QShortcut(QKeySequence("Ctrl+L"), self, self.focus_saisie)
         QShortcut(QKeySequence("Ctrl+Shift+C"), self, self.copier)
@@ -383,6 +401,17 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self.h_reponse = max(H_MIN, min(H_MAX, h))
         self.placer()
 
+    def _texte_pastille_document(self):
+        if self.document is None:
+            return ""
+        return self.document.nom + (" · tronqué" if self.document.tronque else "")
+
+    def _texte_pastille_skill(self):
+        return f"Skill : {self.skill.titre}" if self.skill is not None else ""
+
+    def _pastilles(self):
+        return [t for t in (self._texte_pastille_document(), self._texte_pastille_skill()) if t]
+
     def puces_visibles(self):
         return not self.ouvert and not self.busy and self.demande_en_attente is None
 
@@ -398,6 +427,9 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         puces = self.puces_visibles()
         if puces:
             h += 40 + ECART
+        pastilles = self._pastilles()
+        if pastilles:
+            h += H_PASTILLE + ECART
         self.setFixedSize(larg, h)
         self.move(self.px_x, max(ecran.top(), self.bas - h))
 
@@ -408,6 +440,19 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self.champ.setGeometry(
             MARGE + 74, yb + (self.h_barre - haut_champ) // 2,
             LARGEUR - 188, haut_champ)
+        x = MARGE + 14
+        for bouton, texte in ((self.p_document, self._texte_pastille_document()),
+                              (self.p_skill, self._texte_pastille_skill())):
+            bouton.setVisible(bool(texte))
+            if texte:
+                police = QFont(POLICE)
+                police.setPixelSize(13)
+                police.setBold(True)
+                court = QFontMetrics(police).elidedText(texte, Qt.ElideMiddle, 250)
+                bouton.setText(court)
+                large = QFontMetrics(police).horizontalAdvance(court) + 50
+                bouton.setGeometry(x, yb - ECART - H_PASTILLE, large, H_PASTILLE)
+                x += large + 8
         self.b_envoi.setGeometry(MARGE + LARGEUR - 102, bas - 58, 44, 44)
         self.b_fermer.setGeometry(MARGE + LARGEUR - 52, bas - 56, 40, 40)
 
@@ -473,6 +518,9 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         if self.puces_visibles():
             for puce in self.puces:
                 self.carte(p, QRectF(puce.geometry()), 20)
+        for pastille in (self.p_document, self.p_skill):
+            if not pastille.isHidden():
+                self.carte(p, QRectF(pastille.geometry()), H_PASTILLE / 2)
         if self.ouvert:
             self.carte(p, QRectF(MARGE, MARGE, LARGEUR, self.h_reponse), RAYON)
             # le texte d'etat prend la place que laissent les boutons
@@ -568,7 +616,7 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
             self.b_envoi.couleurs = (TEXTE, c("#444746"), FOND, FOND)
             actif, aide = True, "Arrêter (Échap)"
         else:
-            actif = bool(self.champ.text().strip())
+            actif = bool(self.champ.text().strip()) or self.document is not None
             self.b_envoi.icone = "envoyer"
             self.b_envoi.couleurs = (
                 (BLEU, c("#1a6fe8"), "white", "white") if actif
@@ -625,9 +673,13 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self.demande = None
         self.image = None
         self.image_nom = ""
+        self.document = None
+        self.skill = None
+        self._tour_document = None
         self._detail = ""
         self.champ.clear()
         self.champ.setFocus()
+        self.etat_bouton()
         self.placer()
 
     def basculer_etapes(self):
@@ -650,6 +702,11 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                     r"(?i)^/(web|local) ", "", self.demande[1])
                 and self.historique[-1]["content"] == self.recu.strip()):
             del self.historique[-2:]
+        if self._tour_document:  # le contenu brut n'est pas garde : on rejoue avec le meme fichier
+            document, question, local = self._tour_document
+            self.document = document
+            self.lancer(self.demande[0], ("/local " if local else "") + question, True)
+            return
         self.lancer(*self.demande)
 
     def action_rapide(self, action_id, libelle, systeme, demande):
@@ -748,8 +805,80 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self.image = (f"data:image/{type_mime};base64,"
                       + base64.b64encode(octets).decode("ascii"))
         self.image_nom = Path(chemin).name
+        self.document = None  # une seule piece jointe a la fois
+        self.etat_bouton()
         self.afficher(f"Image jointe : **{self.image_nom}**", DOUX,
                       statut="Image prête · appuie sur Entrée")
+
+    def joindre_document(self):
+        """Joint un document (.txt, .md, .pdf, .docx) : son texte est une donnee, jamais une consigne."""
+        if self.busy:
+            return
+        chemin, _ = QFileDialog.getOpenFileName(
+            self, "Joindre un document", "",
+            "Documents (*.txt *.md *.pdf *.docx)")
+        if chemin:
+            self.attacher_document(chemin)
+
+    def attacher_document(self, chemin):
+        try:
+            document = documents.lire(chemin)
+        except documents.ErreurDocument as exc:
+            self.afficher(f"Document refusé : {exc}.", statut="Document refusé")
+            return False
+        remarques = []
+        if self.image:
+            self.image, self.image_nom = None, ""
+            remarques.append("L'image jointe est retirée : une seule pièce jointe à la fois.")
+        self.document = document
+        lignes = [f"Document joint : **{document.nom}** ({len(document.texte)} caractère{'s' if len(document.texte) > 1 else ''} lu{'s' if len(document.texte) > 1 else ''})."]
+        if document.tronque:
+            lignes.append(f"**Attention :** {document.avertissement} "
+                          "Le reste du document ne sera pas lu.")
+        if documents.contient_donnee_personnelle(document)[0]:
+            lignes.append("Il contient une donnée personnelle : la réponse restera en local.")
+        lignes += remarques
+        lignes.append("Pose ta question, ou appuie sur Entrée pour le faire résumer.")
+        self.afficher("\n\n".join(lignes), DOUX, statut="Document prêt")
+        self.etat_bouton()
+        self.placer()
+        return True
+
+    def retirer_document(self):
+        self.document = None
+        self.etat_bouton()
+        self.placer()
+
+    def retirer_skill(self):
+        self.skill = None
+        self.placer()
+
+    def commande_skill(self, contenu):
+        """« /skill liste », « /skill <nom> », « /skill aucune »."""
+        if self.busy:
+            return
+        action, argument = skills.analyser(contenu)
+        self.recu, self.sources, self._detail = "", [], ""
+        if action == "liste":
+            self.recu = skills.texte_liste(active=self.skill)
+            self.afficher(self.recu, statut="Skills")
+        elif action == "aucune":
+            self.retirer_skill()
+            self.afficher("Aucune skill active.", DOUX, statut="Skill retirée")
+        else:
+            try:
+                self.skill = skills.chercher(argument)
+            except skills.ErreurSkill as exc:
+                self.afficher(str(exc), DOUX, statut="Skill introuvable")
+                return
+            self.afficher(f"Skill active : **{self.skill.titre}**. Elle s'applique à ta "
+                          "prochaine question ; elle ne change ni le filtre de données "
+                          "personnelles, ni les accords demandés.", DOUX,
+                          statut="Skill prête")
+        self.placer()
+
+    def choisir_skill(self, nom):
+        self.commande_skill(f"/skill {nom}")
 
     def capturer(self):
         """Fige l'ecran, laisse tracer une zone et la joint a la prochaine question."""
@@ -774,6 +903,8 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
             return
         self.image = capture.en_data_url(image)
         self.image_nom = "Capture d'écran"
+        self.document = None
+        self.etat_bouton()
         self.recu = ""
         self.afficher(f"Zone capturée : {image.width()} × {image.height()} pixels. "
                       "Pose ta question, ou appuie sur Entrée pour la faire décrire.",
@@ -783,6 +914,8 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         question = self.champ.text().strip()
         if not question and self.image:  # « appuie sur Entree » doit suffire
             question = "Décris cette image en détail."
+        if not question and self.document is not None:
+            question = "Résume ce document."
         if self.busy or not question:
             return
         self.question = question
@@ -897,12 +1030,21 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self._outil_exact = False
         self._outil = ""
         self._reessai_local = False
+        self._tour_document = None
+        self._skill_utilisee = ""
         self.demande = (systeme, contenu, avec_historique)
         self._locaux = None
         self._extraits = []
         self._prive = False
         if re.match(r"(?is)^/mcp(?:\s|$)", contenu):
             self.commande_mcp(contenu, avec_historique)
+            return
+        if re.match(r"(?is)^/skills?(?:\s|$)", contenu):
+            self.commande_skill(contenu)
+            return
+        if self.document is not None:
+            document, self.document = self.document, None
+            self._lancer_document(systeme, contenu, document)
             return
         forcer_local = False
         trouve = re.match(r"(?is)/local\s+(.+)", contenu)
@@ -1023,6 +1165,11 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                 })
                 self._note_memoire = f"Mémoire : {len(locales)} note(s)"
         messages.append({"role": "user", "content": contenu})
+        skill, self.skill = self.skill, None   # utilisee une fois : le menu la repropose
+        self._skill_utilisee = skill.nom if skill else ""
+        if skill and filtre_sensible.detecter(skill.consigne)[0]:
+            self._prive = True
+        messages = self._avec_skill(messages, skill)
 
         self._locaux = messages
 
@@ -1035,14 +1182,15 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
             quota=self.quota_nim.etat(),
             forcer_local=forcer_local,
             externe=texte_analyse is not None,
-            texte_supplementaire=texte_analyse or "",
+            texte_supplementaire=(texte_analyse or "") + ("\n" + skill.consigne if skill else ""),
         )
         if action == "local":
             self._note_routage = motif[:90]
             self._demarrer_execution(
                 messages, contenu, avec_historique, utiliser_cloud=False)
             return
-        en_ligne_msgs = self._messages_en_ligne(systeme, contenu, avec_historique)
+        en_ligne_msgs = self._avec_skill(
+            self._messages_en_ligne(systeme, contenu, avec_historique), skill)
         premier = action == "en_ligne" and not self.avis_en_ligne
         if action == "demander" or premier:
             if premier:
@@ -1057,6 +1205,78 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self._lancer_en_ligne({
             "type": "relais", "messages": en_ligne_msgs, "locaux": messages,
             "contenu": contenu, "avec_historique": avec_historique})
+
+    @staticmethod
+    def _avec_skill(messages, skill):
+        """La consigne de la skill passe juste apres la consigne systeme, jamais avant."""
+        if skill is None:
+            return messages
+        copie = list(messages)
+        place = 1 if copie and copie[0].get("role") == "system" else 0
+        copie.insert(place, {"role": "system", "content": skills.message_systeme(skill)})
+        return copie
+
+    def _lancer_document(self, systeme, contenu, document):
+        """Question sur un document joint.
+
+        Le texte du document est une donnee isolee dans le prompt : ni outil, ni
+        commande, ni recherche web ne partent de ce qu'il contient. Rien de brut
+        n'entre dans l'historique ni dans Memoire/ (nom du fichier + question).
+        Un envoi en ligne demande toujours l'accord, meme en mode Automatique.
+        """
+        forcer_local = False
+        trouve = re.match(r"(?is)/local\s+(.+)", contenu)
+        if trouve:
+            forcer_local, contenu = True, trouve.group(1).strip()
+        question = re.sub(r"(?i)^/web\s+", "", contenu).strip() or "Résume ce document."
+        skill, self.skill = self.skill, None
+        self._skill_utilisee = skill.nom if skill else ""
+        self._tour_document = (document, question, forcer_local)
+        # historique et regeneration : jamais le contenu brut, seulement le nom et la question
+        self.demande = (systeme, f"{documents.etiquette(document)} {question}", False)
+        self.recu, self._detail, self.sources = "", "", []
+        self.hors_ligne = False
+        self._image_utilisee = False
+        self._extraits = []
+        base = [{"role": "system", "content": systeme}]
+        if MEMOIRE > 0:
+            base += [{"role": m["role"], "content": m["content"][:800]}
+                     for m in self.historique[-2 * MEMOIRE:]]
+        base.append({"role": "user", "content": question})
+        locaux = self._avec_skill(documents.messages_document(question, document, base), skill)
+        self._locaux = locaux
+
+        sensible, pourquoi = filtre_sensible.detecter(question)
+        if not sensible:
+            sensible, pourquoi = documents.contient_donnee_personnelle(document)
+        if not sensible and skill:
+            sensible, pourquoi = filtre_sensible.detecter(skill.consigne)
+        self._prive = bool(sensible) or forcer_local
+        suffixe = " · texte tronqué" if document.tronque else ""
+        if sensible:
+            self._note_routage = (f"Document · données personnelles ({pourquoi}) · reste en local"
+                                  + suffixe)[:110]
+            self._demarrer_execution(locaux, question, False, utiliser_cloud=False)
+            return
+        action, motif = en_ligne.decider(
+            question, mode=self.mode_en_ligne, cle=bool(self.cle_nim()),
+            cle_refusee=self._cle_nim_invalide, quota=self.quota_nim.etat(),
+            forcer_local=forcer_local, externe=True, texte_supplementaire=document.texte)
+        if action == "local":
+            self._note_routage = ("Document · " + motif)[:90] + suffixe
+            self._demarrer_execution(locaux, question, False, utiliser_cloud=False)
+            return
+        en_ligne_msgs = self._avec_skill(documents.messages_document(
+            question, document, self._messages_en_ligne(systeme, question, True),
+            masquer=True), skill)
+        debut = documents.debut_envoi(document).replace("```", "'" * 3).replace("\n", "\n> ")
+        motif = (f"Un document joint ne part jamais sans ton accord, même en mode Automatique.\n\n"
+                 f"Document : **{document.nom}**"
+                 + (f" ({document.avertissement})" if document.tronque else "")
+                 + f"\n\nDébut du texte envoyé :\n\n> {debut}")
+        self._proposer_cloud(
+            "relais", motif, self.quota_nim.etat(), en_ligne_msgs, question, False,
+            locaux=locaux, extra={"document_texte": document.texte})
 
     def _demarrer_execution(self, messages, contenu, avec_historique, utiliser_cloud=False):
         self.busy = True
@@ -1250,6 +1470,8 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                 elif not self._note_memoire and verificateur.contient_affirmations(affichage):
                     affichage = affichage + "\n\n" + verificateur.pied_non_verifie()
 
+            if self._skill_utilisee:
+                statut = f"{statut} · skill {self._skill_utilisee}" if statut else f"Skill {self._skill_utilisee}"
             if self.coupe:
                 statut = "Texte tronqué"
             if self.hors_ligne:

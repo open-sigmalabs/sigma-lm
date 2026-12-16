@@ -51,3 +51,6 @@ desktop.ini
 # Essais locaux
 .venv/
 verif_formules.png
+
+# Skills locales (fiches de consignes personnelles)
+skills/
