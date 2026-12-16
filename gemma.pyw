@@ -49,9 +49,12 @@ import devises
 import en_fond
 import en_ligne
 import etapes
+import filtre_pii
 import filtre_sensible
 import maths_numworks
+import mcp
 import memoire_obsidian
+import messages_erreur
 import routage
 import routeur_gemini
 import routeur_nim
@@ -242,7 +245,7 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self.puces = []
         self.logo = QPixmap(str(DOSSIER / "logo.png"))
 
-        self.champ = Saisie(self, self.envoyer, self.rappeler)
+        self.champ = Saisie(self, self.envoyer, self.rappeler, self.afficher_raccourcis)
         self.champ.textChanged.connect(self.etat_bouton)
         self.champ.textChanged.connect(self.ajuster_saisie)
         self.champ.document().documentLayout().documentSizeChanged.connect(
@@ -278,6 +281,8 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         QShortcut(QKeySequence("Escape"), self, self.echap)
         QShortcut(QKeySequence("Ctrl+N"), self, self.nouveau)
         QShortcut(QKeySequence("Ctrl+Shift+S"), self, self.capturer)
+        QShortcut(QKeySequence("Ctrl+L"), self, self.focus_saisie)
+        QShortcut(QKeySequence("Ctrl+Shift+C"), self, self.copier)
 
         self.lecteur = QTimer(self, interval=60, timeout=self.lire)
         self.pulsation = QTimer(self, interval=16, timeout=self.pulser)
@@ -324,6 +329,10 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         filtre_sensible.regler_mots_prives(
             [m for m in str(self.reglages.value("mots_prives", "") or "").split(";")
              if m.strip()])
+        filtre_sensible.activer_modele_pii(
+            str(self.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
+        if filtre_pii.actif() and filtre_pii.disponible():
+            threading.Thread(target=filtre_pii.precharger, daemon=True).start()
         x = self.reglages.value("x", type=int)
         bas = self.reglages.value("bas", type=int)
         if (self.reglages.contains("bas") and QApplication.screenAt(
@@ -402,7 +411,7 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self.b_confirmer.setVisible(en_confirm)
         self.b_annuler.setVisible(en_confirm)
         self.b_voir.setVisible(
-            en_confirm and self.demande_en_attente.get("type") not in ("app_fermeture", "maj"))
+            en_confirm and self.demande_en_attente.get("type") not in ("app_fermeture", "maj", "mcp"))
         self.b_etapes.setVisible(
             self.ouvert and not en_confirm and not self.busy and bool(self._detail))
         if self.ouvert:
@@ -420,6 +429,11 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                     self.b_annuler.setText("Plus tard")
                     self.b_confirmer.setGeometry(MARGE + 16, yf, 176, 36)
                     self.b_annuler.setGeometry(MARGE + 200, yf, 128, 36)
+                elif self.demande_en_attente.get("type") == "mcp":
+                    self.b_confirmer.setText("Appeler l'outil")
+                    self.b_annuler.setText("Annuler")
+                    self.b_confirmer.setGeometry(MARGE + 16, yf, 190, 36)
+                    self.b_annuler.setGeometry(MARGE + 214, yf, 118, 36)
                 else:
                     self.b_confirmer.setText("Utiliser NVIDIA")
                     self.b_annuler.setText("Mode standard")
@@ -666,6 +680,14 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
             texte_analyse=cible.texte,
         )
 
+    def focus_saisie(self):
+        """Ctrl+L : place le curseur dans le champ de saisie."""
+        if not self.isVisible():
+            self.show()
+        self.raise_()
+        self.activateWindow()
+        self.champ.setFocus()
+
     def montrer(self):
         self.show()
         self.raise_()
@@ -798,6 +820,51 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self._liberer()
         return taux
 
+    def commande_mcp(self, contenu, avec_historique=True):
+        """« /mcp » : liste les outils locaux ou prépare un appel (accord obligatoire)."""
+        reste = re.sub(r"(?is)^/mcp\s*", "", contenu).strip()
+        if not reste:
+            self.ouvrir_mcp()
+            return
+        if reste.lower() in ("liste", "list", "outils"):
+            self.recu, self.sources, self._detail = "", [], ""
+            self.afficher("### Outils MCP\n\nLecture des serveurs configurés…", DOUX, statut="MCP")
+
+            def rediger(resultat, erreur):
+                if erreur is not None:
+                    self.recu = "### Outils MCP\n\nÉchec : " + messages_erreur.lisible(erreur)
+                    self.afficher(self.recu, ROUGE, statut="MCP")
+                    return
+                lignes = ["### Outils MCP locaux", ""]
+                if not resultat:
+                    lignes.append("Aucun serveur configuré (`mcp.json`, modèle `mcp.exemple.json`).")
+                for nom, info in resultat.items():
+                    if info["erreur"]:
+                        lignes.append(f"- **{nom}** : échec — {info['erreur']}")
+                        continue
+                    outils = ", ".join(f"`{o['nom']}`" for o in info["outils"]) or "aucun"
+                    lignes.append(f"- **{nom}** : {outils}")
+                self.recu = "\n".join(lignes)
+                self.afficher(self.recu, statut="MCP")
+
+            en_fond.lancer(lambda: mcp.lister_tous(), rediger, self)
+            return
+        m = re.match(r"^(\S+)\s+(\S+)(?:\s+(.+))?$", reste, re.S)
+        if not m:
+            self.afficher("Usage : `/mcp`, `/mcp liste`, ou `/mcp serveur outil {\"argument\": \"valeur\"}`.",
+                          DOUX, statut="MCP")
+            return
+        serveur, outil, brut = m.group(1), m.group(2), (m.group(3) or "{}").strip()
+        try:
+            arguments = json.loads(brut)
+        except ValueError:
+            arguments = None
+        if not isinstance(arguments, dict):
+            self.afficher("Arguments MCP invalides : écris un objet JSON, par exemple `{}`.",
+                          DOUX, statut="MCP")
+            return
+        self.proposer_appel_mcp(serveur, outil, arguments)
+
     def lancer(self, systeme, contenu, avec_historique, texte_analyse=None):
         self.demande_en_attente = None
         self._reessai_cloud = False
@@ -818,6 +885,9 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self._locaux = None
         self._extraits = []
         self._prive = False
+        if re.match(r"(?is)^/mcp(?:\s|$)", contenu):
+            self.commande_mcp(contenu, avec_historique)
+            return
         forcer_local = False
         trouve = re.match(r"(?is)/local\s+(.+)", contenu)
         if trouve:  # « /local ... » : cette question ne quitte pas la machine
@@ -1104,8 +1174,7 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                 return
 
         if erreur is not None:
-            msg = ("**Service indisponible.**\n\nVérifie le serveur local puis "
-                   "réessaie (`lms server start`).\n\n```\n" + erreur + "\n```")
+            msg = "**Service indisponible.**\n\n" + messages_erreur.lisible(erreur)
             if rep:
                 msg = rep + "\n\n" + msg
             self.afficher(msg, ROUGE)

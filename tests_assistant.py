@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import datetime
+import hashlib
 import io
 import json
 import os
@@ -34,6 +35,10 @@ import importlib.util  # noqa: E402
 import markdown_vue  # noqa: E402
 import memoire_obsidian  # noqa: E402
 import filtre_sensible  # noqa: E402
+import filtre_pii  # noqa: E402
+import mcp  # noqa: E402
+import messages_erreur  # noqa: E402
+import raccourcis  # noqa: E402
 import calcul
 import devises
 import routage
@@ -105,7 +110,8 @@ class TestMathsNumWorks(unittest.TestCase):
             self.assertIn("\\sqrt", rep, question)
             self.assertIn(attendu, rep, question)
         self.assertIn("\\sqrt{25}", maths_numworks.repondre("racine carée de 25"))
-        self.assertIn("(27)^{1/3}", maths_numworks.repondre("racine cubik de 27"))
+        self.assertIn("\\sqrt[3]{27}", maths_numworks.repondre("racine cubik de 27"))
+        self.assertIn("\\sqrt[4]{16}", maths_numworks.repondre("racine quatrième de 16"))
 
     def test_integrales_et_limites(self):
         integ = maths_numworks.repondre("intégrale de x^2 de 0 à 3")
@@ -577,6 +583,22 @@ class TestAppsControle(unittest.TestCase):
 
 
 class TestRouteurEtQuota(unittest.TestCase):
+    def test_complexite_algorithmique(self):
+        # la parenthese est echappee dans le motif : « o\\(n »
+        self.assertIn("\\(", routeur_gemini._MOTIF_COMPLEXITE_ALGO.pattern)
+        for phrase in ("Quelle est la complexité en O(n) de ce tri ?", "recherche en O(log n)",
+                       "trie en O(n log n)", "explique O(n^2)", "peut-on faire mieux que O(n²) ?",
+                       "complexité O(1)", "borne Θ(n)", "algorithme en O(2^n)", "calcul en O ( n )"):
+            analyse = routeur_gemini.detecter_complexite(phrase)
+            self.assertTrue(analyse.est_complexe, phrase)
+            self.assertEqual(analyse.categorie, "code_complexe", phrase)
+            self.assertTrue(any("complexité algorithmique" in r for r in analyse.raisons), phrase)
+        for phrase in ("Bonjour (ok) comment vas-tu ?", "go(n) est un nom", "Ordre(n) du dossier",
+                       "On(n) est là", "ou(n) autre", "appelle foo(n) puis bar(m)",
+                       "O n'est pas une lettre (n)"):
+            self.assertFalse(routeur_gemini._MOTIF_COMPLEXITE_ALGO.search(phrase), phrase)
+            self.assertFalse(routeur_gemini.detecter_complexite(phrase).est_complexe, phrase)
+
     def test_detection_complexite(self):
         simple = routeur_gemini.detecter_complexite("Bonjour, comment vas-tu aujourd'hui ?")
         self.assertFalse(simple.est_complexe)
@@ -1509,6 +1531,110 @@ class TestMiseAJourDurcie(unittest.TestCase):
                 self.assertFalse((d / ".env.local").exists())
                 self.protege_intact(d)
 
+    def test_empreinte_publiee_et_verification(self):
+        import mise_a_jour as mj
+        h = "a" * 64
+        self.assertEqual(mj.empreinte_publiee(""), "")
+        self.assertEqual(mj.empreinte_publiee(f"Notes\nSHA256: {h}\n"), h)
+        self.assertEqual(mj.empreinte_publiee(f"sha256 : {h.upper()}"), h)
+        self.assertEqual(mj.empreinte_publiee(f"SHA256: {h}\nSHA256: {'b' * 64}"), "")
+        self.assertEqual(mj.empreinte_publiee(f"SHA256: {h}\nSHA256: {h}"), h)
+        mj.verifier_empreinte(b"abc", hashlib.sha256(b"abc").hexdigest())
+        with self.assertRaises(mj.ErreurMiseAJour) as cm:
+            mj.verifier_empreinte(b"abc", "")
+        self.assertIn("empreinte", str(cm.exception))
+        with self.assertRaises(mj.ErreurMiseAJour) as cm:
+            mj.verifier_empreinte(b"abc", "0" * 64)
+        self.assertIn("ne correspond pas", str(cm.exception))
+
+        def faux_json(url, timeout):
+            return {"tag_name": "v5.3", "name": "v5.3", "body": f"Notes\nSHA256: {h}",
+                    "html_url": "https://github.com/Simonc44/gemma/releases/tag/v5.3",
+                    "zipball_url": "https://api.github.com/z"}
+
+        with mock.patch.object(mj, "_json", faux_json):
+            info = mj.lire_derniere("Simonc44/gemma")
+        self.assertEqual(info["sha256"], h)
+
+    def test_installer_exige_l_empreinte(self):
+        import mise_a_jour as mj
+        with tempfile.TemporaryDirectory() as tmp:
+            d = self.installation(tmp)
+            octets = self.archive({"gemma.pyw": "NEUF", "a.py": "a1"})
+            appels = []
+
+            def telecharger(url):
+                appels.append(url)
+                return octets
+
+            info = {"version": "v9.9", "zip": "https://api.github.com/z"}
+            avant = sorted(x.name for x in (d / ".sauvegarde").iterdir())
+            with self.assertRaises(mj.ErreurMiseAJour) as cm:
+                mj.installer(info, d, telecharger_fn=telecharger)
+            self.assertIn("empreinte", str(cm.exception))
+            self.assertEqual(appels, [])  # pas de telechargement sans empreinte
+            self.assertEqual((d / "gemma.pyw").read_text(encoding="utf-8"), "ANCIEN")
+            self.protege_intact(d)
+            self.assertEqual(sorted(x.name for x in (d / ".sauvegarde").iterdir()), avant)
+            with self.assertRaises(mj.ErreurMiseAJour) as cm:
+                mj.installer({**info, "sha256": hashlib.sha256(b"autre").hexdigest()},
+                             d, telecharger_fn=telecharger)
+            self.assertEqual(appels, [info["zip"]])
+            self.assertIn("ne correspond pas", str(cm.exception))
+            self.assertEqual((d / "gemma.pyw").read_text(encoding="utf-8"), "ANCIEN")
+            res = mj.installer({**info, "sha256": hashlib.sha256(octets).hexdigest()},
+                               d, telecharger_fn=telecharger)
+            self.assertEqual((d / "gemma.pyw").read_text(encoding="utf-8"), "NEUF")
+            self.assertEqual((d / "a.py").read_text(encoding="utf-8"), "a1")
+            self.assertEqual(res["version"], "v9.9")
+            self.protege_intact(d)
+
+    def test_antislash_refuse_sur_tous_les_systemes(self):
+        """Teste les fonctions directement : zipfile change `\\` en `/` sous Windows quand on
+        fabrique une archive, donc on construit les entrees a la main (ce test tourne aussi
+        sous Windows)."""
+        import zipfile
+        import mise_a_jour as mj
+        for nom in ("d\\e.py", "\\e.py", "e.py\\", "..\\evil.py", "a\\..\\..\\evil.py", "C:\\x.py"):
+            self.assertFalse(mj._nom_sain(nom), nom)
+        self.assertTrue(mj._nom_sain("e.py"))
+
+        class Fausse:  # une archive dont on controle les noms tels quels
+            def __init__(self, noms):
+                self.entrees = []
+                for nom in noms:
+                    info = zipfile.ZipInfo("x.py")
+                    info.filename = nom  # apres __init__ : pas de normalisation
+                    info.file_size = 1
+                    self.entrees.append(info)
+
+            def infolist(self):
+                return self.entrees
+
+        base = ["gemma.pyw", "a.py"]
+        self.assertEqual(sorted(mj._fichiers_sains(Fausse(base))), ["a.py", "gemma.pyw"])
+        for mauvais in ("d\\e.py", "\\e.py", "e.py\\", "..\\evil.py", "a\\..\\..\\evil.py", "C:\\x.py"):
+            try:
+                sains = mj._fichiers_sains(Fausse(["gemma.pyw", mauvais]))
+            except mj.ErreurMiseAJour:
+                continue
+            # un nom qui finit par un antislash est vu comme un dossier par ZipInfo
+            # sous Windows : il est ignore, jamais installe.
+            self.assertEqual(sorted(sains), ["gemma.pyw"], mauvais)
+
+    def test_mise_a_jour_sans_empreinte_refusee(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
+            try:
+                info = {"version": "v9.9", "notes": "", "zip": "https://api.github.com/z",
+                        "titre": "v9.9", "page": "", "sha256": ""}
+                fen._maj_trouvee(info, None, manuel=True)
+                self.assertIsNone(fen.demande_en_attente)
+                self.assertEqual(fen.statut, "Mise à jour sans empreinte")
+                self.assertIn("SHA256", fen.recu)
+            finally:
+                fen.close()
+
     def test_archives_piegees_refusees_sans_effet(self):
         import mise_a_jour as mj
         base = {"gemma.pyw": "NEUF"}
@@ -1618,7 +1744,7 @@ class TestMiseAJourDurcie(unittest.TestCase):
             fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
             fen.show()
             info = {"version": "v9.9", "notes": "```gemma-map\n{}\n```", "zip": "https://api.github.com/z",
-                    "titre": "v9.9", "page": ""}
+                    "titre": "v9.9", "page": "", "sha256": hashlib.sha256(octets).hexdigest()}
             vraies = (fenetre_maj.DOSSIER, mj.telecharger)
             fenetre_maj.DOSSIER, mj.telecharger = d, lambda url, *a, **k: octets
             try:
@@ -1640,7 +1766,9 @@ class TestMiseAJourDurcie(unittest.TestCase):
                 self.protege_intact(d)
                 self.assertEqual(len(list((d / ".sauvegarde").glob("2*/gemma.pyw"))), 1)
                 # echec : archive sans gemma.pyw -> message clair, rien de modifie
-                mj.telecharger = lambda url, *a, **k: self.archive({"a.py": "zzz"})
+                mauvaise = self.archive({"a.py": "zzz"})
+                info = {**info, "sha256": hashlib.sha256(mauvaise).hexdigest()}
+                mj.telecharger = lambda url, *a, **k: mauvaise
                 fen._maj_trouvee(info, None, manuel=True)
                 fen.accepter_confirmation()
                 t = time.time()
@@ -1672,6 +1800,296 @@ class TestWebIsolation(unittest.TestCase):
             self.assertNotIn("phoenix", t.lower())
         finally:
             filtre_sensible.regler_mots_prives([])
+
+
+class TestRacinesNiemes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_ecriture_texte(self):
+        import racines
+        self.assertEqual(racines.racine_texte("", "x"), "√x")
+        self.assertEqual(racines.racine_texte("2", "25"), "√25")
+        self.assertEqual(racines.racine_texte("3", "27"), "³√27")
+        self.assertEqual(racines.racine_texte("4", "2"), "⁴√2")
+        self.assertEqual(racines.racine_texte("12", "x+1"), "¹²√(x+1)")
+        self.assertEqual(racines.racine_texte("n", "a"), "ⁿ√a")
+        self.assertEqual(racines.racine_texte("m", "a"), "(m)√a")
+        self.assertEqual(racines.vers_texte("2^(1/4)"), "⁴√2")
+        self.assertEqual(racines.vers_texte("3*2^(1/4)"), "3*⁴√2")
+        self.assertEqual(racines.vers_texte("x^(1/2)"), "√x")
+        self.assertEqual(racines.vers_texte("2^(3/4)"), "2^(3/4)")
+        self.assertEqual(racines.vers_texte("2^(1/1)"), "2^(1/1)")
+
+    def test_rendu_en_ligne(self):
+        for tex, attendu in ((r"$x = \sqrt{x}$", "x = √x"),
+                             (r"$x = \sqrt[3]{27}$", "x = ³√27"),
+                             (r"$x = \sqrt[4]{2}$", "x = ⁴√2"),
+                             (r"$x = - \sqrt[5]{3}$", "x = - ⁵√3"),
+                             (r"$\sqrt[12]{x+1}$", "¹²√(x+1)"),
+                             (r"$\sqrt[n]{a}$", "ⁿ√a")):
+            self.assertEqual(markdown_vue.formater_latex(tex), attendu, tex)
+
+    def test_solveur_n_ieme(self):
+        for q, tex in (("résous x^4 - 2 = 0", r"\sqrt[4]{2}"),
+                       ("résous x^3 - 2 = 0", r"\sqrt[3]{2}"),
+                       ("résous x^6 - 5 = 0", r"\sqrt[6]{5}"),
+                       ("racine cubik de 27", r"\sqrt[3]{27}"),
+                       ("racine quatrième de 16", r"\sqrt[4]{16}")):
+            rep = maths_numworks.repondre(q)
+            self.assertIsNotNone(rep, q)
+            self.assertIn(tex, rep, q)
+        self.assertNotIn("2^(1/4)", maths_numworks.repondre("résous x^4 - 2 = 0"))
+
+    def test_geometrie_racine(self):
+        lignes = formules.composer(r"\sqrt[4]{2}", 26, markdown_vue._LATEX_SYMBOLES)
+        avec = next(b for b in lignes if isinstance(b, formules.Racine))
+        sans = next(b for b in formules.composer(r"\sqrt{2}", 26, markdown_vue._LATEX_SYMBOLES)
+                    if isinstance(b, formules.Racine))
+        self.assertGreater(avec.crochet, sans.crochet)
+        for cas in (r"\sqrt[3]{2}", r"\sqrt[12]{x+1}", r"\sqrt[n]{a^2+b}",
+                    r"\sqrt[3]{\frac{1}{2}}"):
+            self.assertTrue(formules.composer(cas, 26, markdown_vue._LATEX_SYMBOLES), cas)
+
+
+class TestErgonomie13(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        cls.gemma_mod = charger_gemma_module()
+
+    def test_liste_raccourcis(self):
+        touches = {t for t, _ in raccourcis.RACCOURCIS}
+        for attendu in ("Entrée", "Maj+Entrée", "Échap", "Ctrl+L", "Ctrl+Maj+C",
+                        "↑ (champ vide)", "? (champ vide)", "Ctrl+N", "Ctrl+Maj+S",
+                        "Ctrl+Alt+G"):
+            self.assertIn(attendu, touches)
+        for touche, effet in raccourcis.RACCOURCIS:
+            self.assertTrue(touche.strip() and effet.strip())
+
+    def test_messages_erreur(self):
+        cas = (("Connection refused", "LM Studio"), ("HTTP 401", "clé API"),
+               ("timed out", "trop de temps"), ("429 Too Many Requests", "Trop de demandes"),
+               ("Name or service not known", "connexion réseau"),
+               ("Traceback (most recent call last)", "erreur"))
+        for brut, attendu in cas:
+            phrase = messages_erreur.lisible(brut)
+            self.assertIn(attendu, phrase, brut)
+            self.assertNotIn("Traceback", phrase)
+            self.assertNotIn("\n", phrase)
+
+    def test_menu_et_dialogues(self):
+        import fenetre_dialogue
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
+            try:
+                menu = fen.menu()
+                textes = [a.text() for a in menu.actions()]
+                for attendu in ("Conversation", "Modèle", "Web et outils", "Système",
+                                "Réglages…", "Aide et raccourcis clavier…  (?)",
+                                "Appeler un outil MCP…  (/mcp)", "Quitter"):
+                    self.assertIn(attendu, textes)
+                aide = fenetre_dialogue.DialogueAide(fen)
+                self.assertEqual(len(aide.textes()), len(raccourcis.RACCOURCIS))
+                self.assertTrue(any("Ctrl+L" in t for t in aide.textes()))
+                aide.close()
+                dlg = fenetre_dialogue.DialogueReglages(fen)
+                self.assertEqual([dlg.onglets.tabText(i) for i in range(dlg.onglets.count())],
+                                 ["Modèle et envoi", "Confidentialité", "Système", "MCP"])
+                dlg.combo_en_ligne.setCurrentIndex(dlg.combo_en_ligne.findData("demander"))
+                self.assertEqual(fen.mode_en_ligne, "demander")
+                dlg.combo_niveau.setCurrentIndex(dlg.combo_niveau.findData("high"))
+                self.assertEqual(fen.niveau_contexte, "high")
+                dlg.champ_mots.setText("alpha; bêta")
+                dlg._enregistrer_mots()
+                self.assertTrue(filtre_sensible.detecter("pour alpha")[0])
+                filtre_sensible.regler_mots_prives([])
+                dlg.close()
+            finally:
+                fen.close()
+
+    def test_touche_question_et_raccourcis(self):
+        from PySide6.QtCore import QEvent, Qt
+        from PySide6.QtGui import QKeyEvent
+        from interface import Saisie
+        ouvert = []
+        saisie = Saisie(None, lambda: None, lambda: None, lambda: ouvert.append(True))
+        saisie.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Question, Qt.ShiftModifier, "?"))
+        self.assertEqual(ouvert, [True])
+        saisie.setText("abc")
+        saisie.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Question, Qt.ShiftModifier, "?"))
+        self.assertEqual(ouvert, [True])
+        self.assertIn("?", saisie.text())
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
+            try:
+                cles = [s.key().toString() for s in fen.findChildren(self.gemma_mod.QShortcut)]
+                self.assertIn("Ctrl+L", cles)
+                self.assertIn("Ctrl+Shift+C", cles)
+            finally:
+                fen.close()
+
+
+_SCRIPT_MCP = r'''
+import json, sys
+
+def rep(i, result):
+    print(json.dumps({"jsonrpc": "2.0", "id": i, "result": result}), flush=True)
+
+for ligne in sys.stdin:
+    ligne = ligne.strip()
+    if not ligne:
+        continue
+    try:
+        msg = json.loads(ligne)
+    except ValueError:
+        continue
+    methode = msg.get("method")
+    if methode == "initialize":
+        rep(msg["id"], {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}},
+                        "serverInfo": {"name": "faux", "version": "1"}})
+    elif methode == "tools/list":
+        rep(msg["id"], {"tools": [{"name": "echo", "description": "renvoie le texte"},
+                                   {"name": "cache", "description": "non autorise"}]})
+    elif methode == "tools/call":
+        nom = msg.get("params", {}).get("name")
+        args = msg.get("params", {}).get("arguments", {})
+        if nom == "echo":
+            rep(msg["id"], {"content": [{"type": "text", "text": "echo:" + str(args.get("texte", ""))}],
+                              "isError": False})
+        else:
+            rep(msg["id"], {"content": [{"type": "text", "text": "inconnu"}], "isError": True})
+'''
+
+
+class TestMcpLocal(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        cls.gemma_mod = charger_gemma_module()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = Path(self.tmp.name)
+        self.script = d / "serveur.py"
+        self.script.write_text(_SCRIPT_MCP, encoding="utf-8")
+        self.journal = d / "journal.jsonl"
+        self.serveurs = {"faux": {"commande": sys.executable, "arguments": [str(self.script)],
+                                  "env": {}, "outils": ["echo"]}}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_config_invalide_ignoree(self):
+        d = Path(self.tmp.name)
+        chemin = d / "mcp.json"
+        chemin.write_text(json.dumps({"serveurs": {
+            "a": {"commande": 5},
+            "b": {"commande": "x", "arguments": "non"},
+            "c": {"commande": "python", "outils": "echo"},
+            "ok": {"commande": "python", "arguments": ["s.py"], "actif": True},
+        }}), encoding="utf-8")
+        config = mcp.lire_config(chemin)
+        self.assertEqual(list(config), ["ok"])
+        self.assertEqual(config["ok"]["arguments"], ["s.py"])
+        chemin.write_text("pas du json", encoding="utf-8")
+        self.assertEqual(mcp.lire_config(chemin), {})
+
+    def test_liste_outils_filtre_par_allowlist(self):
+        outils = mcp.lister_outils("faux", self.serveurs, delai=5)
+        self.assertEqual([o["nom"] for o in outils], ["echo"])
+        self.assertEqual(outils[0]["description"], "renvoie le texte")
+
+    def test_appel_exige_accord_et_journalise(self):
+        with self.assertRaises(mcp.ErreurMcp):
+            mcp.appeler_outil("faux", "echo", {"texte": "salut"}, self.serveurs,
+                              consentement=False, chemin_journal=self.journal)
+        self.assertFalse(self.journal.exists())
+        with self.assertRaises(mcp.ErreurMcp):
+            mcp.appeler_outil("faux", "cache", {}, self.serveurs,
+                              consentement=True, chemin_journal=self.journal)
+        self.assertFalse(self.journal.exists())
+        res = mcp.appeler_outil("faux", "echo", {"texte": "salut"}, self.serveurs,
+                                consentement=True, chemin_journal=self.journal, delai=5)
+        self.assertIn("echo:salut", mcp.texte_resultat(res))
+        lignes = self.journal.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lignes), 1)
+        entree = json.loads(lignes[0])
+        self.assertEqual((entree["serveur"], entree["outil"], entree["accord"], entree["ok"]),
+                         ("faux", "echo", True, True))
+
+    def test_serveur_inconnu_et_arguments_invalides(self):
+        with self.assertRaises(mcp.ErreurMcp):
+            mcp.lister_outils("absent", self.serveurs)
+        with self.assertRaises(mcp.ErreurMcp):
+            mcp.appeler_outil("faux", "echo", ["pas", "objet"], self.serveurs,
+                              consentement=True, chemin_journal=self.journal)
+
+    def test_commande_mcp_dans_la_barre(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "serveur.py"
+            script.write_text(_SCRIPT_MCP, encoding="utf-8")
+            config = Path(tmp) / "mcp.json"
+            config.write_text(json.dumps({"serveurs": {"faux": {
+                "commande": "python", "arguments": [str(script)], "outils": ["echo"]}}}),
+                encoding="utf-8")
+            journal = Path(tmp) / "journal.jsonl"
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp)
+            vrais = (mcp.CONFIG, mcp.CHEMIN_JOURNAL)
+            mcp.CONFIG, mcp.CHEMIN_JOURNAL = config, journal
+            try:
+                fen.lancer("SYS", '/mcp faux echo {"texte": "salut"}', True)
+                self.assertEqual(fen.demande_en_attente["type"], "mcp")
+                self.assertTrue(fen.b_voir.isHidden())
+                self.assertEqual((fen.b_confirmer.text(), fen.b_annuler.text()),
+                                 ("Appeler l'outil", "Annuler"))
+                fen.refuser_confirmation()
+                self.assertEqual(fen.statut, "Annulé")
+                self.assertFalse(journal.exists())
+                fen.lancer("SYS", '/mcp faux echo {"texte": "salut"}', True)
+                fen.accepter_confirmation()
+                t = time.time()
+                while fen.statut != "MCP terminé" and time.time() - t < 8:
+                    self.app.processEvents()
+                    time.sleep(0.02)
+                self.assertEqual(fen.statut, "MCP terminé")
+                self.assertIn("echo:salut", fen.recu)
+                self.assertEqual(len(journal.read_text(encoding="utf-8").splitlines()), 1)
+            finally:
+                mcp.CONFIG, mcp.CHEMIN_JOURNAL = vrais
+                fen.close()
+
+
+class TestFiltrePiiLocal(unittest.TestCase):
+    def tearDown(self):
+        filtre_pii.activer(True)
+        filtre_sensible.activer_modele_pii(True)
+
+    def test_desactivation_et_regex_seule(self):
+        filtre_sensible.activer_modele_pii(False)
+        self.assertFalse(filtre_pii.disponible())
+        self.assertEqual(filtre_pii.detecter("Claire Dupont habite Lyon."), [])
+        self.assertFalse(filtre_sensible.detecter("Claire Dupont a appelé.")[0])
+        sensible, raison = filtre_sensible.detecter("écris à jean@example.com")
+        self.assertTrue(sensible)
+        self.assertIn("e-mail", raison)
+
+    def test_modele_local_si_present(self):
+        if not filtre_pii.modele_present():
+            self.skipTest("modele PII local absent (installer_filtre.py)")
+        filtre_sensible.activer_modele_pii(True)
+        self.assertTrue(filtre_pii.disponible())
+        spans = filtre_pii.detecter("Bonjour, Claire Dupont et 12 rue des Lilas à Lyon.")
+        self.assertTrue(any(c == "PERSON_NAME" for _, _, c in spans), spans)
+        sensible, raison = filtre_sensible.detecter("Claire Dupont a appelé.")
+        self.assertTrue(sensible)
+        self.assertIn("donnée personnelle", raison)
+        filtre_sensible.activer_modele_pii(False)
+        self.assertFalse(filtre_sensible.detecter("Claire Dupont a appelé.")[0])
+        filtre_sensible.activer_modele_pii(True)
+        self.assertIn("[masqué]", filtre_sensible.masquer("Bonjour Claire Dupont."))
+        self.assertEqual(filtre_pii.detecter("V"), [])
 
 
 if __name__ == "__main__":

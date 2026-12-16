@@ -1,0 +1,11 @@
+{
+  "serveurs": {
+    "exemple": {
+      "commande": "python",
+      "arguments": ["mon_serveur_mcp.py"],
+      "env": {},
+      "outils": ["outil1"],
+      "actif": true
+    }
+  }
+}

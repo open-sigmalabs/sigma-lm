@@ -201,9 +201,9 @@ class Bouton(QAbstractButton):
 class Saisie(QPlainTextEdit):
     """Champ multiligne : Entree envoie, Maj+Entree va a la ligne."""
 
-    def __init__(self, parent, envoyer, rappeler):
+    def __init__(self, parent, envoyer, rappeler, aide=None):
         super().__init__(parent)
-        self.envoyer, self.rappeler = envoyer, rappeler
+        self.envoyer, self.rappeler, self.aide = envoyer, rappeler, aide
         self.setPlaceholderText("Demande à Gemma")
         self.setFrameShape(QFrame.NoFrame)
         self.setTabChangesFocus(True)
@@ -232,6 +232,8 @@ class Saisie(QPlainTextEdit):
                 self.envoyer()
         elif e.key() == Qt.Key_Up and not self.text():
             self.rappeler()
+        elif e.text() == "?" and not self.text() and self.aide:
+            self.aide()
         else:
             super().keyPressEvent(e)
 

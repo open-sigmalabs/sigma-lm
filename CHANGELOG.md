@@ -3,6 +3,46 @@
 Toutes les évolutions notables de Gemma. Les dates correspondent aux étapes
 réellement enregistrées ; les cycles antérieurs n'ont pas de date fiable.
 
+## [5.3] — 2026-12-16
+
+### Ajouté
+
+- **Filtre de données personnelles renforcé** : le modèle local `Jwuthrich/piily-small`
+  (ONNX int8, 72,9 Mo, 6 langues dont le français, 38 classes par défaut) complète la regex
+  en seconde barrière (`filtre_pii.py`, `piily_onnx.py`). Tout reste sur la machine ;
+  si le modèle ou `onnxruntime`/`tokenizers` manquent, la regex continue seule.
+  Installation par `python installer_filtre.py` (révision figée, SHA-256 vérifié).
+  Option dans Réglages → Confidentialité.
+- **Fenêtre de réglages** en quatre onglets (Modèle et envoi, Confidentialité, Système, MCP)
+  et **aide des raccourcis** (`?` dans le champ vide, ou menu). Menu réorganisé en sections
+  Conversation / Modèle / Web et outils / Système.
+- Raccourcis `Ctrl+L` (champ de saisie) et `Ctrl+Maj+C` (copier la réponse), liste unique
+  dans `raccourcis.py`.
+- **Messages d'erreur lisibles** (`messages_erreur.py`) : une phrase courte, sans trace technique.
+- **MCP local (stdio)** (`mcp.py`, `mcp.exemple.json`) : `/mcp`, `/mcp liste`,
+  `/mcp serveur outil {"argument": "valeur"}`, ou menu « Appeler un outil MCP… ».
+  Chaque appel demande une confirmation explicite ; liste blanche d'outils par serveur ;
+  journal local `mcp_journal.jsonl` (ignoré par git).
+- **Racines n-ièmes** : `racines.py` écrit `⁴√2`, `¹²√(x+1)`, `ⁿ√a` en texte et dans les
+  formules ; l'indice a plus de place dans `formules.py` ; le solveur comprend
+  « racine quatrième/cinquième… de ».
+
+### Corrigé
+
+- Aiguilleur : la notation de complexité `O(n)`, `O(log n)`, `O(n log n)`, `O(n²)`, `O(2^n)`,
+  `Θ(n)` est reconnue comme code complexe ; la parenthèse est échappée dans le motif.
+- Mise à jour : l'archive est vérifiée par **SHA-256** avant toute extraction. La ligne
+  `SHA256: <64 caractères hexadécimaux>` est lue dans le texte de la release ; sans
+  empreinte, ou si elle diffère, la mise à jour est refusée. Ce n'est pas une signature.
+- Mise à jour : un antislash dans un nom de fichier de l'archive est refusé ; le test
+  couvre aussi Windows (entrées construites à la main).
+
+### Modifié
+
+- `requirements.txt` : ajout de `onnxruntime` et `tokenizers`.
+- `.gitignore` : `modele_pii/`, `mcp.json` et `mcp_journal.jsonl`.
+- La suite passe de 87 à **107 tests**.
+
 ## [5.2] — 2026-12-17
 
 ### Ajouté

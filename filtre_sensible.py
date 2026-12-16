@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+import filtre_pii
+
 # Formats qui ne trompent pas : on les repere tels quels.
 MOTIFS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("adresse e-mail", re.compile(r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}")),
@@ -55,6 +57,11 @@ def regler_mots_prives(mots) -> None:
     _MOTS_PRIVES = tuple(sorted(m for m in propres if len(m) >= 2))
 
 
+def activer_modele_pii(actif: bool) -> None:
+    """Active ou desactive le modele local en seconde barriere (regex toujours active)."""
+    filtre_pii.activer(actif)
+
+
 def _plat(texte: str) -> str:
     """Minuscules, sans accents, apostrophes uniformes, espaces simples."""
     norm = unicodedata.normalize("NFD", texte.lower().replace("’", "'"))
@@ -77,6 +84,10 @@ def detecter(texte: str) -> tuple[bool, str]:
     for indice in INDICES:
         if indice in plat:
             return True, f"« {indice} »"
+    spans = filtre_pii.detecter(texte)
+    if spans:
+        _debut, _fin, classe = spans[0]
+        return True, f"donnée personnelle ({filtre_pii.libelle(classe)})"
     return False, ""
 
 
@@ -91,6 +102,9 @@ def masquer(texte: str) -> str:
     for mot in _MOTS_PRIVES:
         texte = re.sub(r"(?<!\w)" + re.escape(mot) + r"(?!\w)", "[mot privé]",
                        texte, flags=re.I)
+    spans = filtre_pii.detecter(texte)
+    for debut, fin, _classe in sorted(spans, reverse=True):
+        texte = texte[:debut] + "[masqué]" + texte[fin:]
     return texte
 
 

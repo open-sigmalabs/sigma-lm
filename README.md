@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/Simonc44/gemma/actions/workflows/ci.yml"><img src="https://github.com/Simonc44/gemma/actions/workflows/ci.yml/badge.svg?branch=main" alt="État de la CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue.svg" alt="Licence MIT"></a>
-  <img src="https://img.shields.io/badge/version-5.2-success.svg" alt="Version 5.2">
+  <img src="https://img.shields.io/badge/version-5.3-success.svg" alt="Version 5.3">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6.svg" alt="Windows 10 et 11">
   <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
 </p>
@@ -52,8 +52,17 @@ dépendances et pose un raccourci « Gemma » sur le Bureau. À la main :
 py -3.12 -m pip install -r requirements.txt
 ```
 
-Dépendances : PySide6, pygments, ddgs, sympy, numpy, psutil, cryptography
-(voir `requirements.txt`).
+Dépendances : PySide6, pygments, ddgs, sympy, numpy, psutil, cryptography,
+onnxruntime, tokenizers (voir `requirements.txt`).
+
+Pour le filtre de données personnelles renforcé (facultatif, ~73 Mo) :
+
+```bat
+python installer_filtre.py
+```
+
+Il télécharge le modèle `Jwuthrich/piily-small` (révision figée, SHA-256 vérifié) dans
+`modele_pii/`, ignoré par git. Sans ce dossier, la regex du filtre reste seule.
 
 ### Lancement
 
@@ -64,16 +73,25 @@ pythonw gemma.pyw
 - `pythonw gemma.pyw --no-splash` : sans l'écran de démarrage.
 - La barre se bascule avec `Ctrl+Alt+G` ; une icône reste dans la zone de notification.
 - Une seule instance tourne à la fois : relancer le raccourci ramène la fenêtre au premier plan.
-- Démarrage automatique : menu → « Démarrage auto ».
+- Démarrage automatique : menu → Système → « Lancer au démarrage de Windows ».
+- Réglages : menu → « Réglages… » (ou `?` dans le champ vide pour l'aide des raccourcis).
 - Sans interface : `ia.py "ta question"` (ou `ia.cmd`).
 
 ## Ce qu'il sait faire
 
 - **Répondre en local.** Le petit modèle tourne sur la machine. Les salutations,
   les demandes simples et tout ce qui contient une donnée personnelle restent à la maison.
+- **Filtre local renforcé.** Une regex repère e-mail, IBAN, téléphone, adresse, date de
+  naissance et clés d'API. Un modèle ONNX local (`piily-small`) complète la détection des
+  noms, adresses et numéros sans format, hors ligne. La question reste locale si l'un des
+  deux signale une donnée personnelle.
+- **Outils MCP locaux.** Un serveur MCP défini dans `mcp.json` peut être appelé en local
+  (stdio) par `/mcp`, après confirmation explicite et dans la limite de la liste blanche
+  d'outils. Chaque appel est noté dans `mcp_journal.jsonl`.
 - **Calculer juste.** Arithmétique, factorisation, algèbre, matrices, statistiques,
   intégrales, dérivées, limites, suites, équations et systèmes passent par SymPy,
-  dans un processus séparé (plafond 15 s, interruption par `Échap`).
+  dans un processus séparé (plafond 15 s, interruption par `Échap`). Les racines n-ièmes
+  s'affichent `⁴√2` dans le texte et dessinées avec leur indice.
 - **Vérifier ses réponses.** Toute égalité `a op b = c` citée dans une réponse libre
   est recalculée ; une erreur est signalée et corrigée à l'écran.
 - **Chercher sur le web.** DuckDuckGo, avec repli Wikipédia, résultats datés et sourcés.
@@ -94,24 +112,35 @@ pythonw gemma.pyw
 |---|---|
 | `Ctrl+Alt+G` | montrer ou masquer la barre |
 | `Ctrl+Maj+S` | capturer une zone de l'écran pour la joindre |
+| `Ctrl+L` | mettre le curseur dans le champ de saisie |
+| `Ctrl+Maj+C` | copier la dernière réponse |
 | `Entrée` | envoyer |
+| `Maj+Entrée` | aller à la ligne |
 | `Échap` | arrêter la génération ou interrompre un calcul |
+| `?` (champ vide) | ouvrir l'aide des raccourcis |
+| `Ctrl+N` | nouvelle discussion |
+| `↑` (champ vide) | rappeler la dernière question |
 | `/web ta question` | forcer une recherche web |
 | `/local ta question` | forcer le modèle local |
+| `/mcp liste` | lister les outils MCP locaux |
+| `/mcp serveur outil {"clé": "valeur"}` | proposer un appel MCP (confirmation obligatoire) |
 | « Étapes » | déplier le détail d'une réponse de maths |
 
 - « 100 euros en dollars » : taux de référence réel, jamais deviné.
 - « restaurants près de Clisson » : recherche sur la carte.
-- Le menu propose : joindre une image, recherche web (auto / toujours / jamais),
-  niveau de contexte en ligne (Small / Medium / High) et notes, choix du modèle NVIDIA,
-  clé, diagnostics, démarrage auto, actions rapides, export Markdown.
+- Le menu est organisé en sections : Conversation (image, capture, export, aide), Modèle
+  (local, en ligne, contexte, mots privés, Réglages), Web et outils (MCP local), Système
+  (démarrage, mises à jour, clé NVIDIA, diagnostics).
+- La fenêtre **Réglages** regroupe le modèle, l'envoi en ligne, les mots privés, la clé
+  NVIDIA, le filtre PII local, le démarrage, les mises à jour et l'onglet MCP.
 
 ## Comment il choisit qui répond
 
 1. **Les outils exacts d'abord** : applications, maths, cartes, taux, texte.
-2. **Le filtre de données personnelles** : e-mail, IBAN, téléphone, carte bancaire,
-   adresse, code postal, date de naissance, clé d'API. Si une donnée est détectée,
-   la question reste en local, à trois endroits du parcours.
+2. **Le filtre de données personnelles** : une regex (e-mail, IBAN, téléphone, carte
+   bancaire, adresse, code postal, date de naissance, clé d'API) puis, s'il est installé,
+   le modèle local `piily-small` (noms, adresses, numéros sans format). Si l'un des deux
+   détecte une donnée, la question reste en local, à trois endroits du parcours.
 3. **Une question simple** (salutation, remerciement, bavardage) : le local répond.
 4. **Sinon, le réglage « Modèle en ligne »** :
    - *Automatique* (défaut) : un grand modèle NVIDIA répond ;
@@ -137,8 +166,14 @@ Même en mode automatique, un avis est montré au premier envoi.
 - Les extraits web envoyés au grand modèle sont masqués et présentés comme des données non fiables.
 - NVIDIA (essai) enregistre les échanges : n'y mets rien de personnel.
 - La clé API est stockée chiffrée (préfixe `pq:`), jamais en clair sur le disque.
-- Les mises à jour ne sont pas signées : la confiance repose sur le compte GitHub
-  `Simonc44`.
+- Une mise à jour n'est installée que si son empreinte SHA-256 correspond à celle
+  écrite dans la release (ligne `SHA256: …`). Ce n'est pas une signature : la confiance
+  repose toujours sur le compte GitHub `Simonc44`.
+- Les outils MCP s'exécutent dans des processus locaux ; Gemma n'appelle un outil
+  qu'après ton clic de confirmation. Leur sortie reste locale et n'entre pas dans
+  l'historique envoyé en ligne.
+- Le filtre PII par modèle est heuristique : il peut manquer une donnée ou signaler
+  un nom public. Il reste facultatif et ne remplace pas les bons réflexes.
 
 **Signaler une faille : ne pas ouvrir d'issue publique.** Utilise le formulaire privé
 de GitHub décrit dans [SECURITY.md](SECURITY.md) :
@@ -154,8 +189,12 @@ https://github.com/Simonc44/gemma/security/advisories/new
   de la barre sont acceptés.
 - La recherche web prend 1,5 à 4 s et ne vérifie pas le contenu des pages.
 - `installer.bat` suppose Python 3.12 et LM Studio déjà installés.
-- Le rendu des racines est limité aux racines carrées et cubiques
-  (`x^4 - 2` affiche encore `2^(1/4)`).
+- Les serveurs MCP distants (HTTPS) ne sont pas encore gérés : seuls les serveurs
+  locaux en stdio le sont.
+- Le filtre PII par modèle n'est pas fourni dans le dépôt : il faut lancer
+  `python installer_filtre.py` (ou prévoir `onnxruntime` et `tokenizers`).
+- Les racines d'un exposant non entier (`x^(2/3)`) s'affichent encore avec une
+  puissance fractionnaire.
 
 ## Architecture
 
@@ -164,7 +203,9 @@ https://github.com/Simonc44/gemma/security/advisories/new
 | `gemma.pyw` | fenêtre, déroulé d'une question, historique |
 | `routage.py` | aiguillage unique : outil local ou modèle |
 | `en_ligne.py` | local, demande ou cloud (fonctions pures, testables) |
-| `fenetre_cloud.py`, `fenetre_reglages.py`, `fenetre_maj.py` | envoi NVIDIA ; menu, clé, statut ; mise à jour |
+| `fenetre_cloud.py`, `fenetre_reglages.py`, `fenetre_maj.py`, `fenetre_dialogue.py` | envoi NVIDIA ; menu et clé ; mise à jour ; fenêtres Réglages, Aide, MCP |
+| `raccourcis.py`, `messages_erreur.py` | liste unique des raccourcis ; phrases d'erreur lisibles |
+| `mcp.py`, `mcp.exemple.json` | client MCP local stdio, accord obligatoire, journal |
 | `interface.py`, `config.py`, `theme.py` | styles, petits widgets, réglages fixes, thème clair/sombre |
 | `devises.py`, `capture.py`, `apercu.py`, `etapes.py`, `en_fond.py` | taux, capture, aperçu, détail replié, appels en arrière-plan |
 | `routeur_nim.py` | client NVIDIA NIM, choix des modèles, quota 40/min |
@@ -172,11 +213,11 @@ https://github.com/Simonc44/gemma/security/advisories/new
 | `maths_numworks.py` + `maths_base/algebre/analyse/donnees.py` | solveurs exacts |
 | `calcul.py` | calculs dans un processus séparé |
 | `verificateur.py` | recalcul des égalités citées, alertes anti-invention |
-| `filtre_sensible.py` | détection des données personnelles, épuration de l'historique |
+| `filtre_sensible.py`, `filtre_pii.py`, `piily_onnx.py`, `installer_filtre.py` | détection des données personnelles (regex + modèle local optionnel), épuration de l'historique, installation vérifiée du modèle |
 | `securite.py` | enveloppe post-quantique de la clé, neutralisation des blocs |
 | `memoire_obsidian.py` | notes Markdown, vecteurs, reprise de contexte |
 | `web.py`, `cartes.py`, `outils.py`, `apps_controle.py`, `problemes_texte.py` | recherche, outils locaux déterministes |
-| `formules.py`, `markdown_vue.py` | formules au QPainter, rendu Markdown |
+| `formules.py`, `markdown_vue.py`, `racines.py` | formules au QPainter, rendu Markdown, écriture des racines n-ièmes |
 | `demarrage.py`, `verif_windows.py` | écran de démarrage, vérifications Windows |
 | `mise_a_jour.py`, `export_md.py`, `ia.py` | mise à jour GitHub, export, ligne de commande |
 | `tests_assistant.py`, `tests_corpus.tsv` | suite de tests et corpus de phrases |
@@ -187,8 +228,9 @@ https://github.com/Simonc44/gemma/security/advisories/new
 py -3.12 -m unittest tests_assistant
 ```
 
-La suite compte **87 tests** : solveurs, sécurité, filtre, routage, quota, vision,
-recherche web, niveaux de contexte, historique, démarrage, rendu hors écran et mise à jour.
+La suite compte **107 tests** : solveurs, racines n-ièmes, sécurité, filtre (regex et
+modèle local simulé ou réel), MCP local, ergonomie, routage, quota, vision, recherche web,
+niveaux de contexte, historique, démarrage, rendu hors écran et mise à jour.
 
 Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compile tous les
 fichiers et lance la suite sur `windows-latest` à chaque `push` sur `main` et à
@@ -202,10 +244,18 @@ Gemma interroge `api.github.com` (dépôt `DEPOT_GITHUB` dans `config.py`) : une
 plus récente que `VERSION` fait apparaître un bouton « Mettre à jour ». Le téléchargement
 n'accepte que les hôtes GitHub en HTTPS, refuse les chemins piégés et une archive sans
 `gemma.pyw`, et garde l'ancienne version dans `.sauvegarde/`. Tes notes (`Memoire/`),
-ta clé (`.env`) et ton environnement (`.venv`) ne sont jamais touchés. Il n'y a pas de
-signature : la confiance repose sur ton compte GitHub.
+ta clé (`.env`) et ton environnement (`.venv`) ne sont jamais touchés.
 
-Pour publier, crée une *release* dont l'étiquette (ex. `v5.2`) est supérieure à `VERSION`.
+**Empreinte SHA-256.** Gemma lit le texte de la release et cherche une ligne
+`SHA256: <64 caractères hexadécimaux>`. Elle calcule le SHA-256 de l'archive téléchargée.
+Si la ligne manque ou si l'empreinte diffère, la mise à jour est refusée, avant toute
+extraction : rien n'est modifié. Ce n'est pas une signature : si le compte GitHub est
+piraté, l'attaquant peut aussi changer la ligne.
+
+Pour publier, crée une *release* dont l'étiquette (ex. `v5.3`) est supérieure à `VERSION`,
+puis ajoute dans son texte la ligne `SHA256: …`. L'archive que Gemma télécharge est le
+`zipball` généré par GitHub pour cette étiquette ; calcule son empreinte avec
+`certutil -hashfile archive.zip SHA256` (ou `sha256sum archive.zip`).
 Versions publiées : https://github.com/Simonc44/gemma/releases
 
 ## Aide et contribution
@@ -227,5 +277,7 @@ Le code est sous licence **MIT** (voir [LICENSE](LICENSE)).
 
 - `fonts/` : police fournie avec son propre `OFL.txt` — cette licence s'applique à la police, pas au code.
 - `assets/leaflet.*` : Leaflet, licence BSD-2-Clause.
+- `piily_onnx.py` : module du modèle `Jwuthrich/piily-small` (Apache-2.0), voir
+  `LICENSE-PIILY.txt`. Le modèle n'est pas versionné dans le dépôt.
 - PySide6 (LGPL), SymPy (BSD), cryptography (Apache-2.0 / BSD), numpy (BSD),
-  psutil (BSD), Pygments (BSD), ddgs (MIT).
+  psutil (BSD), Pygments (BSD), ddgs (MIT), onnxruntime (MIT), tokenizers (Apache-2.0).

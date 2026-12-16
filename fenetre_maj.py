@@ -54,6 +54,15 @@ class MiseAJour:
             from PySide6.QtCore import QTimer
             QTimer.singleShot(60000, lambda: self._proposer_maj(False))
             return
+        if not info.get("sha256"):
+            texte = (f"### Mise à jour disponible : {info['version']}\n\n"
+                     "Cette release n'annonce pas d'empreinte `SHA256: …`."
+                     " Gemma refuse de l'installer : demande à l'auteur de publier "
+                     "l'empreinte de l'archive dans le texte de la release.")
+            self.demande_en_attente = None
+            self.recu = texte
+            self.afficher(texte, DOUX, statut="Mise à jour sans empreinte")
+            return
         notes = (f"\n\n{securite.neutraliser_blocs(info['notes'])}"
                  if info.get("notes") else "")
         texte = (f"### Mise à jour disponible : {info['version']}\n\n"

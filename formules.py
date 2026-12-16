@@ -112,7 +112,7 @@ class Accent(Boite):
 class Racine(Boite):
     def __init__(self, contenu, taille, indice=None):
         self.contenu, self.indice = contenu, indice
-        self.crochet = taille * 0.62 + (indice.l * 0.6 if indice else 0)
+        self.crochet = taille * 0.62 + (indice.l * 0.9 if indice else 0)
         self.e = max(1.0, taille / 14)
         self.l = self.crochet + contenu.l + taille * 0.16
         self.h = contenu.h + 5

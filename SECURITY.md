@@ -6,8 +6,8 @@ Seule la dernière version publiée reçoit des correctifs de sécurité.
 
 | Version | Prise en charge |
 |---|---|
-| 5.2.x (dernière version) | Oui |
-| Plus ancienne que 5.2 | Non |
+| 5.3.x (dernière version) | Oui |
+| Plus ancienne que 5.3 | Non |
 
 ## Signaler une vulnérabilité
 
@@ -44,11 +44,13 @@ l'avis publié, sauf demande contraire.
 Sont dans le périmètre :
 
 - le stockage de la clé API NVIDIA (`securite.py`) et son enveloppe ;
-- le filtre de données personnelles (`filtre_sensible.py`) et tout contournement
-  qui envoie une donnée personnelle vers un service en ligne ;
+- le filtre de données personnelles (`filtre_sensible.py`, `filtre_pii.py`) et tout
+  contournement qui envoie une donnée personnelle vers un service en ligne ;
+- le client MCP local (`mcp.py`) : commandes lancées, accord obligatoire, liste blanche
+  d'outils, journal ;
 - l'envoi de données vers NVIDIA ou la recherche web sans action de l'utilisateur ;
 - la mise à jour automatique (`mise_a_jour.py`) : hôtes autorisés, chemins,
-  archives, remplacement de fichiers ;
+  archives, empreinte SHA-256, remplacement de fichiers ;
 - l'exécution de code ou de commandes locales (calculs, contrôle d'applications,
   capture d'écran, presse-papiers) ;
 - l'affichage de contenu non fiable (Markdown, réponses web) et l'injection de
@@ -74,22 +76,30 @@ Ces points sont des choix de conception, pas des failles :
   un modèle NVIDIA. Le filtre est heuristique : il peut manquer une donnée.
 - NVIDIA (essai) conserve les échanges envoyés. Le mode « Jamais » et `/local`
   gardent tout en local.
-- Les mises à jour ne sont pas signées : la confiance repose sur le compte GitHub
-  `Simonc44`.
+- Les mises à jour ne sont pas signées : une empreinte SHA-256 lue dans la release est
+  vérifiée avant extraction, mais la confiance repose sur le compte GitHub `Simonc44`.
+- Le modèle local `piily-small` est heuristique : il peut manquer une donnée ou signaler
+  un nom public. S'il est absent, la regex reste seule.
+- Les appels MCP lancent un processus local choisi par l'utilisateur, après confirmation
+  explicite. L'utilisateur est responsable des commandes qu'il configure dans `mcp.json`.
 - Le modèle local et les notes restent sur la machine ; `Memoire/` et `.env` ne
   sont jamais versionnés.
 
 ## Mesures déjà en place
 
 - Filtre de données personnelles à trois points du parcours, épuration de
-  l'historique avant envoi (`filtre_sensible.epurer`).
+  l'historique avant envoi (`filtre_sensible.epurer`) : regex puis modèle ONNX local
+  facultatif (`piily-small`, révision figée, SHA-256 vérifié par `installer_filtre.py`).
 - Clé API stockée chiffrée : ML-KEM-1024 (FIPS 203), HKDF-SHA256, AES-256-GCM,
   clé ML-KEM scellée par DPAPI, préfixe `pq:`.
 - Mise à jour limitée à HTTPS vers les hôtes GitHub, archive refusée sans
-  `gemma.pyw`, sauvegarde dans `.sauvegarde/`.
+  `gemma.pyw` ou sans empreinte SHA-256 valide, sauvegarde dans `.sauvegarde/`.
+- MCP local en stdio : aucun serveur lancé au démarrage, accord explicite avant chaque
+  appel, liste blanche d'outils par serveur, journal local `mcp_journal.jsonl`.
 - Calculs dans un processus séparé, plafond de 15 s.
-- `.gitignore` exclut `.env`, `Memoire/`, `.venv/`, `.sauvegarde/` et les logs.
-- Suite de tests (73 tests) lancée par la CI GitHub à chaque envoi sur `main`.
+- `.gitignore` exclut `.env`, `Memoire/`, `.venv/`, `.sauvegarde/`, `modele_pii/`,
+  `mcp.json`, `mcp_journal.jsonl` et les logs.
+- Suite de tests (107 tests) lancée par la CI GitHub à chaque envoi sur `main`.
 
 ## Bonnes pratiques pour l'utilisateur
 

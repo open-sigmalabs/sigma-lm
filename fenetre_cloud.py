@@ -124,6 +124,10 @@ class Cloud:
             self.recu = res.message
             self.fini()
             return
+        if attente.get("type") == "mcp":
+            self.demande_en_attente = None
+            self.executer_mcp_confirme(attente)
+            return
         self.accepter_cloud()
 
     def refuser_confirmation(self):
@@ -136,6 +140,10 @@ class Cloud:
         if attente.get("type") == "app_fermeture":
             self.demande_en_attente = None
             self.afficher("Fermeture annulée.", DOUX, statut="Annulé")
+            return
+        if attente.get("type") == "mcp":
+            self.demande_en_attente = None
+            self.afficher("Appel MCP annulé.", DOUX, statut="Annulé")
             return
         self.refuser_cloud()
 

@@ -66,6 +66,14 @@ _MOTIFS_CODE = (
     r"=>|\{\s*$|\}\s*(?:else|catch)?",
 )
 
+# Notation asymptotique : O(n), O(log n), O(n log n), O(n²), O(2^n), Θ(n)...
+# Les parentheses sont echappees (o\(n) : non echappee, « o(n » serait un groupe.
+_MOTIF_COMPLEXITE_ALGO = re.compile(
+    r"(?<![A-Za-z0-9_])[OoΘθΩω]\s*\(\s*"
+    r"(?:1|[nmk]|log\s*[nmk]|[nmk]\s*log\s*[nmk]|[nmk]\s*(?:\^|\*\*)?\s*[2-9²³]"
+    r"|2\s*\^\s*[nmk]|[nmk]!)\s*\)"
+)
+
 _MOTS_CLES_CODE_AVANCE = (
     "architecture",
     "refactor",
@@ -146,6 +154,11 @@ def detecter_complexite(texte: str, contexte_action: str | None = None) -> Analy
     if nb_lignes >= 12 and hits_syntaxe >= 1:
         score_code += 3
         raisons_code.append(f"{nb_lignes} lignes de code")
+
+    notation = _MOTIF_COMPLEXITE_ALGO.search(contenu)
+    if notation:
+        score_code += 4
+        raisons_code.append(f"complexité algorithmique ({notation.group(0).strip()})")
 
     hits_avance = [k for k in _MOTS_CLES_CODE_AVANCE if k in c_s]
     if hits_avance and (hits_syntaxe >= 1 or blocs_fences or nb_cars >= 180):

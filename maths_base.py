@@ -1,6 +1,8 @@
 """Socle des solveurs : lecture des expressions, mise en forme, graphiques."""
 from __future__ import annotations
 
+import racines
+
 import json
 import math
 import numpy as np
@@ -166,7 +168,7 @@ def _fmt_sympy(expr: Any) -> str:
 
 
 def _fmt_exact_et_approx(expr: sp.Expr) -> str:
-    exact = _fmt_sympy(expr)
+    exact = racines.vers_texte(_fmt_sympy(expr))
     try:
         val = complex(sp.N(expr, 12))
         if abs(val.imag) < 1e-10:
@@ -295,7 +297,7 @@ def _aff(tex: str) -> str:
 
 def _math(expr: Any) -> str:
     """Valeur en ligne : exacte, suivie de l'arrondi quand il diffère."""
-    exact = _fmt_sympy(expr)
+    exact = racines.vers_texte(_fmt_sympy(expr))
     try:
         val = complex(sp.N(expr, 12))
         if abs(val.imag) < 1e-10:

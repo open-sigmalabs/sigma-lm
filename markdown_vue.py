@@ -30,6 +30,8 @@ except ImportError:
     PYGMENTS = False
 
 from formules import BlocFormule
+
+import racines
 from theme import SOMBRE, c
 
 TEXTE = c("#1f1f1f")
@@ -333,14 +335,14 @@ def _traduire_math(expr: str) -> str:
     s = s.replace(r"\dfrac", r"\frac").replace(r"\tfrac", r"\frac")
     s = re.sub(
         r"\\sqrt\s*\[\s*([^\]]*)\s*\]\s*\{([^{}]*)\}",
-        lambda m: ("" if m.group(1).strip() in ("", "2") else m.group(1).strip()) + "√(" + m.group(2) + ")",
+        lambda m: racines.racine_texte(m.group(1), racines.vers_texte(m.group(2))),
         s,
     )
     for cmd, sym in sorted(_LATEX_SYMBOLES.items(), key=lambda kv: -len(kv[0])):
         s = s.replace(cmd, sym)
     s = re.sub(r"\blim_\{([^{}]*)\}", lambda m: "lim(" + m.group(1) + ")", s)
     s = _remplacer_cmd_2args(s, r"\frac", lambda a, b: f"{_paren_si_compose(a)}/{_paren_si_compose(b)}")
-    s = _remplacer_cmd_1arg(s, r"\sqrt", lambda a: f"√({a})" if len(a) > 1 and not a.isalnum() else f"√{a}")
+    s = _remplacer_cmd_1arg(s, r"\sqrt", lambda a: racines.racine_texte("", a))
     s = _remplacer_cmd_1arg(s, r"\bar", lambda a: f"{a}̄")
     s = _remplacer_cmd_1arg(s, r"\overline", lambda a: f"{a}̄")
     s = _remplacer_cmd_1arg(s, r"\vec", lambda a: a)
@@ -365,6 +367,7 @@ def _traduire_math(expr: str) -> str:
 
     s = re.sub(r"\^(?:\{([^}]+)\}|([0-9nT]))", _sup, s)
     s = re.sub(r"_(?:\{([^}]+)\}|([0-9nijk]))", _sub, s)
+    s = racines.vers_texte(s)
     s = s.replace("{", "").replace("}", "")
     return " ".join(s.split())
 

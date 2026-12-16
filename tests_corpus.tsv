@@ -100,3 +100,9 @@ modele	La durée de vie d'une batterie
 modele	Combien de temps pour apprendre le piano ?
 modele	Quelle est la distance entre la théorie et la pratique ?
 modele	situe cet événement dans l'histoire
+modele	Quelle est la complexité en O(n) de ce tri ?
+modele	Pourquoi cet algorithme est en O(log n) ?
+modele	trie en O(n log n)
+modele	explique O(n^2) simplement
+modele	peut-on faire mieux que O(n²) ?
+modele	complexité O(1) ou O(n) ?

@@ -28,6 +28,11 @@ Memoire/
 *.pem
 *.key
 
+# Modele de filtre PII local (gros binaires) et MCP local
+modele_pii/
+mcp.json
+mcp_journal.jsonl
+
 # Journaux et fichiers temporaires
 *.log
 lancement.err

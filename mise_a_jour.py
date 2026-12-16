@@ -12,6 +12,8 @@ Rien ne s'installe sans clic. Garanties (verifiees par les tests, hors Windows r
 from __future__ import annotations
 
 import datetime
+import hashlib
+import hmac
 import io
 import json
 import os
@@ -90,6 +92,33 @@ def _etiquette(tag) -> str:
     return tag
 
 
+_LIGNE_EMPREINTE = re.compile(r"^[ \t]*SHA256[ \t]*:[ \t]*([0-9a-fA-F]{64})[ \t]*$",
+                              re.IGNORECASE | re.MULTILINE)
+
+
+def empreinte_publiee(texte: str) -> str:
+    """Empreinte SHA-256 annoncee dans le texte de la release, en minuscules.
+
+    Cherche une ligne `SHA256: <64 caracteres hexadecimaux>`. Rend "" si la ligne
+    manque, ou si le texte en donne plusieurs differentes (ambigu : on ne choisit pas).
+    """
+    trouvees = {m.group(1).lower() for m in _LIGNE_EMPREINTE.finditer(texte or "")}
+    return trouvees.pop() if len(trouvees) == 1 else ""
+
+
+def verifier_empreinte(octets: bytes, attendue: str) -> None:
+    """Refuse l'archive si son SHA-256 n'est pas celui annonce par la release."""
+    if not re.fullmatch(r"[0-9a-f]{64}", attendue or ""):
+        raise ErreurMiseAJour(
+            "la release ne donne pas d'empreinte (ligne « SHA256: … » absente) : "
+            "mise à jour refusée")
+    obtenue = hashlib.sha256(octets).hexdigest()
+    if not hmac.compare_digest(obtenue, attendue):
+        raise ErreurMiseAJour(
+            "l'empreinte SHA-256 de l'archive ne correspond pas à celle de la release : "
+            "mise à jour refusée")
+
+
 def lire_derniere(depot: str, timeout: float = 6.0) -> dict | None:
     """Derniere version publiee (release, sinon tag) ; None si le depot n'en a pas."""
     if not _DEPOT.fullmatch(depot or ""):
@@ -98,8 +127,9 @@ def lire_derniere(depot: str, timeout: float = 6.0) -> dict | None:
     try:
         d = _json(base + "/releases/latest", timeout)
         version = _etiquette(d.get("tag_name"))
+        corps = str(d.get("body") or "").strip()
         return {"version": version, "titre": str(d.get("name") or version)[:80],
-                "notes": str(d.get("body") or "").strip()[:1500],
+                "notes": corps[:1500], "sha256": empreinte_publiee(corps),
                 "page": str(d.get("html_url", "")), "zip": str(d["zipball_url"])}
     except urllib.error.HTTPError as err:
         if err.code != 404:
@@ -109,7 +139,7 @@ def lire_derniere(depot: str, timeout: float = 6.0) -> dict | None:
     if not valides:
         return None
     t = max(valides, key=lambda x: numeros(x["name"]))
-    return {"version": t["name"], "titre": t["name"], "notes": "",
+    return {"version": t["name"], "titre": t["name"], "notes": "", "sha256": "",
             "page": f"https://github.com/{depot}/releases/tag/{t['name']}",
             "zip": str(t["zipball_url"])}
 
@@ -138,7 +168,7 @@ def telecharger(url: str, timeout: float = 60.0) -> bytes:
 # ----------------------------------------------------------------- archive
 def _nom_sain(partie: str) -> bool:
     """Refuse ce que Windows interprete autrement que prevu."""
-    if not partie or ":" in partie or partie.endswith((".", " ")):
+    if not partie or ":" in partie or "\\" in partie or partie.endswith((".", " ")):
         return False
     if re.search(r"~\d", partie) or any(ord(c) < 32 for c in partie):
         return False
@@ -302,6 +332,11 @@ def installer(info: dict, dossier: Path, telecharger_fn=None, remplacer=_remplac
     telecharger_fn = telecharger_fn or telecharger  # resolu a l'appel (substituable en test)
     dossier = Path(dossier)
     sauvegarde = dossier / ".sauvegarde" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    resultat = appliquer(telecharger_fn(info["zip"]), dossier, sauvegarde, remplacer)
+    attendue = str(info.get("sha256") or "").lower()
+    if not attendue:  # empreinte absente : on ne telecharge meme pas
+        verifier_empreinte(b"", attendue)
+    octets = telecharger_fn(info["zip"])
+    verifier_empreinte(octets, attendue)  # avant toute lecture de l'archive
+    resultat = appliquer(octets, dossier, sauvegarde, remplacer)
     resultat["version"] = info["version"]
     return resultat

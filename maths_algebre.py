@@ -1,6 +1,8 @@
 """Arithmetique, factorisation, calcul algebrique, equations et systemes."""
 from __future__ import annotations
 
+import racines
+
 import math
 import re
 import sympy as sp
@@ -47,6 +49,23 @@ def _est_mot_cubique(mot: str) -> bool:
     return bool(_MOT_CUBIQUE.fullmatch(_sans_accents(mot).lower()))
 
 
+_ORDRES = {"quatrieme": 4, "cinquieme": 5, "sixieme": 6, "septieme": 7,
+           "huitieme": 8, "neuvieme": 9, "dixieme": 10, "onzieme": 11,
+           "douzieme": 12}
+
+
+def _indice_ordinal(mot: str) -> int | None:
+    """« quatrieme », « 4eme », « 4e » -> 4 (ou None si ce n'est pas un indice)."""
+    m = _sans_accents(mot).lower()
+    if m in _ORDRES:
+        return _ORDRES[m]
+    if re.fullmatch(r"\d{1,2}(?:e|eme|ieme)", m):
+        n = int(re.match(r"\d+", m).group(0))
+        if 2 <= n <= 20:
+            return n
+    return None
+
+
 def _evaluer_simple(brut: str):
     """Evalue une petite expression ecrite en francais. Retourne (valeur, texte)."""
     t = brut.strip().rstrip(" ?.=").strip().lower()
@@ -59,11 +78,13 @@ def _evaluer_simple(brut: str):
         if m:
             # le mot qui suit decide : « cubique » ou « carree » (mal ecrit compris)
             mots = m.group(1).split()
-            cubique = False
+            indice = 2
             if mots and _est_mot_cubique(mots[0]):
-                cubique, mots = True, mots[1:]
+                indice, mots = 3, mots[1:]
             elif mots and _est_mot_carre(mots[0]):
                 mots = mots[1:]
+            elif mots and _indice_ordinal(mots[0]):
+                indice, mots = _indice_ordinal(mots[0]), mots[1:]
             if mots and _sans_accents(mots[0]) in ("de", "d", "du"):
                 mots = mots[1:]
             corps = " ".join(mots).strip()
@@ -72,9 +93,9 @@ def _evaluer_simple(brut: str):
             e = parser_expression(corps)
             if e.is_number:
                 e = sp.nsimplify(e)  # 0,25 devient 1/4 : la racine reste exacte
-            if cubique:
-                return sp.cbrt(e), "(%s)^{1/3}" % _fmt_sympy(e)
-            return sp.sqrt(e), "\\sqrt{%s}" % _fmt_sympy(e)
+            if indice == 2:
+                return sp.sqrt(e), "\\sqrt{%s}" % _fmt_sympy(e)
+            return sp.Pow(e, sp.Rational(1, indice)), "\\sqrt[%d]{%s}" % (indice, _fmt_sympy(e))
         m = re.fullmatch(r"(?:log(?:arithme)?(?:\s+decimal)?|log10)\s*(?:de\s+)?(.+)", t)
         if m:
             e = parser_expression(m.group(1))
@@ -108,6 +129,13 @@ def _evaluer_simple(brut: str):
 def _methode_valeur(texte: str) -> str:
     """Phrase de méthode adaptée au type de calcul exact."""
     t = texte.lower()
+    m = re.search(r"\\sqrt\[(\d+)\]", t)
+    if m:
+        n = int(m.group(1))
+        return (
+            f"On cherche le nombre dont la puissance {n} vaut la quantité donnée "
+            f"(racine {n}-ième)."
+        )
     if "sqrt" in t:
         return (
             "On utilise la définition de la racine carrée : $\\sqrt{a}$ est le nombre "
@@ -676,6 +704,7 @@ def _texte_produit(expr: Any) -> str:
     brut = re.sub(r"(\d+)\*\*\(2/3\)", lambda m: f"∛{int(m.group(1)) ** 2}", brut)
     brut = brut.replace("**", "^").replace("oo", "∞")
     brut = re.sub(r"sqrt\(([^()]+)\)", r"√\1", brut)
+    brut = racines.vers_texte(brut)
     return re.sub(r"(?<=[)\w])\s*\*\s*(?=[(\w])", " ", brut)
 
 

@@ -21,6 +21,8 @@ import en_fond
 import en_ligne
 import export_md
 import filtre_sensible
+import mcp
+import messages_erreur
 import routeur_nim
 import securite
 from config import (
@@ -30,6 +32,7 @@ from config import (
 from interface import (
     DOSSIER,
     DOUX,
+    ROUGE,
     arrondir,
 )
 from theme import (
@@ -80,6 +83,70 @@ def regler_demarrage(actif):
 class Reglages:
     """Menu, cle API, statut et diagnostics de la fenetre."""
 
+    def _section(self, menu, titre):
+        if menu.actions():
+            menu.addSeparator()
+        action = menu.addAction(titre)
+        action.setEnabled(False)
+
+    def ouvrir_reglages(self):
+        from fenetre_dialogue import DialogueReglages
+        self._dialogue_reglages = DialogueReglages(self)
+        self._dialogue_reglages.show()
+        self._dialogue_reglages.raise_()
+
+    def afficher_raccourcis(self):
+        from fenetre_dialogue import DialogueAide
+        self._dialogue_aide = DialogueAide(self)
+        self._dialogue_aide.show()
+        self._dialogue_aide.raise_()
+
+    def ouvrir_mcp(self):
+        from fenetre_dialogue import DialogueMcp
+        self._dialogue_mcp = DialogueMcp(self)
+        self._dialogue_mcp.show()
+        self._dialogue_mcp.raise_()
+
+    def basculer_filtre_pii(self, actif):
+        self.reglages.setValue("filtre_pii", bool(actif))
+        filtre_sensible.activer_modele_pii(bool(actif))
+
+    def proposer_appel_mcp(self, serveur, outil, arguments):
+        if self.busy:
+            return
+        apercu = json.dumps(arguments, ensure_ascii=False)
+        texte = (
+            "### Appeler un outil MCP ?\n\n"
+            f"- Serveur : **{serveur}**\n"
+            f"- Outil : **{outil}**\n"
+            f"- Arguments : `{apercu[:400]}`\n\n"
+            "L'outil s'exécute dans un processus local sur ta machine. "
+            "Confirme pour l'appeler ; rien n'est envoyé par Gemma."
+        )
+        self.demande_en_attente = {"type": "mcp", "serveur": serveur, "outil": outil,
+                                   "arguments": arguments, "texte": texte}
+        self.afficher(texte, statut="Accord MCP requis")
+
+    def executer_mcp_confirme(self, attente):
+        serveur, outil = attente["serveur"], attente["outil"]
+        arguments = attente.get("arguments") or {}
+        self.recu, self.sources, self._detail = "", [], ""
+        self.afficher(f"### Outil MCP\n\nAppel de **{serveur} / {outil}**…", DOUX, statut="MCP")
+
+        def revenir(resultat, erreur):
+            if erreur is not None:
+                detail = str(erreur) if isinstance(erreur, mcp.ErreurMcp) else messages_erreur.lisible(erreur)
+                self.recu = f"### Outil MCP\n\nÉchec : {detail}"
+                self.afficher(self.recu, ROUGE, statut="MCP échoué")
+                return
+            self.recu = (f"### Outil MCP — {serveur} / {outil}\n\n"
+                         + mcp.texte_resultat(resultat))
+            self.afficher(self.recu, statut="MCP terminé")
+
+        en_fond.lancer(
+            lambda: mcp.appeler_outil(serveur, outil, arguments, consentement=True),
+            revenir, self)
+
     # ---------- menu ----------
     def menu(self):
         menu = QMenu(self)
@@ -90,6 +157,9 @@ class Reglages:
             "QMenu::item { padding: 7px 22px; border-radius: 8px; }"
             "QMenu::item:selected { background: #f0f2f5; }"
             "QMenu::item:disabled { color: #a8adb4; }"))
+        # Conversation
+        self._section(menu, "Conversation")
+        menu.addAction("Nouvelle discussion  (Ctrl+N)", self.nouveau)
         menu.addAction("Montrer la barre", self.montrer)
         sous_act = menu.addMenu("Actions rapides")
         arrondir(sous_act)
@@ -98,7 +168,13 @@ class Reglages:
                 libelle,
                 lambda _=False, aid=action_id, lib=libelle, s=systeme, d=demande:
                 self.action_rapide(aid, lib, s, d))
-        sous = menu.addMenu("Modèle")
+        menu.addAction("Joindre une image…", self.joindre_image)
+        menu.addAction("Capturer une zone de l'écran…  (Ctrl+Maj+S)", self.capturer)
+        menu.addAction("Exporter la conversation…", self.exporter)
+        menu.addAction("Aide et raccourcis clavier…  (?)", self.afficher_raccourcis)
+        # Modele
+        self._section(menu, "Modèle")
+        sous = menu.addMenu("Modèle local")
         arrondir(sous)
         groupe = QActionGroup(sous)
         noms = self._modeles
@@ -112,8 +188,6 @@ class Reglages:
                 lambda _=False, n=nom: self.choisir_modele(n))
         if not noms:
             sous.addAction("Aucun modèle local trouvé").setEnabled(False)
-        menu.addAction("Joindre une image…", self.joindre_image)
-        menu.addAction("Capturer une zone de l'écran…  (Ctrl+Maj+S)", self.capturer)
         sous_ligne = menu.addMenu("Modèle en ligne")
         arrondir(sous_ligne)
         groupe_ligne = QActionGroup(sous_ligne)
@@ -141,7 +215,9 @@ class Reglages:
         notes.setChecked(self.notes_en_ligne)
         notes.triggered.connect(lambda on: self.basculer_notes_en_ligne(bool(on)))
         menu.addAction("Mots privés (toujours en local)…", self.configurer_mots_prives)
-        menu.addAction("Exporter la conversation…", self.exporter)
+        menu.addAction("Réglages…", self.ouvrir_reglages)
+        # Web et outils
+        self._section(menu, "Web et outils")
         sous_web = menu.addMenu("Recherche web")
         arrondir(sous_web)
         groupe_web = QActionGroup(sous_web)
@@ -154,12 +230,14 @@ class Reglages:
             groupe_web.addAction(action)
             action.triggered.connect(
                 lambda _=False, m=mode: self.choisir_web(m))
+        menu.addAction("Appeler un outil MCP…  (/mcp)", self.ouvrir_mcp)
+        # Systeme
+        self._section(menu, "Système")
         if sys.platform == "win32":
             action = menu.addAction("Lancer au démarrage de Windows")
             action.setCheckable(True)
             action.setChecked(demarrage_actif())
             action.triggered.connect(regler_demarrage)
-        menu.addSeparator()
         if self._maj_info:
             menu.addAction(f"Mettre à jour vers {self._maj_info['version']}…",
                            lambda: self._proposer_maj(True))
