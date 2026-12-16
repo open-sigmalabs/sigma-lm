@@ -108,6 +108,7 @@ class Reglages:
         self._dialogue_aide = DialogueAide(self)
         self._dialogue_aide.show()
         self._dialogue_aide.raise_()
+        self._dialogue_aide.activateWindow()
 
     def ouvrir_mcp(self):
         from fenetre_dialogue import DialogueMcp

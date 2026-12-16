@@ -32,9 +32,9 @@ réellement enregistrées ; les cycles antérieurs n'ont pas de date fiable.
 ### Modifié
 
 - `mcp.exemple.json` : exemple de serveur distant et liste blanche `hotes_autorises`.
-- Fenêtres Accueil, MCP et Réglages : même design que la barre flottante
-  (carte arrondie, logo, onglets et boutons pilules, thème clair/sombre) et
-  affichage devant la barre flottante.
+- Fenêtres Accueil, MCP, Réglages et Aide et raccourcis : même design que la barre
+  flottante (carte arrondie, logo, onglets, touches en pastilles et boutons pilules,
+  thème clair/sombre) et affichage devant la barre flottante.
 - `README.md`, `SECURITY.md`, `ROADMAP.md` : MCP distant, accueil guidé, version 5.4.
 - La suite passe de 107 à **125 tests**.
 

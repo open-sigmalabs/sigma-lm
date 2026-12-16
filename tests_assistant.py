@@ -1889,8 +1889,13 @@ class TestErgonomie13(unittest.TestCase):
                                 "Appeler un outil MCP…  (/mcp)", "Quitter"):
                     self.assertIn(attendu, textes)
                 aide = fenetre_dialogue.DialogueAide(fen)
+                from PySide6.QtCore import Qt
                 self.assertEqual(len(aide.textes()), len(raccourcis.RACCOURCIS))
                 self.assertTrue(any("Ctrl+L" in t for t in aide.textes()))
+                self.assertTrue(aide.testAttribute(Qt.WA_TranslucentBackground))
+                self.assertTrue(bool(aide.windowFlags() & Qt.FramelessWindowHint))
+                self.assertTrue(bool(aide.windowFlags() & Qt.WindowStaysOnTopHint))
+                self.assertIn("QLabel#touche", aide.styleSheet())
                 aide.close()
                 dlg = fenetre_dialogue.DialogueReglages(fen)
                 from PySide6.QtCore import Qt

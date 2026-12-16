@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import sys
 
-from PySide6.QtCore import QRectF, Qt, QTimer
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -111,6 +111,17 @@ _STYLE_REGLAGES = _STYLE_MCP + c(
     "QPushButton:disabled { color: #a8adb4; }"
 )
 
+_STYLE_AIDE = _STYLE_REGLAGES + c(
+    "QListWidget { padding: 8px; }"
+    "QListWidget::item { padding: 0px; border-radius: 12px; }"
+    "QListWidget::item:hover { background: #f0f2f5; }"
+    "QListWidget::item:selected { background: #d3e3fd; color: #0b57d0; }"
+    "QWidget#ligne { background: transparent; }"
+    "QLabel#touche { background: #f0f2f5; color: #1f1f1f; border: 1px solid #e3e6ea; "
+    "border-radius: 10px; padding: 4px 10px; font-family: Consolas, monospace; "
+    "font-size: 12px; font-weight: 600; }"
+)
+
 
 def _onglet(layout):
     page = QWidget()
@@ -201,28 +212,57 @@ class _DialogueCarte(QDialog):
         super().mouseReleaseEvent(e)
 
 
-class DialogueAide(QDialog):
+class DialogueAide(_DialogueCarte):
     """Liste des raccourcis clavier (touche ? dans le champ vide, ou menu)."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(f"Gemma {VERSION} — Raccourcis clavier")
-        self.setStyleSheet(_STYLE)
-        self.resize(420, 420)
-        layout = QVBoxLayout(self)
-        titre = QLabel("Raccourcis clavier")
-        titre.setStyleSheet("font-size: 17px; font-weight: 600;")
-        layout.addWidget(titre)
+        self.setStyleSheet(_STYLE_AIDE)
+        self.resize(600, 620)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(10)
+        self._entete(racine, "Aide et raccourcis clavier")
+        intro = QLabel("Touche ? dans le champ vide pour ouvrir cette liste.")
+        intro.setWordWrap(True)
+        racine.addWidget(intro)
         self.tableau = QListWidget()
         for touche, effet in raccourcis.RACCOURCIS:
-            self.tableau.addItem(f"{touche}  —  {effet}")
-        layout.addWidget(self.tableau)
-        bouton = QPushButton("Fermer")
+            self.tableau.addItem("")
+            element = self.tableau.item(self.tableau.count() - 1)
+            element.setData(Qt.UserRole, f"{touche}  —  {effet}")
+            element.setSizeHint(QSize(0, 40))
+            self.tableau.setItemWidget(element, self._ligne_raccourci(touche, effet))
+        racine.addWidget(self.tableau, 1)
+        ligne = QHBoxLayout()
+        ligne.addStretch(1)
+        bouton = self._bouton("Fermer", "secondaire")
         bouton.clicked.connect(self.accept)
-        layout.addWidget(bouton, alignment=Qt.AlignRight)
+        ligne.addWidget(bouton)
+        racine.addLayout(ligne)
+
+    def _ligne_raccourci(self, touche, effet):
+        ligne = QWidget()
+        ligne.setObjectName("ligne")
+        rangee = QHBoxLayout(ligne)
+        rangee.setContentsMargins(8, 2, 8, 2)
+        rangee.setSpacing(12)
+        cle = QLabel(touche)
+        cle.setObjectName("touche")
+        cle.setAlignment(Qt.AlignCenter)
+        cle.setMinimumWidth(112)
+        texte = QLabel(effet)
+        texte.setWordWrap(True)
+        rangee.addWidget(cle)
+        rangee.addWidget(texte, 1)
+        for widget in (ligne, cle, texte):
+            widget.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        return ligne
 
     def textes(self) -> list[str]:
-        return [self.tableau.item(i).text() for i in range(self.tableau.count())]
+        return [self.tableau.item(i).data(Qt.UserRole) or ""
+                for i in range(self.tableau.count())]
 
 
 class DialogueReglages(_DialogueCarte):
