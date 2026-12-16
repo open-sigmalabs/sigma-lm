@@ -15,11 +15,15 @@ réellement enregistrées ; les cycles antérieurs n'ont pas de date fiable.
   journal ni affiché. Le consentement, la liste blanche d'outils, le journal local et
   l'absence d'ajout à l'historique cloud restent en place. Dialogues, `/mcp liste` et
   accord distinguent serveur local et serveur distant.
-- **Accueil guidé** (`DialogueAccueil`) : au premier lancement (`accueil_fait`), un
-  dialogue en cinq étapes règle le mode local/en ligne (local par défaut), la clé API
-  facultative, le filtre de données personnelles, le dossier de notes facultatif
-  (`dossier_notes`, appliqué au démarrage) et MCP. Bouton « Passer » à chaque étape,
-  aucun réseau pendant l'accueil. Entrée « Revoir l'accueil guidé… » dans le menu.
+- **Accueil guidé** (`DialogueAccueil`) : même design que la barre flottante (carte
+  arrondie, ombre, logo, boutons pilules, mêmes couleurs). Au premier lancement
+  (`accueil_fait`), un dialogue en cinq étapes règle le mode local/en ligne (local par
+  défaut), la clé API facultative, le filtre de données personnelles, le dossier de notes
+  facultatif (`dossier_notes`, appliqué au démarrage) et MCP. Les informations déjà
+  connues sont ignorées : un utilisateur déjà configuré ne voit pas l'accueil, et
+  « Revoir l'accueil guidé… » (menu) rouvre les étapes avec les valeurs existantes
+  préremplies (la clé enregistrée n'est pas redemandée). Bouton « Passer » à chaque
+  étape, aucun réseau pendant l'accueil.
 
 ### Corrigé
 
@@ -29,7 +33,7 @@ réellement enregistrées ; les cycles antérieurs n'ont pas de date fiable.
 
 - `mcp.exemple.json` : exemple de serveur distant et liste blanche `hotes_autorises`.
 - `README.md`, `SECURITY.md`, `ROADMAP.md` : MCP distant, accueil guidé, version 5.4.
-- La suite passe de 107 à **122 tests**.
+- La suite passe de 107 à **125 tests**.
 
 ## [5.3] — 2026-12-16
 

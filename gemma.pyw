@@ -1269,6 +1269,8 @@ if __name__ == "__main__":
     app.setWindowIcon(QIcon(str(DOSSIER / "logo.ico")))
     quota_global = routeur_nim.quota_defaut()
     fenetre = Gemma(quota=quota_global)
+    # etat avant toute ecriture (mise a jour auto, position...) pour l'accueil
+    fenetre._installation_avant = fenetre.installation_existante()
     serveur.newConnection.connect(fenetre.montrer)
 
     if "--no-splash" in sys.argv:

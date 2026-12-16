@@ -2376,11 +2376,23 @@ class TestAccueilGuide(unittest.TestCase):
     def setUp(self):
         self.vault = (memoire_obsidian.VAULT, memoire_obsidian.BASE, memoire_obsidian.CORBEILLE)
         self.filtre = filtre_pii.actif()
+        self._vide = tempfile.TemporaryDirectory()
+        vide = Path(self._vide.name)
+        memoire_obsidian.VAULT = vide
+        memoire_obsidian.BASE = vide / ".memoire.db"
+        memoire_obsidian.CORBEILLE = vide / ".corbeille.md"
+        self._mcp_config = mcp.CONFIG
+        mcp.CONFIG = vide / "pas_de_mcp.json"
+        self._p_precharger = mock.patch.object(memoire_obsidian, "precharger", return_value=True)
+        self._p_precharger.start()
 
     def tearDown(self):
+        self._p_precharger.stop()
+        mcp.CONFIG = self._mcp_config
         memoire_obsidian.VAULT, memoire_obsidian.BASE, memoire_obsidian.CORBEILLE = self.vault
         memoire_obsidian._CACHE.update({"cle": None, "ids": None, "mat": None})
         filtre_sensible.activer_modele_pii(self.filtre)
+        self._vide.cleanup()
 
     def test_premier_lancement_une_seule_fois(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -2388,6 +2400,10 @@ class TestAccueilGuide(unittest.TestCase):
             try:
                 self.assertFalse(str(fen.reglages.value("accueil_fait", False)).lower()
                                  in ("true", "1"))
+                # la mise a jour auto peut deja avoir ecrit maj_derniere : l'etat
+                # capture au demarrage reste prioritaire pour l'accueil
+                fen._installation_avant = False
+                fen.reglages.setValue("maj_derniere", 123.0)
                 dlg = fen.verifier_accueil()
                 self.assertIsNotNone(dlg)
                 self.assertEqual(dlg.pages.count(), 5)
@@ -2397,6 +2413,13 @@ class TestAccueilGuide(unittest.TestCase):
                 self.assertIn("Étape 1 / 5 — Mode", dlg.label_etape.text())
                 self.assertTrue(dlg.choix_local.isChecked())
                 self.assertEqual(dlg.mode_choisi(), "jamais")
+                from PySide6.QtCore import Qt
+                self.assertTrue(dlg.testAttribute(Qt.WA_TranslucentBackground))
+                self.assertTrue(bool(dlg.windowFlags() & Qt.FramelessWindowHint))
+                self.assertIn("QPushButton#primaire", dlg.styleSheet())
+                dlg.show()
+                self.app.processEvents()
+                self.assertFalse(dlg.grab().isNull())
                 dlg.close()
                 self.assertEqual(str(fen.reglages.value("accueil_fait")).lower(), "true")
                 self.assertIsNone(fen.verifier_accueil())
@@ -2503,6 +2526,67 @@ class TestAccueilGuide(unittest.TestCase):
                 menu = fen.menu()
                 textes = [a.text() for a in menu.actions()]
                 self.assertIn("Revoir l'accueil guidé…", textes)
+            finally:
+                fen.close()
+
+    def test_installation_existante_ne_redemande_rien(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp, {"en_ligne": "demander"})
+            try:
+                self.assertTrue(fen.installation_existante())
+                self.assertIsNone(fen.verifier_accueil())
+                self.assertEqual(str(fen.reglages.value("accueil_fait")).lower(), "true")
+            finally:
+                fen.close()
+
+    def test_etapes_deja_connues_ignorees(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            notes = Path(tmp) / "MesNotes"
+            notes.mkdir()
+            cle = securite.proteger("nvapi-deja-connue-0123456789")
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp, {
+                "nim_api_key": cle, "filtre_pii": False, "dossier_notes": str(notes)})
+            try:
+                self.assertEqual(fen.etapes_accueil_utiles(), ["Mode", "MCP"])
+                dlg = fen.revoir_accueil()
+                self.assertEqual(dlg.pages.count(), 5)
+                dlg.close()
+                from fenetre_dialogue import DialogueAccueil
+                dlg = DialogueAccueil(fen, etapes=fen.etapes_accueil_utiles())
+                self.assertEqual(dlg.pages.count(), 2)
+                self.assertFalse(hasattr(dlg, "champ_cle"))
+                self.assertFalse(hasattr(dlg, "case_filtre"))
+                self.assertFalse(hasattr(dlg, "champ_notes"))
+                dlg.choix_demander.setChecked(True)
+                dlg.terminer()
+                self.assertEqual(fen.mode_en_ligne, "demander")
+                self.assertEqual(str(fen.reglages.value("nim_api_key")), cle)
+                self.assertEqual(str(fen.reglages.value("filtre_pii")).lower(), "false")
+                self.assertEqual(str(fen.reglages.value("dossier_notes")), str(notes))
+            finally:
+                fen.close()
+
+    def test_revoir_accueil_prefill_les_infos_existantes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            notes = Path(tmp) / "MesNotes"
+            notes.mkdir()
+            cle = securite.proteger("nvapi-deja-connue-0123456789")
+            fen, _ = _Isole.fenetre(self.gemma_mod, tmp, {
+                "en_ligne": "demander", "nim_api_key": cle,
+                "filtre_pii": False, "dossier_notes": str(notes)})
+            try:
+                dlg = fen.revoir_accueil()
+                self.assertEqual(dlg.pages.count(), 5)
+                self.assertTrue(dlg.choix_demander.isChecked())
+                self.assertFalse(dlg.choix_local.isChecked())
+                self.assertFalse(dlg.case_filtre.isChecked())
+                self.assertEqual(dlg.champ_notes.text(), str(notes))
+                self.assertIn("déjà enregistrée", dlg.champ_cle.placeholderText())
+                dlg.passer()
+                self.assertEqual(str(fen.reglages.value("en_ligne")), "demander")
+                self.assertEqual(str(fen.reglages.value("nim_api_key")), cle)
+                self.assertEqual(str(fen.reglages.value("filtre_pii")).lower(), "false")
+                self.assertEqual(str(fen.reglages.value("dossier_notes")), str(notes))
             finally:
                 fen.close()
 

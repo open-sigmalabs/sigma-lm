@@ -89,9 +89,12 @@ pythonw gemma.pyw
   appelé en local (stdio) ou à distance (HTTPS, hôte dans `hotes_autorises`) par `/mcp`,
   après confirmation explicite et dans la limite de la liste blanche d'outils. Chaque
   appel est noté dans `mcp_journal.jsonl`, sans jeton.
-- **Accueil guidé.** Au premier lancement, un dialogue en cinq étapes aide à choisir le
-  mode local ou en ligne, la clé NVIDIA (facultative), le filtre, le dossier de notes et
-  MCP. Le bouton « Passer » ferme l'accueil sans rien changer. Le menu permet de le revoir.
+- **Accueil guidé.** Même design que la barre flottante (carte arrondie, logo, boutons
+  pilules). Au premier lancement, un dialogue en cinq étapes aide à choisir le mode local
+  ou en ligne, la clé NVIDIA (facultative), le filtre, le dossier de notes et MCP. Les
+  informations déjà connues ne sont pas redemandées : un utilisateur déjà configuré ne
+  voit pas l'accueil. Le menu « Revoir l'accueil guidé… » rouvre les étapes avec les
+  valeurs existantes préremplies. Le bouton « Passer » ferme l'accueil sans rien changer.
 - **Calculer juste.** Arithmétique, factorisation, algèbre, matrices, statistiques,
   intégrales, dérivées, limites, suites, équations et systèmes passent par SymPy,
   dans un processus séparé (plafond 15 s, interruption par `Échap`). Les racines n-ièmes
@@ -235,7 +238,7 @@ https://github.com/Simonc44/gemma/security/advisories/new
 py -3.12 -m unittest tests_assistant
 ```
 
-La suite compte **122 tests** : solveurs, racines n-ièmes, sécurité, filtre (regex et
+La suite compte **125 tests** : solveurs, racines n-ièmes, sécurité, filtre (regex et
 modèle local simulé ou réel), MCP local et distant simulé, accueil guidé, ergonomie,
 routage, quota, vision, recherche web, niveaux de contexte, historique, démarrage, rendu
 hors écran et mise à jour.

@@ -22,6 +22,7 @@ import en_ligne
 import export_md
 import filtre_sensible
 import mcp
+import memoire_obsidian
 import messages_erreur
 import routeur_nim
 import securite
@@ -57,6 +58,12 @@ def commande_demarrage():
 
 
 CLE_DEMARRAGE = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+_CLES_USAGE = (
+    "x", "bas", "modele", "modele_nim", "web", "en_ligne", "niveau_contexte",
+    "notes_en_ligne", "avis_en_ligne", "nim_api_key", "filtre_pii", "mots_prives",
+    "dossier_notes", "maj_derniere", "maj_auto", "maj_ignoree",
+)
 
 
 def demarrage_actif():
@@ -107,19 +114,63 @@ class Reglages:
         self._dialogue_mcp.show()
         self._dialogue_mcp.raise_()
 
+    def installation_existante(self) -> bool:
+        """Vrai si Gemma a deja ete utilise (reglages deja enregistres)."""
+        return any(self.reglages.contains(cle) for cle in _CLES_USAGE)
+
+    def etapes_accueil_utiles(self) -> list[str]:
+        """Etapes d'accueil dont l'information n'est pas deja connue."""
+        reg = self.reglages
+        etapes = []
+        if not reg.contains("en_ligne"):
+            etapes.append("Mode")
+        if not securite.reveler(str(reg.value("nim_api_key", "") or "")):
+            etapes.append("Clé API")
+        if not reg.contains("filtre_pii"):
+            etapes.append("Confidentialité")
+        notes_connues = bool(str(reg.value("dossier_notes", "") or "").strip())
+        if not notes_connues:
+            try:
+                notes_connues = bool(memoire_obsidian.VAULT.is_dir()
+                                     and any(memoire_obsidian.VAULT.glob("*.md")))
+            except OSError:
+                notes_connues = False
+        if not notes_connues:
+            etapes.append("Notes")
+        try:
+            serveurs = mcp.lire_config()
+        except Exception:
+            serveurs = {}
+        if not serveurs:
+            etapes.append("MCP")
+        return etapes
+
     def verifier_accueil(self):
         """Au premier lancement seulement : ouvre l'accueil guide."""
         if str(self.reglages.value("accueil_fait", False)).lower() in ("true", "1"):
             return None
-        return self._ouvrir_accueil()
+        existante = getattr(self, "_installation_avant", None)
+        if existante is None:
+            existante = self.installation_existante()
+        if existante:
+            # deja configure : ne pas redemander ces informations
+            self.reglages.setValue("accueil_fait", True)
+            self.reglages.sync()
+            return None
+        etapes = self.etapes_accueil_utiles()
+        if not etapes:
+            self.reglages.setValue("accueil_fait", True)
+            self.reglages.sync()
+            return None
+        return self._ouvrir_accueil(etapes)
 
     def revoir_accueil(self):
-        """Menu : rouvre l'accueil guide a la demande."""
-        return self._ouvrir_accueil()
+        """Menu : rouvre l'accueil guide a la demande (toutes les etapes)."""
+        return self._ouvrir_accueil(None)
 
-    def _ouvrir_accueil(self):
+    def _ouvrir_accueil(self, etapes=None):
         from fenetre_dialogue import DialogueAccueil
-        self._dialogue_accueil = DialogueAccueil(self)
+        self._dialogue_accueil = DialogueAccueil(self, etapes=etapes)
         self._dialogue_accueil.show()
         self._dialogue_accueil.raise_()
         return self._dialogue_accueil

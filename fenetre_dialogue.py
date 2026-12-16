@@ -4,8 +4,10 @@ from __future__ import annotations
 import json
 import sys
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -17,7 +19,6 @@ from PySide6.QtWidgets import (
     QListWidget,
     QPlainTextEdit,
     QPushButton,
-    QRadioButton,
     QStackedWidget,
     QTabWidget,
     QVBoxLayout,
@@ -33,7 +34,7 @@ import routeur_nim
 import securite
 from config import NIVEAU_DEFAUT, NIVEAUX, VERSION
 from en_ligne import LIBELLES as LIBELLES_EN_LIGNE, MODES
-from interface import DOSSIER
+from interface import BORD, DOSSIER, FOND, MARGE, RAYON
 from theme import c
 
 _STYLE = c(
@@ -48,6 +49,34 @@ _STYLE = c(
     "border-radius: 8px; padding: 7px 14px; }"
     "QPushButton:hover { background: #e2e6ec; }"
     "QPushButton:disabled { color: #a8adb4; }"
+)
+
+_STYLE_ACCUEIL = c(
+    "QDialog { background: transparent; }"
+    "QStackedWidget { background: transparent; }"
+    "QWidget#page { background: transparent; }"
+    "QLabel { color: #1f1f1f; background: transparent; font-size: 13px; }"
+    "QLabel#titre { font-size: 20px; font-weight: 700; }"
+    "QLabel#sous_titre { color: #747775; font-size: 13px; }"
+    "QLabel#etape { color: #747775; font-size: 12px; }"
+    "QLineEdit { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
+    "border-radius: 16px; padding: 9px 14px; font-size: 13px; }"
+    "QLineEdit:focus { border: 1px solid #3186ff; }"
+    "QPushButton[choix=\"true\"] { background: #f0f2f5; color: #1f1f1f; "
+    "border: 1px solid #e3e6ea; border-radius: 16px; padding: 11px 16px; "
+    "text-align: left; font-size: 13px; }"
+    "QPushButton[choix=\"true\"]:hover { background: #e2e6ec; }"
+    "QPushButton[choix=\"true\"]:checked { background: #d3e3fd; color: #0b57d0; "
+    "border: 1px solid #3186ff; font-weight: 600; }"
+    "QPushButton#secondaire { background: #f0f2f5; color: #1f1f1f; "
+    "border: 1px solid #e3e6ea; border-radius: 18px; padding: 8px 18px; "
+    "font-size: 13px; font-weight: 600; }"
+    "QPushButton#secondaire:hover { background: #e2e6ec; }"
+    "QPushButton#secondaire:disabled { color: #a8adb4; }"
+    "QPushButton#primaire { background: #3186ff; color: white; border: none; "
+    "border-radius: 18px; padding: 9px 20px; font-size: 13px; font-weight: 600; }"
+    "QPushButton#primaire:hover { background: #1a6fe8; }"
+    "QPushButton#primaire:disabled { background: #a8c7fa; }"
 )
 
 
@@ -312,59 +341,113 @@ class DialogueReglages(QDialog):
 
 
 class DialogueAccueil(QDialog):
-    """Accueil guidé au premier lancement : mode, clé, filtre, notes, MCP."""
+    """Accueil guidé au premier lancement, dans le style de la barre flottante."""
 
     ETAPES = ("Mode", "Clé API", "Confidentialité", "Notes", "MCP")
+    _PAGES = {
+        "Mode": "_page_mode",
+        "Clé API": "_page_cle",
+        "Confidentialité": "_page_filtre",
+        "Notes": "_page_notes",
+        "MCP": "_page_mcp",
+    }
 
-    def __init__(self, fen):
+    def __init__(self, fen, etapes=None):
         super().__init__(fen)
         self.fen = fen
+        self.etapes = list(etapes) if etapes is not None else list(self.ETAPES)
+        if not self.etapes:
+            self.etapes = list(self.ETAPES)
+        self._glisse = None
         self.setWindowTitle(f"Gemma {VERSION} — Accueil")
-        self.setStyleSheet(_STYLE)
-        self.resize(560, 430)
-        layout = QVBoxLayout(self)
-        titre = QLabel("Bienvenue dans Gemma")
-        titre.setStyleSheet("font-size: 18px; font-weight: 600;")
-        layout.addWidget(titre)
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setStyleSheet(_STYLE_ACCUEIL)
+        self.resize(620, 500)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(10)
+
+        entete = QHBoxLayout()
+        entete.setSpacing(12)
+        logo = QLabel()
+        pix = QPixmap(str(DOSSIER / "logo.png"))
+        if not pix.isNull():
+            logo.setPixmap(pix.scaled(42, 42, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        entete.addWidget(logo)
+        titres = QVBoxLayout()
+        titres.setSpacing(0)
+        titre = QLabel("Gemma")
+        titre.setObjectName("titre")
+        sous = QLabel("Bienvenue — quelques réglages de départ")
+        sous.setObjectName("sous_titre")
+        titres.addWidget(titre)
+        titres.addWidget(sous)
+        entete.addLayout(titres)
+        entete.addStretch(1)
+        racine.addLayout(entete)
+
         self.label_etape = QLabel("")
-        layout.addWidget(self.label_etape)
+        self.label_etape.setObjectName("etape")
+        racine.addWidget(self.label_etape)
+
         self.pages = QStackedWidget()
-        self.pages.addWidget(_onglet(self._page_mode()))
-        self.pages.addWidget(_onglet(self._page_cle()))
-        self.pages.addWidget(_onglet(self._page_filtre()))
-        self.pages.addWidget(_onglet(self._page_notes()))
-        self.pages.addWidget(_onglet(self._page_mcp()))
-        layout.addWidget(self.pages, 1)
+        for nom in self.etapes:
+            page = _onglet(getattr(self, self._PAGES[nom])())
+            page.setObjectName("page")
+            page.setAttribute(Qt.WA_TranslucentBackground)
+            self.pages.addWidget(page)
+        racine.addWidget(self.pages, 1)
+
         ligne = QHBoxLayout()
-        self.bouton_passer = QPushButton("Passer")
+        self.bouton_passer = self._bouton("Passer", "secondaire")
         self.bouton_passer.clicked.connect(self.passer)
-        self.bouton_precedent = QPushButton("Précédent")
+        self.bouton_precedent = self._bouton("Précédent", "secondaire")
         self.bouton_precedent.clicked.connect(self._precedent)
-        self.bouton_suivant = QPushButton("Suivant")
+        self.bouton_suivant = self._bouton("Suivant", "primaire")
         self.bouton_suivant.clicked.connect(self._suivant)
         ligne.addWidget(self.bouton_passer)
         ligne.addStretch(1)
         ligne.addWidget(self.bouton_precedent)
         ligne.addWidget(self.bouton_suivant)
-        layout.addLayout(ligne)
+        racine.addLayout(ligne)
         self._afficher_etape()
+
+    def _bouton(self, texte, genre):
+        bouton = QPushButton(texte)
+        bouton.setObjectName(genre)
+        bouton.setCursor(Qt.PointingHandCursor)
+        bouton.setMinimumHeight(36 if genre == "secondaire" else 38)
+        return bouton
+
+    def _bouton_choix(self, texte):
+        bouton = QPushButton(texte)
+        bouton.setCheckable(True)
+        bouton.setProperty("choix", "true")
+        bouton.setCursor(Qt.PointingHandCursor)
+        bouton.setMinimumHeight(44)
+        return bouton
 
     def _page_mode(self):
         page = QVBoxLayout()
+        page.setSpacing(8)
         intro = QLabel(
             "Comment Gemma doit-il répondre ? Tu pourras changer ce choix dans "
             "le menu → Modèle en ligne.")
         intro.setWordWrap(True)
         page.addWidget(intro)
-        self.choix_local = QRadioButton("Rester en local (recommandé)")
-        self.choix_demander = QRadioButton("Utiliser un modèle en ligne après mon accord")
-        self.choix_auto = QRadioButton("Utiliser un modèle en ligne automatiquement")
+        self.choix_local = self._bouton_choix("Rester en local (recommandé)")
+        self.choix_demander = self._bouton_choix("Utiliser un modèle en ligne après mon accord")
+        self.choix_auto = self._bouton_choix("Utiliser un modèle en ligne automatiquement")
         self._modes = {self.choix_local: "jamais", self.choix_demander: "demander",
                        self.choix_auto: "auto"}
+        self._groupe_modes = QButtonGroup(self)
+        self._groupe_modes.setExclusive(True)
         mode = str(self.fen.reglages.value("en_ligne", "jamais"))
         if mode not in MODES:
             mode = "jamais"
         for bouton, valeur in self._modes.items():
+            self._groupe_modes.addButton(bouton)
             bouton.setChecked(valeur == mode)
             page.addWidget(bouton)
         aide = QLabel("En local, rien ne quitte ta machine. En ligne, le filtre de "
@@ -376,6 +459,7 @@ class DialogueAccueil(QDialog):
 
     def _page_cle(self):
         page = QVBoxLayout()
+        page.setSpacing(8)
         intro = QLabel(
             "Clé API NVIDIA (facultatif). Sans clé, Gemma reste en local. "
             "La clé est chiffrée sur cet ordinateur et n'est jamais affichée ici.")
@@ -388,20 +472,23 @@ class DialogueAccueil(QDialog):
             "Clé déjà enregistrée — laisse vide pour la garder" if actuelle
             else "Colle ta clé API NVIDIA (facultatif)")
         page.addWidget(self.champ_cle)
-        page.addWidget(QLabel("Clé gratuite sur build.nvidia.com. Elle sert seulement "
-                              "aux modèles en ligne et à la vision."))
+        note = QLabel("Clé gratuite sur build.nvidia.com. Elle sert seulement "
+                      "aux modèles en ligne et à la vision.")
+        note.setWordWrap(True)
+        page.addWidget(note)
         page.addStretch(1)
         return page
 
     def _page_filtre(self):
         page = QVBoxLayout()
+        page.setSpacing(8)
         intro = QLabel(
             "Filtre de données personnelles. La regex repère les e-mails, téléphones, "
             "IBAN et adresses. Le modèle local optionnel ajoute les noms et adresses "
             "sans format. Tout reste sur ta machine.")
         intro.setWordWrap(True)
         page.addWidget(intro)
-        self.case_filtre = QCheckBox(
+        self.case_filtre = self._bouton_choix(
             "Utiliser le filtre renforcé (regex + modèle local si installé)")
         self.case_filtre.setChecked(
             str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
@@ -419,6 +506,7 @@ class DialogueAccueil(QDialog):
 
     def _page_notes(self):
         page = QVBoxLayout()
+        page.setSpacing(8)
         intro = QLabel(
             "Dossier de notes (facultatif). Gemma garde ses notes Markdown dans ce "
             "dossier. Laisse vide pour utiliser `Memoire/` dans son dossier.")
@@ -427,7 +515,7 @@ class DialogueAccueil(QDialog):
         self.champ_notes = QLineEdit(str(self.fen.reglages.value("dossier_notes", "") or ""))
         self.champ_notes.setPlaceholderText(str(DOSSIER / "Memoire"))
         page.addWidget(self.champ_notes)
-        self.btn_choisir_notes = QPushButton("Choisir un dossier…")
+        self.btn_choisir_notes = self._bouton("Choisir un dossier…", "secondaire")
         self.btn_choisir_notes.clicked.connect(self._choisir_dossier_notes)
         page.addWidget(self.btn_choisir_notes, alignment=Qt.AlignLeft)
         page.addStretch(1)
@@ -441,6 +529,7 @@ class DialogueAccueil(QDialog):
 
     def _page_mcp(self):
         page = QVBoxLayout()
+        page.setSpacing(8)
         intro = QLabel(
             "Outils MCP (facultatif). Les serveurs se déclarent dans `mcp.json` "
             "(modèle `mcp.exemple.json`), en local (stdio) ou à distance (HTTPS avec "
@@ -454,15 +543,17 @@ class DialogueAccueil(QDialog):
         label = QLabel(etat)
         label.setWordWrap(True)
         page.addWidget(label)
-        self.case_ouvrir_mcp = QCheckBox("Ouvrir la fenêtre MCP après l'accueil")
+        self.case_ouvrir_mcp = self._bouton_choix("Ouvrir la fenêtre MCP après l'accueil")
         page.addWidget(self.case_ouvrir_mcp)
         page.addStretch(1)
         return page
 
     def _afficher_etape(self):
+        if not self.etapes:
+            return
         index = self.pages.currentIndex()
-        total = self.pages.count()
-        self.label_etape.setText(f"Étape {index + 1} / {total} — {self.ETAPES[index]}")
+        total = len(self.etapes)
+        self.label_etape.setText(f"Étape {index + 1} / {total} — {self.etapes[index]}")
         self.bouton_precedent.setEnabled(index > 0)
         self.bouton_suivant.setText("Terminer" if index == total - 1 else "Suivant")
 
@@ -479,7 +570,7 @@ class DialogueAccueil(QDialog):
             self.terminer()
 
     def mode_choisi(self) -> str:
-        for bouton, valeur in self._modes.items():
+        for bouton, valeur in getattr(self, "_modes", {}).items():
             if bouton.isChecked():
                 return valeur
         return "jamais"
@@ -494,31 +585,35 @@ class DialogueAccueil(QDialog):
         self.accept()
 
     def terminer(self):
-        mode = self.mode_choisi()
-        if mode in MODES:
-            if hasattr(self.fen, "choisir_en_ligne"):
-                self.fen.choisir_en_ligne(mode)
-            else:
-                self.fen.reglages.setValue("en_ligne", mode)
-            self.fen.mode_en_ligne = mode
-        cle = self.champ_cle.text().strip()
-        if cle:
-            self.fen.reglages.setValue("nim_api_key", securite.proteger(cle))
-            if hasattr(self.fen, "_cle_nim_invalide"):
-                self.fen._cle_nim_invalide = False
-        filtre = bool(self.case_filtre.isChecked())
-        self.fen.reglages.setValue("filtre_pii", filtre)
-        filtre_sensible.activer_modele_pii(filtre)
-        dossier = self.champ_notes.text().strip()
-        existant = str(self.fen.reglages.value("dossier_notes", "") or "").strip()
-        if dossier:
-            self.fen.reglages.setValue("dossier_notes", dossier)
-            memoire_obsidian.regler_dossier(dossier)
-        elif existant:
-            self.fen.reglages.remove("dossier_notes")
-            memoire_obsidian.regler_dossier(None)
+        if hasattr(self, "_modes"):
+            mode = self.mode_choisi()
+            if mode in MODES:
+                if hasattr(self.fen, "choisir_en_ligne"):
+                    self.fen.choisir_en_ligne(mode)
+                else:
+                    self.fen.reglages.setValue("en_ligne", mode)
+                self.fen.mode_en_ligne = mode
+        if hasattr(self, "champ_cle"):
+            cle = self.champ_cle.text().strip()
+            if cle:
+                self.fen.reglages.setValue("nim_api_key", securite.proteger(cle))
+                if hasattr(self.fen, "_cle_nim_invalide"):
+                    self.fen._cle_nim_invalide = False
+        if hasattr(self, "case_filtre"):
+            filtre = bool(self.case_filtre.isChecked())
+            self.fen.reglages.setValue("filtre_pii", filtre)
+            filtre_sensible.activer_modele_pii(filtre)
+        if hasattr(self, "champ_notes"):
+            dossier = self.champ_notes.text().strip()
+            existant = str(self.fen.reglages.value("dossier_notes", "") or "").strip()
+            if dossier:
+                self.fen.reglages.setValue("dossier_notes", dossier)
+                memoire_obsidian.regler_dossier(dossier)
+            elif existant:
+                self.fen.reglages.remove("dossier_notes")
+                memoire_obsidian.regler_dossier(None)
         self._marquer_vu()
-        if self.case_ouvrir_mcp.isChecked():
+        if hasattr(self, "case_ouvrir_mcp") and self.case_ouvrir_mcp.isChecked():
             QTimer.singleShot(0, self.fen.ouvrir_mcp)
         self.accept()
 
@@ -526,6 +621,36 @@ class DialogueAccueil(QDialog):
         # Fermer la fenêtre (croix ou Échap) vaut « Passer ».
         self._marquer_vu()
         super().reject()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect()).adjusted(MARGE, MARGE, -MARGE, -MARGE)
+        p.setPen(Qt.NoPen)
+        for i in range(12, 0, -1):
+            p.setBrush(QColor(20, 30, 60, 3))
+            p.drawRoundedRect(r.adjusted(-i, -i + 4, i, i + 4), RAYON + i, RAYON + i)
+        p.setBrush(QColor(FOND))
+        p.setPen(QPen(QColor(BORD), 1))
+        p.drawRoundedRect(r, RAYON, RAYON)
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self._glisse = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            e.accept()
+            return
+        super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if self._glisse is not None and e.buttons() & Qt.LeftButton:
+            self.move(e.globalPosition().toPoint() - self._glisse)
+            e.accept()
+            return
+        super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        self._glisse = None
+        super().mouseReleaseEvent(e)
 
 
 class DialogueMcp(QDialog):
