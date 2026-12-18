@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/Simonc44/gemma/actions/workflows/ci.yml"><img src="https://github.com/Simonc44/gemma/actions/workflows/ci.yml/badge.svg?branch=main" alt="État de la CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue.svg" alt="Licence MIT"></a>
-  <img src="https://img.shields.io/badge/version-5.6-success.svg" alt="Version 5.6">
+  <img src="https://img.shields.io/badge/version-5.7-success.svg" alt="Version 5.7">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6.svg" alt="Windows 10 et 11">
   <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
 </p>
@@ -158,7 +158,7 @@ pythonw gemma.pyw
 | `/mcp serveur outil {"clé": "valeur"}` | proposer un appel MCP (confirmation obligatoire) |
 | « Étapes » | déplier le détail d'une réponse de maths |
 
-- « 100 euros en dollars » : taux de référence réel, jamais deviné.
+- « 100 euros en dollars » ou « cent euros en dollars » : taux de référence réel, jamais deviné.
 - « restaurants près de Clisson » : recherche sur la carte.
 - Le menu est organisé en sections : Conversation (image, document, skill, capture, export, aide, accueil),
   Mode (les quatre modes, leçons), Modèle (local, en ligne, contexte, mots privés, Réglages), Web et outils (MCP), Système
@@ -191,7 +191,8 @@ local/en ligne, la confirmation d'envoi en ligne et l'accord MCP restent obligat
   sauvegardé dans `.sauvegarde_coding/`. Ni commande, ni suppression.
 - **Entreprise** : sans serveur, un fichier `C:\ProgramData\Gemma\entreprise.json` (modèle :
   `entreprise.exemple.json`) peut imposer le mode, interdire l'envoi en ligne, fixer le dossier
-  de coding, limiter MCP et verrouiller des options. Il est lu une fois au démarrage, refusé
+  de coding, limiter MCP et verrouiller des options. `en_ligne: false` interdit l'envoi aux
+  modèles en ligne et la recherche web de l'agent ; la recherche web ordinaire suit le réglage « Web ». Il est lu une fois au démarrage, refusé
   si un non-administrateur peut l'écrire, et jamais modifié par Gemma.
 
 ## Comment il choisit qui répond
@@ -266,8 +267,7 @@ https://github.com/Simonc44/gemma/security/advisories/new
   répondre sans outil ou se tromper de format (la boucle reste bornée). Le mode Coding écrit
   seulement le dernier bloc de code d'une réponse, un fichier à la fois. Le contrôle des droits
   du fichier entreprise s'appuie sur `icacls` : il n'a pas été essayé sur une vraie machine
-  Windows dans la suite de tests. Un nombre écrit en lettres (« cent euros en dollars ») n'est
-  pas reconnu comme conversion.
+  Windows dans la suite de tests.
 - La recherche web prend 1,5 à 4 s et ne vérifie pas le contenu des pages.
 - `installer.bat` suppose Python 3.12 et LM Studio déjà installés.
 - MCP distant : HTTPS avec JSON-RPC uniquement, hôte obligatoirement dans
@@ -315,7 +315,7 @@ https://github.com/Simonc44/gemma/security/advisories/new
 py -3.12 -m unittest tests_assistant
 ```
 
-La suite compte **226 tests** (4 ignorés hors Windows) : solveurs, racines n-ièmes, sécurité, filtre (regex et
+La suite compte **257 tests** (4 ignorés hors Windows) : solveurs, racines n-ièmes, sécurité, filtre (regex et
 modèle local simulé ou réel), MCP local et distant simulé, accueil guidé, documents joints
 (extraction, limites, archives DOCX piégées, isolation non fiable), skills et leçons, modes,
 confinement des chemins du mode Coding, agent borné, fichier entreprise, ergonomie,

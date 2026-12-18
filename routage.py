@@ -59,6 +59,14 @@ def est_commande(question: str) -> bool:
     return bool(_COMMANDE.match(normaliser(question)))
 
 
+def canonique(question: str) -> str:
+    """« /Leçon x » → « /lecon x » : seul le mot de la commande est normalisé, le reste est gardé."""
+    if not est_commande(question):
+        return question
+    debut, _, reste = question.strip().partition(" ")
+    return normaliser(debut) + (" " + reste if reste else "")
+
+
 def aiguiller(
     question: str,
     calculer: Callable[[str], tuple[str, str | None]],

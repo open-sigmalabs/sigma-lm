@@ -39,6 +39,11 @@ def racine_valide(dossier) -> Path:
     return racine
 
 
+# Noms de périphériques Windows : jamais un fichier du dossier de coding.
+_RESERVES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+             *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
 def verifier_chemin(racine, chemin, existe: bool | None = None) -> Path:
     """Chemin resolu et garanti dans `racine` (sinon ErreurCoding).
 
@@ -51,6 +56,12 @@ def verifier_chemin(racine, chemin, existe: bool | None = None) -> Path:
     parties = re.split(r"[\\/]+", brut)
     if ".." in parties:
         raise ErreurCoding("Le chemin contient « .. » : refusé.")
+    if brut.startswith(("\\\\", "//")):
+        raise ErreurCoding("Les chemins réseau (\\\\serveur\\partage) sont refusés.")
+    for nom in parties:
+        # Windows ignore le point ou l'espace final, et « CON », « NUL.txt »... sont des périphériques
+        if nom not in ("", ".") and (nom != nom.rstrip(" .") or nom.split(".")[0].upper() in _RESERVES):
+            raise ErreurCoding(f"Nom de fichier refusé sous Windows : « {nom[:40]} ».")
     if any(":" in p for p in parties[1:]) or (":" in brut and not re.match(r"^[A-Za-z]:[\\/]", brut)):
         raise ErreurCoding("Chemin refusé (caractère « : » non autorisé).")
     candidat = Path(brut)
@@ -62,7 +73,7 @@ def verifier_chemin(racine, chemin, existe: bool | None = None) -> Path:
         raise ErreurCoding("Chemin illisible.") from None
     if resolu != racine and not resolu.is_relative_to(racine):
         raise ErreurCoding("Ce chemin sort du dossier de coding : refusé.")
-    if SAUVEGARDE in resolu.relative_to(racine).parts:
+    if SAUVEGARDE.lower() in (p.lower() for p in resolu.relative_to(racine).parts):
         raise ErreurCoding("Le dossier de sauvegardes n'est pas accessible.")
     if existe is True and not resolu.exists():
         raise ErreurCoding("Ce fichier n'existe pas.")

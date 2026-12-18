@@ -6,8 +6,8 @@ Seule la dernière version publiée reçoit des correctifs de sécurité.
 
 | Version | Prise en charge |
 |---|---|
-| 5.6.x (dernière version) | Oui |
-| Plus ancienne que 5.6 | Non |
+| 5.7.x (dernière version) | Oui |
+| Plus ancienne que 5.7 | Non |
 
 ## Signaler une vulnérabilité
 
@@ -138,11 +138,19 @@ Ces points sont des choix de conception, pas des failles :
   l'écrire, ou en cas de doute ; taille et schéma bornés, valeur invalide = fichier refusé
   (le reste de Gemma fonctionne), clés inconnues ignorées avec avertissement. Le contrôle des
   droits n'a pas été essayé sur une vraie machine Windows dans la suite de tests.
+- Envois en ligne : dernière barrière dans `filtre_sensible.epurer` ; tout message système ajouté
+  après la consigne de base (skill, leçon, note) qui contient une donnée personnelle est retiré
+  avant l'envoi. Résultats web et documents sont masqués puis isolés par des balises à jeton
+  aléatoire et marqués « non fiables ». `en_ligne: false` du fichier entreprise interdit l'envoi
+  aux modèles en ligne et la recherche web de l'agent ; la recherche web ordinaire suit le
+  réglage « Web ».
+- Mode Coding, Windows : noms de périphériques (`CON`, `NUL`, `COM1`…), noms finissant par un
+  point ou une espace et chemins réseau refusés.
 - Calculs dans un processus séparé, plafond de 15 s.
 - `.gitignore` exclut `.env`, `Memoire/`, `.venv/`, `.sauvegarde/`, `modele_pii/`,
   `mcp.json`, `mcp_journal.jsonl`, `skills/`, `entreprise.json`, `mode_journal.jsonl`,
   `.sauvegarde_coding/` et les logs.
-- Suite de tests (226 tests) lancée par la CI GitHub à chaque envoi sur `main`.
+- Suite de tests (257 tests) lancée par la CI GitHub à chaque envoi sur `main`.
 
 ## Bonnes pratiques pour l'utilisateur
 

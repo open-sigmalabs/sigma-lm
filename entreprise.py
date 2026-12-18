@@ -155,7 +155,8 @@ def valider(donnees) -> Entreprise:
     for cle in donnees:
         if cle not in CLES and not str(cle).startswith("_"):  # « _commentaire » : libre
             avert.append(f"Clé inconnue ignorée : « {str(cle)[:40]} ».")
-    if "version" in donnees and donnees["version"] != 1:
+    version = donnees.get("version", 1)
+    if "version" in donnees and (type(version) is not int or version != 1):  # ni true, ni 1.0
         return Entreprise("invalide", "Version de fichier non prise en charge (1 attendue).")
     if "mode" in donnees:
         if donnees["mode"] in modes.MODES:
@@ -199,6 +200,8 @@ def lire(chemin: Path | None = None) -> Entreprise:
     """Lecture unique. Ne modifie jamais le fichier, n'ecrit rien dans ProgramData."""
     chemin = Path(chemin) if chemin else chemin_defaut()
     try:
+        if chemin.is_dir():
+            return Entreprise("invalide", "entreprise.json doit être un fichier, pas un dossier.")
         if not chemin.is_file():
             return Entreprise("absent", "Aucun fichier entreprise.json : le mode entreprise est indisponible.")
         if chemin.stat().st_size > TAILLE_MAX:
@@ -212,6 +215,6 @@ def lire(chemin: Path | None = None) -> Entreprise:
         return Entreprise("invalide", "Le fichier entreprise.json est illisible.")
     try:
         donnees = json.loads(brut.decode("utf-8-sig"))
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):  # JSON trop imbriqué : refusé, pas de plantage
         return Entreprise("invalide", "Le fichier entreprise.json n'est pas un JSON valide.")
     return valider(donnees)

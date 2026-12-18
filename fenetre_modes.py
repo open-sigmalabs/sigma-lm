@@ -413,6 +413,8 @@ class Modes:
         if outil == "web":
             if mode_web == "jamais":
                 raise agent.ErreurAgent("La recherche web est désactivée dans les réglages.")
+            if self.en_ligne_interdit():
+                raise agent.ErreurAgent("Ton entreprise interdit les envois en ligne : recherche web refusée.")
             if filtre_sensible.detecter(argument)[0]:
                 raise agent.ErreurAgent("La recherche contient une donnée personnelle : refusée.")
             try:

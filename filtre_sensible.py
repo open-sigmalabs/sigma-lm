@@ -113,7 +113,8 @@ def epurer(messages: list[dict]) -> list[dict]:
 
     La consigne systeme et la demande en cours restent : la demande est verifiee
     a part, avant d'etre proposee au cloud. Une question et sa reponse partent
-    ensemble ou pas du tout.
+    ensemble ou pas du tout. Tout autre message systeme (skill, lecon, note) avec une
+    donnee personnelle est retire : derniere barriere, apres les filtres en amont.
     """
     if len(messages) < 2:
         return list(messages)
@@ -124,10 +125,13 @@ def epurer(messages: list[dict]) -> list[dict]:
             propres.extend(tour)
         tour.clear()
 
-    for message in messages[:-1]:
+    for rang, message in enumerate(messages[:-1]):
         if message.get("role") == "system":
             vider()
-            propres.append(message)
+            # la consigne de base (rang 0) reste ; un message système ajouté plus tard
+            # (skill, leçon, note, document) est retiré s'il contient une donnée personnelle
+            if rang == 0 or not detecter(str(message.get("content", "")))[0]:
+                propres.append(message)
             continue
         if message.get("role") == "user":
             vider()

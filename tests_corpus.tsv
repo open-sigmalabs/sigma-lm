@@ -135,3 +135,23 @@ carte	boulangerie près d'ici
 carte	itineraire de nantes a paris
 carte	Comment aller   à   Clisson ?
 carte	comment aller à l’aéroport de Nantes
+devise	cent euros en dollars
+devise	Cent euros en dollars ?
+devise	combien valent vingt dollars en euros
+devise	convertis deux cents euros en yens
+devise	combien font mille yens en euros
+devise	quatre-vingt-dix livres sterlings en euros
+devise	soixante-dix euros en francs suisses
+devise	deux mille cinq cents euros en dollars
+devise	un million de yens en euros
+devise	un euro en dollars
+devise	vingt et un euros en dollars
+devise	trois cent quarante-deux dollars en euros
+devise	combien de dollars pour cent euros
+modele	cent pour cent sûr de ta réponse ?
+modele	mille mercis, tu peux m'expliquer les euros ?
+modele	un euro c'est combien de centimes ?
+modele	pourquoi le dollar vaut plus que l'euro ?
+commande	/leçon toujours relire
+commande	/Leçons liste
+commande	/ÉCRIRE app.py

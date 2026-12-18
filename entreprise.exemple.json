@@ -3,7 +3,7 @@
   "version": 1,
   "_mode": "standard, agent, apprentissage, coding ou entreprise : mode imposé.",
   "mode": "coding",
-  "_en_ligne": "false interdit tout envoi vers un modèle en ligne.",
+  "_en_ligne": "false interdit l'envoi aux modèles en ligne et la recherche web de l'agent ; la recherche web ordinaire suit le réglage Web.",
   "en_ligne": false,
   "_dossier_coding": "Dossier de travail du mode coding.",
   "dossier_coding": "C:\\Projets\\Gemma",

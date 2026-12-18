@@ -1030,6 +1030,7 @@ class Gemma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.proposer_appel_mcp(serveur, outil, arguments)
 
     def lancer(self, systeme, contenu, avec_historique, texte_analyse=None):
+        contenu = routage.canonique(contenu)   # « /Leçon » = « /lecon », comme l'aiguilleur
         self.demande_en_attente = None
         self._reessai_cloud = False
         self._cloud_utilise = False

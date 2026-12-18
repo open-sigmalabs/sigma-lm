@@ -3,6 +3,45 @@
 Toutes les évolutions notables de Gemma. Les dates correspondent aux étapes
 réellement enregistrées ; les cycles antérieurs n'ont pas de date fiable.
 
+## [5.7] — 2026-12-18
+
+Version de fiabilisation. Python seulement, aucune dépendance ajoutée.
+
+### Ajouté
+
+- **Nombres écrits en lettres** dans les conversions de devises (`devises.chiffres`) :
+  « cent euros en dollars », « vingt et un euros », « quatre-vingt-dix livres sterlings en euros »,
+  « deux mille cinq cents euros », « un million de yens » (jusqu'à 999 999 999). Les suites
+  absurdes (« deux trois », « mille mille ») et les expressions courantes (« cent pour cent sûr »,
+  « mille mercis ») ne sont pas prises pour des montants. Treize phrases de conversion et quatre
+  phrases à ne pas détourner ajoutées au corpus avant la correction.
+- **Commandes accentuées** : `/Leçon`, `/Leçons` et `/ÉCRIRE` sont normalisés (`routage.canonique`)
+  avant d'être exécutés ; l'aiguilleur les reconnaissait déjà, `lancer` non.
+- 31 tests : devises en lettres, durcissement des modes, confidentialité des envois en ligne.
+
+### Corrigé
+
+- **Fichier entreprise** : un JSON très imbriqué provoquait une `RecursionError` non gérée ;
+  il est maintenant refusé proprement. `"version": true` et `1.0` étaient acceptés comme `1` ;
+  seul l'entier `1` passe. Un dossier nommé `entreprise.json` donne un message précis au lieu
+  de « fichier absent ».
+- **Mode Coding** : noms de périphériques Windows (`CON`, `NUL.txt`, `COM1`…), noms finissant par
+  un point ou une espace et chemins réseau (`\\serveur\partage`) refusés ; le dossier
+  `.sauvegarde_coding/` reste fermé quelle que soit la casse (Windows ne la distingue pas).
+- **Filtre sensible** : `epurer` laissait passer tout message système ajouté après la consigne de
+  base. Un message système (skill, leçon, note) contenant une donnée personnelle est maintenant
+  retiré de l'envoi en ligne : dernière barrière derrière les filtres déjà présents en amont.
+- **Agent** : la recherche web est refusée quand l'entreprise interdit les envois en ligne.
+
+### Modifié
+
+- Documentation : portée exacte de `en_ligne: false` (envoi aux modèles en ligne et recherche web
+  de l'agent ; la recherche web ordinaire suit le réglage « Web »), commandes accentuées,
+  limites connues mises à jour.
+- `config.py` : `VERSION = "5.7"`. `ROADMAP.md` : 5.5 et 5.6 publiées, périmètre de la 5.7,
+  Rust conditionné à un benchmark chiffré (aucune mesure faite en 5.7).
+- La suite passe de 226 à **257 tests** (4 ignorés hors Windows).
+
 ## [5.6] — 2026-12-16
 
 ### Ajouté
