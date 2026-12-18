@@ -2,7 +2,7 @@
 
 
 
-VERSION = "5.5"
+VERSION = "5.6"
 
 
 DEPOT_GITHUB = "Simonc44/gemma"  # « proprietaire/depot » surveille pour les mises a jour

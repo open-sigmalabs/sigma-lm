@@ -106,3 +106,32 @@ modele	trie en O(n log n)
 modele	explique O(n^2) simplement
 modele	peut-on faire mieux que O(n²) ?
 modele	complexité O(1) ou O(n) ?
+commande	/mode
+commande	/mode coding
+commande	/mode agent
+commande	/MODE standard
+commande	/mode   apprentissage
+commande	/lecons liste
+commande	/lecons supprime 2026-12-18-exemple
+commande	/lecon
+commande	/fichiers
+commande	/fichiers src
+commande	/lire notes.md
+commande	/ecrire app.py
+commande	/écrire app.py
+commande	/skill liste
+commande	/mcp
+modele	le mode d'emploi du four
+modele	mode sombre sur Windows
+modele	/modèle est-ce une commande ?
+modele	les leçons de la veille
+modele	Je veux apprendre le coding
+modele	écris un fichier de configuration
+modele	La distance de freinage à 90 km/h
+modele	Où est la gare de Nantes dans cette histoire ?
+modele	Ouvre-moi les yeux sur la politique
+modele	Peux-tu m'aider à comprendre l'intégration continue ?
+carte	boulangerie près d'ici
+carte	itineraire de nantes a paris
+carte	Comment aller   à   Clisson ?
+carte	comment aller à l’aéroport de Nantes

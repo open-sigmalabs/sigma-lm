@@ -1,8 +1,9 @@
-"""Filtre de confidentialite : seul le modele local PiiLy-small repere les
-donnees personnelles avant tout envoi vers un service cloud (NVIDIA). Si une
-donnee est detectee, la question reste sur le modele local.
+"""Aiguilleur de confidentialite : repere les donnees personnelles avant tout
+envoi vers un service cloud (NVIDIA). Si quelque chose de sensible est detecte,
+la question reste sur le modele local.
 
-Sans modele PiiLy installe ou actif, aucune donnee n'est detectee.
+Le choix est volontairement prudent : mieux vaut garder une question banale en
+local que d'envoyer une adresse ou un numero chez un tiers.
 """
 from __future__ import annotations
 
@@ -11,11 +12,53 @@ import unicodedata
 
 import filtre_pii
 
+# Formats qui ne trompent pas : on les repere tels quels.
+MOTIFS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("adresse e-mail", re.compile(r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}")),
+    # l'IBAN passe avant le telephone : un IBAN commence souvent par des
+    # chiffres qu'un motif de telephone prendrait pour un numero
+    ("IBAN", re.compile(r"\b(?:FR|DE|BE|CH|LU|ES|IT|NL|GB)\d{2}(?:\s?[A-Z0-9]{4}){2,7}\b")),
+    ("numéro de téléphone", re.compile(r"(?:\+33|0)\s?[1-9](?:[\s.\-]?\d{2}){4}")),
+    ("numéro de carte bancaire", re.compile(r"\b\d{4}(?:[\s-]?\d{4}){3}\b")),
+    ("adresse postale", re.compile(
+        r"\b\d{1,4}\s+(?:rue|avenue|av\.|boulevard|bd|impasse|chemin|place|route|"
+        r"all[ée]e|quai|cours|square)\s+\w", re.I)),
+    ("code postal et ville", re.compile(r"\b\d{5}\s+[A-ZÉÈÊÀÇ][\w'’\- éèêàç]{2,}")),
+    ("date de naissance", re.compile(
+        r"\b(?:n[ée]{1,2}\s+le|date\s+de\s+naissance)\s*:?\s*\d{1,2}[/\s.-]\d{1,2}[/\s.-]\d{2,4}",
+        re.I)),
+    ("clé d'API", re.compile(
+        r"\b(?:sk|nvapi|ghp|gho|xox[abp])[-_][A-Za-z0-9_\-]{12,}|\bAIza[0-9A-Za-z_\-]{20,}")),
+)
+
+# Tournures qui trahissent une information personnelle sans format fixe.
+INDICES: tuple[str, ...] = (
+    "je m'appelle", "mon nom", "mon prenom", "ma date de naissance",
+    "mon adresse", "mon domicile", "j'habite", "mon telephone", "mon portable",
+    "mon numero", "mon mail", "mon email", "mon compte bancaire", "mon iban",
+    "ma banque", "mon salaire", "ma paie", "ma fiche de paie", "mon mot de passe",
+    "mon code pin", "mon passeport", "ma carte d'identite", "ma securite sociale",
+    "mon medecin", "mon ordonnance", "ma maladie", "mon diagnostic",
+    "mon traitement", "mon dossier medical", "mon fils", "ma fille",
+    "mon enfant", "ma femme", "mon mari", "mon conjoint", "mon employeur",
+    "je travaille chez", "mes impots", "mon releve", "mon avocat", "mon notaire",
+)
+
 _ESPACES = re.compile(r"\s+")
+
+_MOTS_PRIVES: tuple[str, ...] = ()
+
+
+def regler_mots_prives(mots) -> None:
+    """Mots ou expressions choisis par l'utilisateur : toute question qui en
+    contient un reste en local (noms de projets, de clients, de proches...)."""
+    global _MOTS_PRIVES
+    propres = {_ESPACES.sub(" ", _plat(str(m)).strip()) for m in (mots or ())}
+    _MOTS_PRIVES = tuple(sorted(m for m in propres if len(m) >= 2))
 
 
 def activer_modele_pii(actif: bool) -> None:
-    """Active ou desactive le detecteur local PiiLy-small."""
+    """Active ou desactive le modele local en seconde barriere (regex toujours active)."""
     filtre_pii.activer(actif)
 
 
@@ -30,6 +73,17 @@ def detecter(texte: str) -> tuple[bool, str]:
     """Retourne (donnee_sensible, raison lisible). La raison sert au statut."""
     if not texte or not texte.strip():
         return False, ""
+    for nom, motif in MOTIFS:
+        trouve = motif.search(texte)
+        if trouve:
+            return True, nom
+    plat = _plat(texte)
+    for mot in _MOTS_PRIVES:
+        if re.search(r"(?<!\w)" + re.escape(mot) + r"(?!\w)", plat):
+            return True, f"mot privé « {mot} »"
+    for indice in INDICES:
+        if indice in plat:
+            return True, f"« {indice} »"
     spans = filtre_pii.detecter(texte)
     if spans:
         _debut, _fin, classe = spans[0]
@@ -38,7 +92,16 @@ def detecter(texte: str) -> tuple[bool, str]:
 
 
 def masquer(texte: str) -> str:
-    """Remplace les donnees personnelles trouvees par PiiLy-small par [masqué]."""
+    """Remplace les formats sensibles et les mots prives par un repere neutre.
+
+    Sert aux extraits de pages web : une page peut contenir un e-mail ou un
+    telephone d'un tiers ; mieux vaut ne pas le transmettre.
+    """
+    for _nom, motif in MOTIFS:
+        texte = motif.sub("[masqué]", texte)
+    for mot in _MOTS_PRIVES:
+        texte = re.sub(r"(?<!\w)" + re.escape(mot) + r"(?!\w)", "[mot privé]",
+                       texte, flags=re.I)
     spans = filtre_pii.detecter(texte)
     for debut, fin, _classe in sorted(spans, reverse=True):
         texte = texte[:debut] + "[masqué]" + texte[fin:]

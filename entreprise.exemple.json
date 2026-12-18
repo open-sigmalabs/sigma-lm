@@ -1,0 +1,16 @@
+{
+  "_commentaire": "Copie ce modèle en C:\\ProgramData\\Gemma\\entreprise.json (droits : administrateurs seulement).",
+  "version": 1,
+  "_mode": "standard, agent, apprentissage, coding ou entreprise : mode imposé.",
+  "mode": "coding",
+  "_en_ligne": "false interdit tout envoi vers un modèle en ligne.",
+  "en_ligne": false,
+  "_dossier_coding": "Dossier de travail du mode coding.",
+  "dossier_coding": "C:\\Projets\\Gemma",
+  "_apprentissage": "false désactive les leçons.",
+  "apprentissage": false,
+  "_mcp": "Listes blanches : outils au format serveur/outil, hôtes distants en minuscules.",
+  "mcp": {"outils": ["fichiers/lire"], "hotes": ["mcp.exemple.fr"]},
+  "_verrouille": "Options que l'utilisateur ne peut plus changer : mode, en_ligne, dossier_coding, apprentissage, mcp.",
+  "verrouille": ["mode", "en_ligne"]
+}

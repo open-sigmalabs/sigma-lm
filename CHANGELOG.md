@@ -3,14 +3,68 @@
 Toutes les évolutions notables de Gemma. Les dates correspondent aux étapes
 réellement enregistrées ; les cycles antérieurs n'ont pas de date fiable.
 
-## [Non publié] — 2026-12-16
+## [5.6] — 2026-12-16
+
+### Ajouté
+
+- **Quatre modes** (`modes.py`, `fenetre_modes.py`) : Agent borné, Apprentissage, Coding
+  (un dossier) et Entreprise, en plus du mode « standard » qui reste le défaut et ne change
+  rien au comportement. Le mode courant est dans le réglage `mode` (valeur inconnue :
+  standard), dans la barre (pastille dans la zone de statut et indication dans le champ de
+  saisie), dans le menu (section « Mode ») et dans Réglages (onglet « Mode »). `/mode` affiche
+  les modes, `/mode coding` en change. Chaque changement demande une confirmation et est noté
+  dans `mode_journal.jsonl` (date, ancien et nouveau mode, jamais de texte de conversation).
+  Les règles de base restent obligatoires dans tous les modes : filtre de données
+  personnelles, règle local/en ligne, confirmation d'envoi en ligne, accord MCP.
+- **Agent borné** (`agent.py`) : au plus 5 étapes par défaut (réglable de 1 à 10) et 120 s au
+  total, avec le modèle local seulement. Outils permis : calcul, recherche web, lecture d'un
+  fichier du dossier autorisé, appel MCP de la liste blanche, notes locales. Aucun outil pour
+  lancer une commande, installer ou modifier le système. Chaque étape affiche l'outil et son
+  argument avant d'agir ; la recherche web et l'appel MCP demandent un clic. `Échap` arrête
+  la boucle. Les sorties d'outils sont isolées comme données non fiables. La réponse finale
+  indique les outils utilisés (ligne écrite par le programme, pas par le modèle).
+- **Apprentissage** : `/lecon` propose une leçon, que tu relis et corriges dans une fenêtre
+  avant tout enregistrement (rien n'est écrit sans validation). Une leçon est un fichier
+  Markdown daté dans `Memoire/apprentissage/`. `/lecons liste`, `/lecons supprime <nom>`,
+  `/lecons modifie <nom>` et le menu permettent de les gérer. Les leçons s'ajoutent aux
+  skills sans les remplacer, sont isolées comme contenu non fiable, ne sont jamais exécutées
+  et ne partent en ligne que sous les règles habituelles (niveau de contexte, filtre de
+  données personnelles).
+- **Coding restreint à un dossier** (`coding.py`) : dossier choisi dans Réglages. Sans
+  dossier valide, les opérations sont refusées avec un message clair. Chemin résolu puis
+  vérifié dans la racine : `..`, chemins absolus hors racine, liens symboliques et jonctions
+  Windows sortants refusés. Opérations permises : lister (`/fichiers`), lire (`/lire`, 200 Ko
+  au plus, le fichier devient un document non fiable) et créer ou modifier (`/ecrire`, dernier
+  bloc de code de la réponse) après affichage du diff et confirmation. L'ancien contenu est
+  copié dans `.sauvegarde_coding/`. Aucune exécution de commande, aucune suppression.
+- **Entreprise simple, sans serveur** (`entreprise.py`, `entreprise.exemple.json`) : lecture
+  unique au démarrage de `C:\ProgramData\Gemma\entreprise.json`. Fichier absent, invalide ou
+  illisible : le mode Entreprise est indisponible avec un message clair, le reste de Gemma
+  continue. Fichier refusé si les droits Windows laissent un non-administrateur l'écrire.
+  Gemma ne modifie jamais ce fichier. Contenu borné et validé : mode imposé, envoi en ligne
+  permis ou interdit, dossier de coding, liste blanche MCP (outils, hôtes), options
+  verrouillées. Clés inconnues ignorées avec avertissement. Les réglages imposés priment sur
+  ceux de l'utilisateur et apparaissent verrouillés.
+- **Aiguilleur** : `routage.aiguiller` reconnaît d'abord les commandes (`/mode`, `/lecons`,
+  `/lecon`, `/fichiers`, `/lire`, `/ecrire`, `/skill`, `/mcp`), en mots entiers après
+  normalisation (accents, apostrophes, espaces) ; ordre de vérification documenté en tête du
+  module. `routeur_gemini.py` : motifs regroupés et commentés, même normalisation.
+- Raccourcis `/mode`, `/lecons liste`, `/fichiers`, `/lire`, `/ecrire` dans l'aide.
+
+### Corrigé
+
+- Corpus : « La distance de freinage à 90 km/h » partait vers la carte ; « Où est la gare de
+  Nantes dans cette histoire ? » aussi ; « boulangerie près d'ici » n'allait pas à la carte.
+  Chaque phrase a été ajoutée au corpus avant la correction.
+- Non corrigé, noté : « cent euros en dollars » (nombre écrit en lettres) n'est pas reconnu
+  comme conversion et va au modèle.
 
 ### Modifié
 
-- **Filtre de données personnelles** : PiiLy-small devient le seul détecteur
-  (`filtre_sensible.py`). Les règles par expressions régulières, les indices et les mots
-  privés sont retirés, ainsi que le champ et le menu « Mots privés ». Sans modèle PiiLy
-  installé ou activé, aucune donnée n'est détectée.
+- `.gitignore` : `entreprise.json`, `mode_journal.jsonl`, `.sauvegarde_coding/`.
+  `config.py` : `VERSION = "5.6"`.
+- `README.md`, `SECURITY.md`, `ROADMAP.md` : modes, règles de sécurité, version 5.6.
+- La suite passe de 163 à **226 tests** (4 ignorés hors Windows).
 
 ## [5.5] — 2026-12-16
 

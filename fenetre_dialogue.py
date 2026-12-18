@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QPlainTextEdit,
     QPushButton,
+    QSpinBox,
     QStackedWidget,
     QTabWidget,
     QVBoxLayout,
@@ -289,6 +290,7 @@ class DialogueReglages(_DialogueCarte):
         onglets.addTab(_onglet(self._page_confidentialite()), "Confidentialité")
         onglets.addTab(_onglet(self._page_systeme()), "Système")
         onglets.addTab(_onglet(self._page_mcp()), "MCP")
+        onglets.addTab(_onglet(self._page_mode()), "Mode")
         racine.addWidget(onglets, 1)
         ligne = QHBoxLayout()
         ligne.addStretch(1)
@@ -348,6 +350,10 @@ class DialogueReglages(_DialogueCarte):
             lambda _i: self.fen.choisir_web(self.combo_web.currentData()))
         form.addRow("Recherche web :", self.combo_web)
 
+        self.champ_mots = QLineEdit(str(self.fen.reglages.value("mots_prives", "") or ""))
+        self.champ_mots.setPlaceholderText("séparés par des points-virgules")
+        self.champ_mots.editingFinished.connect(self._enregistrer_mots)
+        form.addRow("Mots privés :", self.champ_mots)
         page.addLayout(form)
 
         ligne = QHBoxLayout()
@@ -362,6 +368,12 @@ class DialogueReglages(_DialogueCarte):
         page.addStretch(1)
         return page
 
+    def _enregistrer_mots(self):
+        mots = [m.strip() for m in self.champ_mots.text().split(";") if m.strip()]
+        self.fen.reglages.setValue("mots_prives", ";".join(mots))
+        import filtre_sensible
+        filtre_sensible.regler_mots_prives(mots)
+
     def _statut_nim(self):
         self.accept()
         self.fen.afficher_statut_nim()
@@ -373,15 +385,15 @@ class DialogueReglages(_DialogueCarte):
     # ---------- onglet 2 ----------
     def _page_confidentialite(self):
         page = QVBoxLayout()
-        etat = "actif (modèle local piily-small)" if filtre_pii.disponible() \
-            else "inactif (modèle local absent ou désactivé)"
+        etat = "actif (regex + modèle local piily-small)" if filtre_pii.disponible() \
+            else "regex seule (modèle local absent ou désactivé)"
         info = QLabel(f"Filtre de données personnelles : {etat}.\n"
-                      "Sans ce modèle local, aucune donnée personnelle n'est détectée. "
-                      "Lance `python installer_filtre.py` pour l'installer dans `modele_pii/`.")
+                      "Le modèle est facultatif : lance `python installer_filtre.py` "
+                      "pour l'installer dans `modele_pii/`.")
         info.setWordWrap(True)
         page.addWidget(info)
         self.case_filtre_pii = QCheckBox(
-            "Utiliser le modèle local piily-small (noms, adresses, numéros, e-mails)")
+            "Utiliser le modèle local en plus de la regex (noms, adresses, numéros)")
         self.case_filtre_pii.setChecked(
             str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
         self.case_filtre_pii.toggled.connect(
@@ -447,6 +459,70 @@ class DialogueReglages(_DialogueCarte):
     def _verifier_maj(self):
         self.accept()
         self.fen.verifier_maj(True)
+
+    # ---------- onglet Mode ----------
+    def _page_mode(self):
+        import modes
+        fen = self.fen
+        page = QVBoxLayout()
+        intro = QLabel(
+            "Chaque mode s'ajoute au comportement normal : filtre des données personnelles, "
+            "règle local/en ligne et confirmations restent obligatoires.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        form = QFormLayout()
+        self.choix_mode = QComboBox()
+        for m in modes.MODES:
+            self.choix_mode.addItem(modes.LIBELLES[m], m)
+            if not fen.mode_disponible(m):
+                self.choix_mode.model().item(self.choix_mode.count() - 1).setEnabled(False)
+        self.choix_mode.setCurrentIndex(max(0, modes.MODES.index(fen.mode)))
+        self.choix_mode.setEnabled(not fen.verrou("mode"))
+        self.choix_mode.activated.connect(self._changer_mode)
+        form.addRow("Mode", self.choix_mode)
+        self.etiquette_mode = QLabel(modes.DESCRIPTIONS[fen.mode])
+        self.etiquette_mode.setWordWrap(True)
+        form.addRow("", self.etiquette_mode)
+        ligne = QHBoxLayout()
+        self.champ_coding = QLineEdit(fen.dossier_coding or "")
+        self.champ_coding.setReadOnly(True)
+        self.champ_coding.setPlaceholderText("Aucun dossier choisi")
+        ligne.addWidget(self.champ_coding, 1)
+        self.btn_coding = self._bouton("Choisir…", "secondaire")
+        self.btn_coding.clicked.connect(self._choisir_coding)
+        self.btn_coding.setEnabled(not fen.verrou("dossier_coding"))
+        ligne.addWidget(self.btn_coding)
+        form.addRow("Dossier coding", ligne)
+        self.case_apprentissage = QCheckBox("Autoriser les leçons (Apprentissage)")
+        self.case_apprentissage.setChecked(bool(fen.apprentissage_actif))
+        self.case_apprentissage.setEnabled(not fen.verrou("apprentissage"))
+        self.case_apprentissage.toggled.connect(lambda a: fen.basculer_apprentissage(bool(a)))
+        form.addRow("", self.case_apprentissage)
+        self.spin_etapes = QSpinBox()
+        self.spin_etapes.setRange(modes.ETAPES_MIN, modes.ETAPES_MAX)
+        self.spin_etapes.setValue(fen.etapes_agent)
+        self.spin_etapes.valueChanged.connect(fen.regler_etapes_agent)
+        form.addRow("Étapes de l'agent", self.spin_etapes)
+        page.addLayout(form)
+        if fen.verrouille_liste():
+            note = QLabel("Verrouillé par l'entreprise : " + ", ".join(fen.verrouille_liste()))
+            note.setWordWrap(True)
+            page.addWidget(note)
+        page.addStretch(1)
+        return page
+
+    def _changer_mode(self, _index):
+        import modes
+        voulu = self.choix_mode.currentData()
+        if voulu != self.fen.mode and not self.fen.changer_mode(voulu):
+            self.choix_mode.setCurrentIndex(modes.MODES.index(self.fen.mode))
+        self.etiquette_mode.setText(modes.DESCRIPTIONS[self.fen.mode])
+
+    def _choisir_coding(self):
+        dossier = QFileDialog.getExistingDirectory(self, "Dossier de travail du mode coding",
+                                                   self.fen.dossier_coding or "")
+        if dossier and self.fen.choisir_dossier_coding(dossier):
+            self.champ_coding.setText(self.fen.dossier_coding)
 
     # ---------- onglet 4 ----------
     def _page_mcp(self):
@@ -665,21 +741,21 @@ class DialogueAccueil(_DialogueCarte):
         page = QVBoxLayout()
         page.setSpacing(8)
         intro = QLabel(
-            "Filtre de données personnelles. Le modèle local piily-small repère "
-            "les noms, adresses, numéros, e-mails, IBAN et cartes bancaires. "
-            "Tout reste sur ta machine. Sans ce modèle, rien n'est filtré.")
+            "Filtre de données personnelles. La regex repère les e-mails, téléphones, "
+            "IBAN et adresses. Le modèle local optionnel ajoute les noms et adresses "
+            "sans format. Tout reste sur ta machine.")
         intro.setWordWrap(True)
         page.addWidget(intro)
         self.case_filtre = self._bouton_choix(
-            "Utiliser le filtre local PiiLy-small")
+            "Utiliser le filtre renforcé (regex + modèle local si installé)")
         self.case_filtre.setChecked(
             str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
         page.addWidget(self.case_filtre)
         if filtre_pii.modele_present():
             etat = "Le modèle local est installé."
         else:
-            etat = ("Le modèle local n'est pas installé : aucune donnée n'est filtrée. "
-                    "Installe-le avec `python installer_filtre.py`.")
+            etat = ("Le modèle local n'est pas installé : la regex reste active. "
+                    "Installe-le plus tard avec `python installer_filtre.py`.")
         label = QLabel(etat)
         label.setWordWrap(True)
         page.addWidget(label)
@@ -894,3 +970,62 @@ class DialogueMcp(_DialogueCarte):
             return
         self.accept()
         self.fen.proposer_appel_mcp(serveur, element.text(), arguments)
+
+
+class DialogueConfirmer(_DialogueCarte):
+    """Montre exactement ce qui va se passer (outil, diff, contenu) et attend un clic."""
+
+    def __init__(self, fen, titre: str, corps: str, oui: str = "Autoriser", non: str = "Refuser"):
+        super().__init__(fen)
+        self.setWindowTitle(f"Gemma {VERSION} — {titre}")
+        self.setStyleSheet(_STYLE_REGLAGES)
+        self.resize(560, 420)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(8)
+        self._entete(racine, titre)
+        self.corps = QPlainTextEdit(corps)
+        self.corps.setReadOnly(True)
+        racine.addWidget(self.corps, 1)
+        ligne = QHBoxLayout()
+        self.bouton_non = self._bouton(non, "secondaire")
+        self.bouton_non.clicked.connect(self.reject)
+        self.bouton_oui = self._bouton(oui, "primaire")
+        self.bouton_oui.clicked.connect(self.accept)
+        ligne.addStretch(1)
+        ligne.addWidget(self.bouton_non)
+        ligne.addWidget(self.bouton_oui)
+        racine.addLayout(ligne)
+
+
+class DialogueLecon(_DialogueCarte):
+    """Titre et contenu exacts d'une leçon, modifiables, avant tout enregistrement."""
+
+    def __init__(self, fen, titre: str, contenu: str):
+        super().__init__(fen)
+        self.setWindowTitle(f"Gemma {VERSION} — Leçon")
+        self.setStyleSheet(_STYLE_REGLAGES)
+        self.resize(560, 460)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(8)
+        self._entete(racine, "Enregistrer une leçon ?")
+        racine.addWidget(QLabel("Titre proposé :"))
+        self.champ_titre = QLineEdit(titre)
+        racine.addWidget(self.champ_titre)
+        racine.addWidget(QLabel("Contenu exact enregistré :"))
+        self.champ_contenu = QPlainTextEdit(contenu)
+        racine.addWidget(self.champ_contenu, 1)
+        racine.addWidget(QLabel("Rien n'est écrit tant que tu n'as pas cliqué sur Enregistrer."))
+        ligne = QHBoxLayout()
+        self.bouton_non = self._bouton("Ne pas enregistrer", "secondaire")
+        self.bouton_non.clicked.connect(self.reject)
+        self.bouton_oui = self._bouton("Enregistrer", "primaire")
+        self.bouton_oui.clicked.connect(self.accept)
+        ligne.addStretch(1)
+        ligne.addWidget(self.bouton_non)
+        ligne.addWidget(self.bouton_oui)
+        racine.addLayout(ligne)
+
+    def resultat(self) -> tuple[str, str]:
+        return self.champ_titre.text(), self.champ_contenu.toPlainText()

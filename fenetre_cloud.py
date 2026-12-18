@@ -162,6 +162,15 @@ class Cloud:
         """Dernier controle puis envoi : sert au mode automatique comme a l'accord."""
         locaux = attente.get("locaux") or attente["messages"]
         self._locaux = locaux
+        if self.en_ligne_interdit():  # fichier entreprise.json : aucun envoi en ligne
+            if attente.get("type") == "vision":
+                self.afficher("L'envoi en ligne est interdit par ton entreprise.",
+                              statut="Envoi interdit")
+                return
+            self._note_routage = "Envoi en ligne interdit par l'entreprise · local"
+            self._demarrer_execution(
+                locaux, attente["contenu"], attente["avec_historique"], utiliser_cloud=False)
+            return
         sensible, pourquoi = filtre_sensible.detecter(
             (attente.get("contenu") or "") + "\n" + (attente.get("document_texte") or ""))
         if sensible:  # ceinture et bretelles : rien de personnel ne part

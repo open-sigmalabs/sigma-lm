@@ -107,7 +107,8 @@ def _construire_spec_ou_itineraire(q: str, force: bool = False) -> dict[str, Any
     propre, mode, mode_libelle, dirflg = _extraire_mode(q)
     q_s = _sans_accents(propre)
     pres_de_moi = bool(
-        re.search(r"\b(pres de moi|autour de moi|a proximite|proche de moi|near me)\b", q_s)
+        re.search(r"\b(pres de moi|autour de moi|a proximite|proche de moi|near me|"
+        r"pres d'ici|autour d'ici)\b", q_s)
     )
 
     # 0. Aller quelque part depuis un lieu : "je veux aller a Marseille depuis Paris"
@@ -148,7 +149,9 @@ def _construire_spec_ou_itineraire(q: str, force: bool = False) -> dict[str, Any
         orig = _nettoyer_lieu(m_dist.group(1))
         dest = _nettoyer_lieu(m_dist.group(2))
         # « la distance entre la theorie et la pratique » n'a rien de geographique
-        if orig and dest and not (_nom_commun(orig) or _nom_commun(dest)):
+        # « la distance de freinage a 90 km/h » : un nombre n'est pas un lieu
+        chiffre = bool(re.match(r"\d", dest))
+        if orig and dest and not chiffre and not (_nom_commun(orig) or _nom_commun(dest)):
             spec = _spec_itineraire(_remplacer_position(orig), dest, mode, mode_libelle, dirflg)
             spec["demande"] = "trajet"
             return spec
@@ -206,7 +209,9 @@ def _construire_spec_ou_itineraire(q: str, force: bool = False) -> dict[str, Any
     if m_ou:
         lieu = _nettoyer_lieu(m_ou.group(1))
         designe = re.match(r"(?:ce|cet|cette|ces|mon|ma|mes|ton|ta|tes)\b", _sans_accents(lieu or ""))
-        if (lieu and len(lieu) >= 2 and not designe
+        # « ... dans cette histoire » : on parle d'autre chose qu'un lieu
+        figure = re.search(r"\bdans\s+(?:cette|ce|cet|ces|mon|ma|mes|l'histoire)\b", _sans_accents(lieu or ""))
+        if (lieu and len(lieu) >= 2 and not designe and not figure
                 and not any(w in _sans_accents(lieu) for w in _MOTS_NON_GEO)):
             return _spec_lieu(lieu)
 

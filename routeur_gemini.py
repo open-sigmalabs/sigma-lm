@@ -27,8 +27,9 @@ AGE_PRESSE_PAPIERS_RECENT = 180.0  # secondes
 
 
 def _sans_accents(texte: str) -> str:
-    norm = unicodedata.normalize("NFD", texte.lower().replace("’", "'"))
-    return "".join(ch for ch in norm if not unicodedata.combining(ch))
+    """Minuscules, sans accents, apostrophes droites, espaces simples."""
+    norm = unicodedata.normalize("NFD", texte.lower().replace("’", "'").replace("‘", "'"))
+    return " ".join("".join(ch for ch in norm if not unicodedata.combining(ch)).split())
 
 
 def chemin_quota_defaut() -> Path:
@@ -577,15 +578,21 @@ def verifier_integrite_quota(chemin: Path | None = None) -> tuple[bool, str]:
 # ---------------------------------------------------------------------------
 # 3. Capacite du modele local : quand passer la main a Gemini automatiquement
 # ---------------------------------------------------------------------------
-_MOTIFS_HORS_PORTEE = (
-    "demontre", "demonstration", "justifie rigoureusement",
+# Mots entiers (apres normalisation) qui montrent une demande trop lourde pour le petit modele.
+_MOTIFS_REDACTION = (
     "redige", "redaction", "dissertation", "plan detaille", "plan de memoire",
     "etude de cas", "cahier des charges", "bibliographie", "rapport complet",
+)
+_MOTIFS_RAISONNEMENT = (
+    "demontre", "demonstration", "justifie rigoureusement", "argumente", "these",
     "compare", "comparaison", "difference entre", "avantages et inconvenients",
     "explique en detail",
-    "code", "python", "javascript", "html", "algorithme", "debug", "refactor",
-    "refactorise", "corrige mon code", "optimise ce code", "these", "argumente",
 )
+_MOTIFS_CODE_LOURD = (
+    "code", "python", "javascript", "html", "algorithme", "debug", "refactor",
+    "refactorise", "corrige mon code", "optimise ce code",
+)
+_MOTIFS_HORS_PORTEE = _MOTIFS_REDACTION + _MOTIFS_RAISONNEMENT + _MOTIFS_CODE_LOURD
 
 _MARQUES_FAIBLESSE = (
     "je ne sais pas", "je ne peux pas", "je ne suis pas capable", "je ne comprends pas",

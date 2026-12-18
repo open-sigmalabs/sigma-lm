@@ -82,6 +82,7 @@ from fenetre_cloud import (
 from fenetre_maj import (
     MiseAJour,
 )
+from fenetre_modes import Modes
 from fenetre_reglages import (
     Reglages,
 )
@@ -202,7 +203,7 @@ def sans_style(texte):
     return "".join(parties)
 
 
-class Gemma(Reglages, Cloud, MiseAJour, QWidget):
+class Gemma(Modes, Reglages, Cloud, MiseAJour, QWidget):
     def __init__(self, quota=None):
         super().__init__(
             None,
@@ -353,12 +354,17 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self.mode_web = self.reglages.value("web", "auto")
         mode = str(self.reglages.value("en_ligne", "auto"))
         self.mode_en_ligne = mode if mode in en_ligne.MODES else "auto"
+        self.charger_modes()  # modes + fichier entreprise (lu une fois) : l'entreprise prime
+        self._rafraichir_mode()
         niveau = str(self.reglages.value("niveau_contexte", NIVEAU_DEFAUT))
         self.niveau_contexte = niveau if niveau in NIVEAUX else NIVEAU_DEFAUT
         self.notes_en_ligne = str(
             self.reglages.value("notes_en_ligne", False)).lower() in ("true", "1")
         self.avis_en_ligne = str(
             self.reglages.value("avis_en_ligne", False)).lower() in ("true", "1")
+        filtre_sensible.regler_mots_prives(
+            [m for m in str(self.reglages.value("mots_prives", "") or "").split(";")
+             if m.strip()])
         filtre_sensible.activer_modele_pii(
             str(self.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
         if filtre_pii.actif() and filtre_pii.disponible():
@@ -529,6 +535,18 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                 gauche = 430 if self.b_etapes.isHidden() else 546
                 zone = QRectF(MARGE + gauche, MARGE + self.h_reponse - 52,
                               LARGEUR - gauche - 16, 36)
+                pastille = self.pastille_mode()
+                if pastille and zone.width() >= 150:
+                    larg = p.fontMetrics().horizontalAdvance(pastille) + 18
+                    cadre = QRectF(zone.left(), zone.center().y() - 11, larg, 22)
+                    p.save()
+                    p.setPen(Qt.NoPen)
+                    p.setBrush(QColor(GRIS))
+                    p.drawRoundedRect(cadre, 11, 11)
+                    p.setPen(QColor(DOUX))
+                    p.drawText(cadre, Qt.AlignCenter, pastille)
+                    p.restore()
+                    zone = QRectF(zone.left() + larg + 8, zone.top(), zone.width() - larg - 8, zone.height())
                 if zone.width() >= 120:
                     # « Medium · Nemotron Super · 38/40 » tient sur deux lignes, sans couper le niveau
                     p.save()
@@ -1039,6 +1057,18 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         if re.match(r"(?is)^/skills?(?:\s|$)", contenu):
             self.commande_skill(contenu)
             return
+        if re.match(r"(?is)^/mode(?:\s|$)", contenu):
+            self.commande_mode(contenu)
+            return
+        if re.match(r"(?is)^/lecons(?:\s|$)", contenu):
+            self.commande_lecons(contenu)
+            return
+        if re.match(r"(?is)^/lecon(?:\s|$)", contenu):
+            self.commande_lecon(contenu)
+            return
+        if re.match(r"(?is)^/(?:fichiers|lire|ecrire|écrire)(?:\s|$)", contenu):
+            self.commande_coding(contenu)
+            return
         if self.document is not None:
             document, self.document = self.document, None
             self._lancer_document(systeme, contenu, document)
@@ -1138,6 +1168,11 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                 self.fini()
                 return
 
+        if (self.mode == "agent" and avec_historique and self.document is None
+                and not self.image and not re.match(r"(?is)^/(?:local|web)\b", contenu)):
+            self.lancer_agent(systeme, contenu)
+            return
+
         messages = [{"role": "system", "content": systeme}]
         self._note_memoire = ""
         if avec_historique:
@@ -1166,7 +1201,7 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         self._skill_utilisee = skill.nom if skill else ""
         if skill and filtre_sensible.detecter(skill.consigne)[0]:
             self._prive = True
-        messages = self._avec_skill(messages, skill)
+        messages = self.avec_mode(self.avec_lecons(self._avec_skill(messages, skill), False))
 
         self._locaux = messages
 
@@ -1186,8 +1221,8 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
             self._demarrer_execution(
                 messages, contenu, avec_historique, utiliser_cloud=False)
             return
-        en_ligne_msgs = self._avec_skill(
-            self._messages_en_ligne(systeme, contenu, avec_historique), skill)
+        en_ligne_msgs = self.avec_mode(self.avec_lecons(self._avec_skill(
+            self._messages_en_ligne(systeme, contenu, avec_historique), skill), True))
         premier = action == "en_ligne" and not self.avis_en_ligne
         if action == "demander" or premier:
             if premier:
@@ -1361,6 +1396,9 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
         except Exception as e:
             file.put(("erreur", str(e)))
 
+    def _flux_local(self, messages, stop):
+        return demander(messages, stop, self.modele, 0.2)
+
     def lire(self):
         nouveau, fin = False, None
         while not self.file.empty():
@@ -1375,6 +1413,8 @@ class Gemma(Reglages, Cloud, MiseAJour, QWidget):
                 self.sources = valeur
             elif genre == "hors_ligne":
                 self.hors_ligne = True
+            elif genre == "agent_confirme":
+                self.confirmer_etape_agent(valeur)
             else:
                 fin = (genre, valeur)
         if fin:
@@ -1545,6 +1585,7 @@ if __name__ == "__main__":
     icone.activated.connect(clic)
     icone.show()
     QTimer.singleShot(5000, fenetre.verifier_maj_auto)
+    QTimer.singleShot(1500, fenetre.afficher_avis_modes)
     raccourci = Raccourci(fenetre.basculer)
     app.installNativeEventFilter(raccourci)
     sys.exit(app.exec())

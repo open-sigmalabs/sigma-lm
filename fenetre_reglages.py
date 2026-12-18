@@ -8,6 +8,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QFileDialog,
+    QInputDialog,
     QLineEdit,
     QMenu,
 )
@@ -21,6 +22,7 @@ import en_ligne
 import export_md
 import filtre_sensible
 import mcp
+import modes
 import memoire_obsidian
 import messages_erreur
 import routeur_nim
@@ -61,7 +63,7 @@ CLE_DEMARRAGE = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 _CLES_USAGE = (
     "x", "bas", "modele", "modele_nim", "web", "en_ligne", "niveau_contexte",
-    "notes_en_ligne", "avis_en_ligne", "nim_api_key", "filtre_pii",
+    "notes_en_ligne", "avis_en_ligne", "nim_api_key", "filtre_pii", "mots_prives",
     "dossier_notes", "maj_derniere", "maj_auto", "maj_ignoree",
 )
 
@@ -271,6 +273,20 @@ class Reglages:
         menu.addAction("Exporter la conversation…", self.exporter)
         menu.addAction("Aide et raccourcis clavier…  (?)", self.afficher_raccourcis)
         menu.addAction("Revoir l'accueil guidé…", self.revoir_accueil)
+        # Mode
+        self._section(menu, "Mode")
+        for m in modes.MODES:
+            action = menu.addAction(modes.LIBELLES[m] + ("  (verrouillé)" if self.verrou("mode") else ""))
+            action.setCheckable(True)
+            action.setChecked(self.mode == m)
+            action.setEnabled(not self.verrou("mode") and self.mode_disponible(m))
+            action.triggered.connect(lambda _=False, x=m: self.changer_mode(x))
+        sous_lecons = menu.addMenu("Leçons (Apprentissage)")
+        arrondir(sous_lecons)
+        sous_lecons.setEnabled(self.mode == "apprentissage")
+        sous_lecons.addAction("Enregistrer la dernière réponse comme leçon…",
+                              lambda: self.commande_lecon("/lecon"))
+        sous_lecons.addAction("Lister les leçons", lambda: self.commande_lecons("/lecons liste"))
         # Modele
         self._section(menu, "Modèle")
         sous = menu.addMenu("Modèle local")
@@ -313,6 +329,7 @@ class Reglages:
         notes.setCheckable(True)
         notes.setChecked(self.notes_en_ligne)
         notes.triggered.connect(lambda on: self.basculer_notes_en_ligne(bool(on)))
+        menu.addAction("Mots privés (toujours en local)…", self.configurer_mots_prives)
         menu.addAction("Réglages…", self.ouvrir_reglages)
         # Web et outils
         self._section(menu, "Web et outils")
@@ -455,6 +472,18 @@ class Reglages:
     def basculer_notes_en_ligne(self, actif):
         self.notes_en_ligne = actif
         self.reglages.setValue("notes_en_ligne", actif)
+
+    def configurer_mots_prives(self):
+        actuels = str(self.reglages.value("mots_prives", "") or "")
+        texte, ok = QInputDialog.getText(
+            self, "Mots privés",
+            "Une question qui contient l'un de ces mots reste sur ta machine "
+            "(sépare-les par des points-virgules) :",
+            QLineEdit.Normal, actuels)
+        if ok:
+            mots = [m.strip() for m in texte.split(";") if m.strip()]
+            self.reglages.setValue("mots_prives", ";".join(mots))
+            filtre_sensible.regler_mots_prives(mots)
 
     def exporter(self):
         if not self.historique:

@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/Simonc44/gemma/actions/workflows/ci.yml"><img src="https://github.com/Simonc44/gemma/actions/workflows/ci.yml/badge.svg?branch=main" alt="État de la CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue.svg" alt="Licence MIT"></a>
-  <img src="https://img.shields.io/badge/version-5.5-success.svg" alt="Version 5.5">
+  <img src="https://img.shields.io/badge/version-5.6-success.svg" alt="Version 5.6">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6.svg" alt="Windows 10 et 11">
   <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
 </p>
@@ -55,14 +55,14 @@ py -3.12 -m pip install -r requirements.txt
 Dépendances : PySide6, pygments, ddgs, sympy, numpy, psutil, cryptography,
 onnxruntime, tokenizers (voir `requirements.txt`).
 
-Pour le filtre de données personnelles (~73 Mo, nécessaire pour filtrer) :
+Pour le filtre de données personnelles renforcé (facultatif, ~73 Mo) :
 
 ```bat
 python installer_filtre.py
 ```
 
 Il télécharge le modèle `Jwuthrich/piily-small` (révision figée, SHA-256 vérifié) dans
-`modele_pii/`, ignoré par git. Sans ce dossier, aucune donnée personnelle n'est détectée.
+`modele_pii/`, ignoré par git. Sans ce dossier, la regex du filtre reste seule.
 
 ### Lancement
 
@@ -81,10 +81,10 @@ pythonw gemma.pyw
 
 - **Répondre en local.** Le petit modèle tourne sur la machine. Les salutations,
   les demandes simples et tout ce qui contient une donnée personnelle restent à la maison.
-- **Filtre local PiiLy-small.** Un modèle ONNX local (`piily-small`) est le seul détecteur :
-  il repère les noms, adresses, numéros, e-mails, IBAN, cartes bancaires et dates de
-  naissance, hors ligne. La question reste locale s'il signale une donnée personnelle.
-  Sans modèle installé ou activé, aucune donnée n'est détectée.
+- **Filtre local renforcé.** Une regex repère e-mail, IBAN, téléphone, adresse, date de
+  naissance et clés d'API. Un modèle ONNX local (`piily-small`) complète la détection des
+  noms, adresses et numéros sans format, hors ligne. La question reste locale si l'un des
+  deux signale une donnée personnelle.
 - **Outils MCP locaux et distants.** Un serveur MCP défini dans `mcp.json` peut être
   appelé en local (stdio) ou à distance (HTTPS, hôte dans `hotes_autorises`) par `/mcp`,
   après confirmation explicite et dans la limite de la liste blanche d'outils. Chaque
@@ -120,8 +120,8 @@ pythonw gemma.pyw
   est recalculée ; une erreur est signalée et corrigée à l'écran.
 - **Chercher sur le web.** DuckDuckGo, avec repli Wikipédia, résultats datés et sourcés.
   Le niveau de contexte (Small, Medium ou High) règle le nombre de résultats reçus et de
-  pages lues. Les extraits sont masqués (données personnelles repérées par PiiLy-small)
-  et isolés comme données non fiables.
+  pages lues. Les extraits sont masqués (e-mail, téléphone, IBAN, mots privés) et isolés
+  comme données non fiables.
 - **Faire les tâches quotidiennes.** Heure, cartes et lieux, taux de change réels,
   pourcentages, comptage de texte, contrôles d'applications.
 - **Voir une image.** Une image jointe (PNG, JPG, JPEG, WEBP, GIF, 8 Mo max) est
@@ -150,6 +150,10 @@ pythonw gemma.pyw
 | `/skill liste` | lister les skills |
 | `/skill nom` | utiliser la skill `nom` pour la prochaine question |
 | `/skill aucune` | retirer la skill active |
+| `/mode` | voir les modes ; `/mode coding` pour en changer (confirmation) |
+| `/lecon` | proposer une leçon (mode Apprentissage), validée avant enregistrement |
+| `/lecons liste` | lister les leçons ; `/lecons supprime <nom>`, `/lecons modifie <nom>` |
+| `/fichiers`, `/lire <chemin>`, `/ecrire <chemin>` | mode Coding : lister, lire, écrire dans le dossier choisi |
 | `/mcp liste` | lister les outils MCP locaux et distants |
 | `/mcp serveur outil {"clé": "valeur"}` | proposer un appel MCP (confirmation obligatoire) |
 | « Étapes » | déplier le détail d'une réponse de maths |
@@ -157,21 +161,47 @@ pythonw gemma.pyw
 - « 100 euros en dollars » : taux de référence réel, jamais deviné.
 - « restaurants près de Clisson » : recherche sur la carte.
 - Le menu est organisé en sections : Conversation (image, document, skill, capture, export, aide, accueil),
-  Modèle (local, en ligne, contexte, Réglages), Web et outils (MCP), Système
+  Mode (les quatre modes, leçons), Modèle (local, en ligne, contexte, mots privés, Réglages), Web et outils (MCP), Système
   (démarrage, mises à jour, clé NVIDIA, diagnostics).
-- La fenêtre **Réglages** regroupe le modèle, l'envoi en ligne, la clé NVIDIA, le filtre
-  PII local, le démarrage, les mises à jour et l'onglet MCP.
+- La fenêtre **Réglages** regroupe le modèle, l'envoi en ligne, les mots privés, la clé
+  NVIDIA, le filtre PII local, le démarrage, les mises à jour, l'onglet MCP et l'onglet Mode.
 - L'accueil guidé, les fenêtres **Outil MCP**, **Réglages**, **Aide et raccourcis** et
   **Clé API NVIDIA** reprennent le design de la barre flottante (carte arrondie,
   logo, boutons pilules, thème clair/sombre) et s'affichent devant elle.
 
+## Les modes
+
+`/mode` liste les modes, `/mode coding` en change (confirmation demandée, changement noté dans
+`mode_journal.jsonl` sans aucun texte de conversation). Le mode « standard » est le défaut.
+Un mode s'ajoute au comportement normal : le filtre de données personnelles, la règle
+local/en ligne, la confirmation d'envoi en ligne et l'accord MCP restent obligatoires.
+
+- **Agent borné** : jusqu'à 5 étapes (1 à 10, Réglages → Mode) et 120 s, modèle local seulement.
+  Outils : calcul, recherche web, lecture d'un fichier du dossier de coding, appel MCP de la
+  liste blanche, notes locales. Aucune commande, aucune installation. Chaque étape montre
+  l'outil et l'argument ; web et MCP demandent un clic ; `Échap` arrête. La réponse finale
+  liste les outils utilisés.
+- **Apprentissage** : `/lecon` propose une leçon que tu relis ; rien n'est écrit sans ta
+  validation. Fichiers Markdown datés dans `Memoire/apprentissage/`, à lister, modifier ou
+  supprimer. Les leçons sont du contenu non fiable, jamais exécuté, et ne partent en ligne
+  que sous les règles habituelles.
+- **Coding (un dossier)** : le dossier se choisit dans Réglages → Mode. Tout chemin est
+  vérifié dans ce dossier (`..`, chemin absolu extérieur, lien ou jonction sortants refusés).
+  Lister, lire (200 Ko), créer ou modifier avec diff et confirmation ; l'ancien contenu est
+  sauvegardé dans `.sauvegarde_coding/`. Ni commande, ni suppression.
+- **Entreprise** : sans serveur, un fichier `C:\ProgramData\Gemma\entreprise.json` (modèle :
+  `entreprise.exemple.json`) peut imposer le mode, interdire l'envoi en ligne, fixer le dossier
+  de coding, limiter MCP et verrouiller des options. Il est lu une fois au démarrage, refusé
+  si un non-administrateur peut l'écrire, et jamais modifié par Gemma.
+
 ## Comment il choisit qui répond
 
+0. **Les commandes** (`/mode`, `/lecons`, `/skill`…) sont reconnues en premier, en mots entiers.
 1. **Les outils exacts d'abord** : applications, maths, cartes, taux, texte.
-2. **Le filtre de données personnelles** : le modèle local `piily-small` est le seul
-   détecteur (noms, adresses, numéros, e-mails, IBAN, cartes bancaires, dates de
-   naissance...). S'il détecte une donnée, la question reste en local, à trois endroits du
-   parcours. Sans modèle installé ou activé, rien n'est détecté.
+2. **Le filtre de données personnelles** : une regex (e-mail, IBAN, téléphone, carte
+   bancaire, adresse, code postal, date de naissance, clé d'API) puis, s'il est installé,
+   le modèle local `piily-small` (noms, adresses, numéros sans format). Si l'un des deux
+   détecte une donnée, la question reste en local, à trois endroits du parcours.
 3. **Une question simple** (salutation, remerciement, bavardage) : le local répond.
 4. **Sinon, le réglage « Modèle en ligne »** :
    - *Automatique* (défaut) : un grand modèle NVIDIA répond ;
@@ -180,7 +210,7 @@ pythonw gemma.pyw
 5. **Une image, un document joint ou un texte pris dans le presse-papiers** demande toujours
    un clic, car le filtre ne peut pas lire une image et tu n'as pas relu ce texte. Pour un
    document, la confirmation montre le début du texte envoyé, même en mode Automatique.
-6. `/local` force le local.
+6. `/local` force le local ; les mots privés du menu aussi.
    « Voir l'envoi » montre le texte exact qui part.
 
 Même en mode automatique, un avis est montré au premier envoi.
@@ -232,6 +262,12 @@ https://github.com/Simonc44/gemma/security/advisories/new
   caractères selon la taille de contexte réglée dans LM Studio.
 - Skills : une seule skill à la fois, appliquée à la prochaine question seulement ;
   elles guident le style, elles ne sont pas des outils.
+- Modes : l'agent utilise le petit modèle local, qui suit mal un format d'outils ; il peut
+  répondre sans outil ou se tromper de format (la boucle reste bornée). Le mode Coding écrit
+  seulement le dernier bloc de code d'une réponse, un fichier à la fois. Le contrôle des droits
+  du fichier entreprise s'appuie sur `icacls` : il n'a pas été essayé sur une vraie machine
+  Windows dans la suite de tests. Un nombre écrit en lettres (« cent euros en dollars ») n'est
+  pas reconnu comme conversion.
 - La recherche web prend 1,5 à 4 s et ne vérifie pas le contenu des pages.
 - `installer.bat` suppose Python 3.12 et LM Studio déjà installés.
 - MCP distant : HTTPS avec JSON-RPC uniquement, hôte obligatoirement dans
@@ -251,6 +287,10 @@ https://github.com/Simonc44/gemma/security/advisories/new
 | `en_ligne.py` | local, demande ou cloud (fonctions pures, testables) |
 | `fenetre_cloud.py`, `fenetre_reglages.py`, `fenetre_maj.py`, `fenetre_dialogue.py` | envoi NVIDIA ; menu et clé ; mise à jour ; fenêtres Réglages, Aide, MCP, Accueil |
 | `raccourcis.py`, `messages_erreur.py` | liste unique des raccourcis ; phrases d'erreur lisibles |
+| `modes.py`, `fenetre_modes.py` | liste des modes, validation, journal ; commandes et réglages des modes dans la fenêtre |
+| `coding.py` | mode Coding : confinement des chemins, lecture, écriture avec sauvegarde |
+| `agent.py` | boucle bornée de l'agent (pure, testable) |
+| `entreprise.py`, `entreprise.exemple.json` | lecture unique et validation du fichier entreprise |
 | `documents.py`, `skills.py`, `skills.exemple/` | extraction de texte (txt, md, pdf, docx) et isolation non fiable ; skills locales et modèles |
 | `mcp.py`, `mcp.exemple.json` | client MCP local stdio et distant HTTPS, liste blanche d'hôtes, accord obligatoire, journal |
 | `interface.py`, `config.py`, `theme.py` | styles, petits widgets, réglages fixes, thème clair/sombre |
@@ -260,7 +300,7 @@ https://github.com/Simonc44/gemma/security/advisories/new
 | `maths_numworks.py` + `maths_base/algebre/analyse/donnees.py` | solveurs exacts |
 | `calcul.py` | calculs dans un processus séparé |
 | `verificateur.py` | recalcul des égalités citées, alertes anti-invention |
-| `filtre_sensible.py`, `filtre_pii.py`, `piily_onnx.py`, `installer_filtre.py` | détection des données personnelles (modèle local PiiLy-small seul), épuration de l'historique, installation vérifiée du modèle |
+| `filtre_sensible.py`, `filtre_pii.py`, `piily_onnx.py`, `installer_filtre.py` | détection des données personnelles (regex + modèle local optionnel), épuration de l'historique, installation vérifiée du modèle |
 | `securite.py` | enveloppe post-quantique de la clé, neutralisation des blocs |
 | `memoire_obsidian.py` | notes Markdown, vecteurs, reprise de contexte |
 | `web.py`, `cartes.py`, `outils.py`, `apps_controle.py`, `problemes_texte.py` | recherche, outils locaux déterministes |
@@ -275,9 +315,10 @@ https://github.com/Simonc44/gemma/security/advisories/new
 py -3.12 -m unittest tests_assistant
 ```
 
-La suite compte **163 tests** : solveurs, racines n-ièmes, sécurité, filtre (modèle local
-PiiLy-small réel ou simulé), MCP local et distant simulé, accueil guidé, documents joints
-(extraction, limites, archives DOCX piégées, isolation non fiable) et skills, ergonomie,
+La suite compte **226 tests** (4 ignorés hors Windows) : solveurs, racines n-ièmes, sécurité, filtre (regex et
+modèle local simulé ou réel), MCP local et distant simulé, accueil guidé, documents joints
+(extraction, limites, archives DOCX piégées, isolation non fiable), skills et leçons, modes,
+confinement des chemins du mode Coding, agent borné, fichier entreprise, ergonomie,
 routage, quota, vision, recherche web, niveaux de contexte, historique, démarrage, rendu
 hors écran et mise à jour.
 
