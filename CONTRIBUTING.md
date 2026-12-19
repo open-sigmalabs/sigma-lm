@@ -45,12 +45,12 @@ Requirements: Windows 10 or 11, Python 3.12, Git, and LM Studio with the
 
 Option A, automatic:
 
-```bat
-installer.bat
+```powershell
+powershell -ExecutionPolicy Bypass -File .\installer.ps1
 ```
 
-It creates `.venv`, installs the dependencies, and puts a **Sigma** shortcut on
-the Desktop.
+It creates `.venv`, installs the dependencies, checks the imports, and puts a
+**Sigma** shortcut on the Desktop.
 
 Option B, manual:
 

@@ -16,6 +16,10 @@
 <img src="assets/badges/python.svg" alt="Python 3.12">
 <a href="LICENSE"><img src="assets/badges/license.svg" alt="MIT License"></a>
 
+<br><br>
+
+<a href="#installation"><img src="assets/badges/install.svg" alt="Install on Windows" height="44"></a>
+
 </p>
 
 Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language models on your machine, keeps personal data offline by default, and delegates all mathematics to SymPy instead of a language model. Cloud models (NVIDIA) are optional and require explicit consent.
@@ -94,9 +98,17 @@ To report a vulnerability, **do not open a public issue**. Use the private advis
 
 ### Automatic
 
-Run `installer.bat`. It creates a `.venv` environment, installs the dependencies, and places a **Sigma** shortcut on the Desktop.
+Run `installer.ps1` from the repository folder:
 
-> `installer.bat` assumes that Python 3.12 and LM Studio are already installed.
+```powershell
+powershell -ExecutionPolicy Bypass -File .\installer.ps1
+```
+
+You can also right-click `installer.ps1` and choose **Run with PowerShell**. If Windows blocks a downloaded script, use the command above.
+
+`installer.ps1` checks Python 3.12, creates a `.venv` environment (and recreates it if it uses another Python version), installs the dependencies, checks the imports, places a **Sigma** shortcut on the Desktop, and writes `installation.log`. At the end, it offers to open Sigma.
+
+> `installer.ps1` assumes that Python 3.12 and LM Studio are already installed.
 
 ### Manual
 

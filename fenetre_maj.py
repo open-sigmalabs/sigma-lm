@@ -105,7 +105,7 @@ class MiseAJour:
             if res["sauvegarde"]:
                 texte += f"\n\nAncienne version : `{res['sauvegarde']}`."
             if res["dependances"]:
-                texte += ("\n\nLes dépendances ont changé : relance `installer.bat` "
+                texte += ("\n\nLes dépendances ont changé : relance `installer.ps1` "
                           "avant de rouvrir Sigma.")
             statut = "Mise à jour installée"
         self.recu = texte
