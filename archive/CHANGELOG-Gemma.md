@@ -5,8 +5,6 @@ under the name **Gemma**. The current changelog is in [`../CHANGELOG.md`](../CHA
 
 The Gemma logo was replaced by the Sigma logo when the name changed.
 
-These versions were published under the name **Gemma**.
-
 ## [5.7] — 2026-12-18
 
 Reliability release. Python only, no new dependency.
