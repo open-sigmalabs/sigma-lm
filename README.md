@@ -21,7 +21,7 @@
 </p>
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\installer.ps1
+irm https://raw.githubusercontent.com/open-sigmalabs/sigma-lm/main/installer.ps1 | iex
 ```
 
 Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language models on your machine, keeps personal data offline by default, and delegates all mathematics to SymPy instead of a language model. Cloud models (NVIDIA) are optional and require explicit consent.
@@ -100,15 +100,15 @@ To report a vulnerability, **do not open a public issue**. Use the private advis
 
 ### Automatic
 
-Run `installer.ps1` from the repository folder. Use the copy button on the right of the command:
+Open **PowerShell** (Start menu, type `PowerShell`), paste this command, and press Enter. Use the copy button on the right of the command:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\installer.ps1
+irm https://raw.githubusercontent.com/open-sigmalabs/sigma-lm/main/installer.ps1 | iex
 ```
 
-You can also right-click `installer.ps1` and choose **Run with PowerShell**. If Windows blocks a downloaded script, use the command above.
+The command downloads the repository into `%LOCALAPPDATA%\Sigma`, runs `installer.ps1`, checks Python 3.12, creates a `.venv` environment (and recreates it if it uses another Python version), installs the dependencies, checks the imports, places a **Sigma** shortcut on the Desktop, and writes `installation.log`. At the end, it offers to open Sigma.
 
-`installer.ps1` checks Python 3.12, creates a `.venv` environment (and recreates it if it uses another Python version), installs the dependencies, checks the imports, places a **Sigma** shortcut on the Desktop, and writes `installation.log`. At the end, it offers to open Sigma.
+You can also run `installer.ps1` inside a local clone: it then installs in the clone folder.
 
 > `installer.ps1` assumes that Python 3.12 and LM Studio are already installed.
 

@@ -1,7 +1,12 @@
 ﻿# Installe Sigma dans un environnement à part et crée un raccourci sur le Bureau.
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 
-$dossier = Split-Path -Parent $MyInvocation.MyCommand.Path
+# Mode distant (irm ... | iex) : installe dans %LOCALAPPDATA%\Sigma
+$origine = $PSScriptRoot
+$distant = (-not $origine) -or (-not (Test-Path (Join-Path $origine 'sigma.pyw')))
+$dossier = if ($distant) { Join-Path $env:LOCALAPPDATA 'Sigma' } else { $origine }
+New-Item -ItemType Directory -Force -Path $dossier | Out-Null
 Set-Location $dossier
 $journal = Join-Path $dossier 'installation.log'
 Start-Transcript -Path $journal -Force | Out-Null
@@ -25,10 +30,30 @@ Write-Host '  Installation de Sigma' -ForegroundColor Cyan
 Write-Host '  ---------------------' -ForegroundColor DarkCyan
 Write-Host ''
 
+# Téléchargement du dépôt si le script est lancé seul
+if ($distant) {
+    Ecrire 'Téléchargement de Sigma (dépôt GitHub)...' 'Cyan'
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+    $zip = Join-Path $env:TEMP 'sigma-lm.zip'
+    $extraction = Join-Path $env:TEMP ('sigma-lm-' + [guid]::NewGuid().ToString('N'))
+    try {
+        Invoke-WebRequest -Uri 'https://github.com/open-sigmalabs/sigma-lm/archive/refs/heads/main.zip' -OutFile $zip -UseBasicParsing
+        Expand-Archive -Path $zip -DestinationPath $extraction -Force
+    } catch {
+        Echouer "Téléchargement impossible. Vérifie la connexion Internet."
+    }
+    $source = Get-ChildItem -Path $extraction -Directory | Select-Object -First 1
+    if (-not $source) {
+        Echouer "Archive de téléchargement invalide."
+    }
+    Copy-Item -Path (Join-Path $source.FullName '*') -Destination $dossier -Recurse -Force
+    Remove-Item -Recurse -Force $extraction, $zip -ErrorAction SilentlyContinue
+}
+
 # Fichiers nécessaires
 foreach ($fichier in 'requirements.txt', 'sigma.pyw', 'logo.ico') {
     if (-not (Test-Path (Join-Path $dossier $fichier))) {
-        Echouer "Fichier manquant : $fichier. Relance le script depuis le dossier du dépôt Sigma."
+        Echouer "Fichier manquant : $fichier. Relance l'installation."
     }
 }
 
@@ -114,6 +139,7 @@ Write-Host 'Installation terminée.' -ForegroundColor Green
 Write-Host "Raccourci créé sur le Bureau : Sigma"
 Write-Host 'Démarre LM Studio avec le modèle gemma-3-1b-it (serveur local http://127.0.0.1:1234),'
 Write-Host 'puis ouvre Sigma.'
+Write-Host "Dossier : $dossier" -ForegroundColor DarkGray
 Write-Host "Journal : $journal" -ForegroundColor DarkGray
 Write-Host ''
 $reponse = Read-Host 'Ouvrir Sigma maintenant ? (O/N)'
