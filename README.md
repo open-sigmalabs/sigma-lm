@@ -16,8 +16,6 @@
 <img src="assets/badges/python.svg" alt="Python 3.12">
 <a href="LICENSE"><img src="assets/badges/license.svg" alt="MIT License"></a>
 
-<br><br>
-
 </p>
 
 <h3 align="center">Install Sigma on Windows</h3>
