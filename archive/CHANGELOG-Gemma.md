@@ -5,6 +5,19 @@ under the name **Gemma**. The current changelog is in [`../CHANGELOG.md`](../CHA
 
 The Gemma logo was replaced by the Sigma logo when the name changed.
 
+## Archives
+
+One ZIP file per archived Gemma version, made from the Git history:
+
+- [gemma-v5.7.zip](gemma-v5.7.zip) — 2026-12-18
+- [gemma-v5.6.zip](gemma-v5.6.zip) — 2026-12-16
+- [gemma-v5.5.zip](gemma-v5.5.zip) — 2026-12-16
+- [gemma-v5.4.zip](gemma-v5.4.zip) — 2026-12-16
+- [gemma-v5.3.zip](gemma-v5.3.zip) — 2026-12-16
+- [gemma-v5.2.zip](gemma-v5.2.zip) — 2026-12-17
+- [gemma-v5.1.zip](gemma-v5.1.zip) — 2026-12-16
+- [gemma-v1.1.zip](gemma-v1.1.zip) — first version (no reliable date)
+
 ## [5.7] — 2026-12-18
 
 Reliability release. Python only, no new dependency.
