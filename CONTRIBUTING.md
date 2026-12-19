@@ -109,7 +109,7 @@ Rules:
 
 ## Maintainer: publish a release
 
-1. Update `VERSION` in `config.py` and add the release notes in `CHANGELOG.md`.
+1. Update `VERSION` in `config.py`, add the release notes in `CHANGELOG.md`, and put the new version in `assets/badges/version.svg` (and `ci.svg` if the CI status changes).
 2. Commit and push to `main`.
 3. Create and push the tag (for example `v0.0.2`).
 4. Download the zipball GitHub creates for that tag and compute its SHA-256:

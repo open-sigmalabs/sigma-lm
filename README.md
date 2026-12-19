@@ -10,11 +10,11 @@
 
 <b>A local-first personal AI assistant for Windows, powered by LM Studio, with exact symbolic math via SymPy.</b>
 
-<a href="https://github.com/open-sigmalabs/sigma-lm/releases/latest"><img src="https://img.shields.io/github/v/release/open-sigmalabs/sigma-lm?style=for-the-badge&label=version&color=6C5CE7&logo=github&logoColor=white" alt="Latest release"></a>
-<a href="https://github.com/open-sigmalabs/sigma-lm/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/open-sigmalabs/sigma-lm/ci.yml?branch=main&style=for-the-badge&label=CI&logo=githubactions&logoColor=white" alt="CI status"></a>
-<img src="https://img.shields.io/badge/Windows_10_%7C_11-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="Windows 10 and 11">
-<img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12">
-<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge&logo=opensourceinitiative&logoColor=white" alt="MIT License"></a>
+<a href="https://github.com/open-sigmalabs/sigma-lm/releases/latest"><img src="assets/badges/version.svg" alt="Latest release: v0.0.1"></a>
+<a href="https://github.com/open-sigmalabs/sigma-lm/actions/workflows/ci.yml"><img src="assets/badges/ci.svg" alt="CI: passing"></a>
+<img src="assets/badges/windows.svg" alt="Windows 10 and 11">
+<img src="assets/badges/python.svg" alt="Python 3.12">
+<a href="LICENSE"><img src="assets/badges/license.svg" alt="MIT License"></a>
 
 </p>
 
