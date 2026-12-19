@@ -5,6 +5,13 @@ All notable changes to Sigma.
 The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 [`archive/CHANGELOG-Gemma.md`](archive/CHANGELOG-Gemma.md).
 
+## [Unreleased]
+
+### Changed
+
+- Default interface language is now English. French stays available in Réglages → Système and on the first guided setup page; an already saved choice is kept.
+- README: the top of the file presents the two install ways, the standalone `Sigma.exe` executable or the command-line installer.
+
 ## [0.0.3] — 2026-12-19
 
 ### Added

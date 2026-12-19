@@ -18,9 +18,16 @@
 
 <h3 align="center">Install Sigma on Windows</h3>
 
-```powershell
-irm https://raw.githubusercontent.com/open-sigmalabs/sigma-lm/main/installer.ps1 | iex
-```
+**Choose one way:**
+
+- **Executable (no Python needed):** download `Sigma.exe` from the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and run it. See [Executable (no Python needed)](#executable-no-python-needed).
+- **Command line (Python 3.12):** open PowerShell and run:
+
+  ```powershell
+  irm https://raw.githubusercontent.com/open-sigmalabs/sigma-lm/main/installer.ps1 | iex
+  ```
+
+  See [Command line install](#command-line-install-python-312).
 
 Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language models on your machine, keeps personal data offline by default, and delegates all mathematics to SymPy instead of a language model. Cloud models (NVIDIA) are optional and require explicit consent.
 
@@ -93,13 +100,32 @@ To report a vulnerability, **do not open a public issue**. Use the private advis
 ## Requirements
 
 - Windows 10 or 11
-- Python 3.12 (tested with 3.12.10)
+- Python 3.12 (tested with 3.12.10), only for the command-line install; the executable needs no Python
 - The installer downloads llama.cpp (`llama-server.exe`, CPU build, SHA-256 verified) and the GGUF model you choose (SHA-256 verified). No separate application is needed.
 - *(Optional)* An NVIDIA API key for remote models and vision
 
 ## Installation
 
-### Automatic
+Two ways: the standalone executable (no Python) or the command-line installer (Python 3.12).
+
+### Executable (no Python needed)
+
+1. Open the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and download `Sigma.exe` (about 266 MB).
+2. Put it in a folder, for example `C:\Sigma`.
+3. For the local model, either copy `llama\llama-server.exe` from the llama.cpp `b13523` CPU build into `C:\Sigma\llama\` (or run `installer.ps1` once in a folder with Python), then let the guided setup download the model into `C:\Sigma\modeles\`. Without a local model, Sigma still works with an NVIDIA API key or a local server already listening at `http://127.0.0.1:1234`.
+4. Double-click `Sigma.exe`. The guided setup opens on first launch.
+
+Data stays next to `Sigma.exe`: `Memoire\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. The executable does not install automatic updates itself: when a new version is out, download the new exe from the releases page. The release notes give the SHA-256 and Ed25519 signature of `Sigma.exe` (`Sigma.exe SHA256:` and `Sigma.exe SIGNATURE:` lines) so you can verify the download.
+
+#### Build the executable yourself
+
+```powershell
+.\build_exe.ps1
+```
+
+This builds `dist\Sigma.exe` with PyInstaller: one Windows executable with Python, PySide6 and the dependencies inside (about 266 MB). Users do not need Python, Git, or a `.venv`.
+
+### Command line install (Python 3.12)
 
 Open **PowerShell** (Start menu, type `PowerShell`), paste this command, and press Enter. Use the copy button on the right of the command:
 
@@ -124,19 +150,7 @@ You can also run `installer.ps1` inside a local clone: it then installs in the c
 
 > `installer.ps1` assumes that Python 3.12 is already installed. If llama.cpp or the model cannot be downloaded, the installation still completes: Sigma then uses a local server already running at `http://127.0.0.1:1234` (for example LM Studio). Use `-SkipModel` to skip both downloads.
 
-### Executable (no Python needed)
-
-```powershell
-.\build_exe.ps1
-```
-
-This builds `dist\Sigma.exe` with PyInstaller: one Windows executable with Python, PySide6 and the dependencies inside (about 270 MB). Users do not need Python, Git, or a `.venv`.
-
-Data stays next to `Sigma.exe`: `Memoire\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. llama.cpp and the GGUF model are not inside the exe: the guided setup downloads the model, and `llama\llama-server.exe` comes from `installer.ps1` or from the llama.cpp release.
-
-The executable does not install automatic updates itself: when a new version is out, download the new exe from GitHub.
-
-### Manual
+#### Manual
 
 ```bat
 py -3.12 -m pip install -r requirements.txt
@@ -233,7 +247,7 @@ Requests are routed in the following order:
 | `memoire_obsidian.py` | Markdown notes, vectors, context recovery |
 | `serveur_local.py`, `modeles_locaux.py` | Local model management: starts `llama-server.exe` (`llama/`, `modeles/`, `modeles/choisi.txt`), keeps it running after Sigma exits, downloads a model from the guided setup (SHA-256 verified) |
 | `chemins.py`, `build_exe.ps1` | Resource and data folders (source and frozen exe); PyInstaller build of `dist\Sigma.exe` |
-| `langue.py` | Interface language: French (default) or English. Setting in Réglages → Système or in the first setup page; the value is stored in QSettings key `langue`; changing it restarts Sigma. Translates widgets, menus, dialogs, status messages and model instructions |
+| `langue.py` | Interface language: English (default) or French. Setting in Réglages → Système or in the first setup page; the value is stored in QSettings key `langue`; changing it restarts Sigma. Translates widgets, menus, dialogs, status messages and model instructions |
 | `web.py`, `cartes.py`, `outils.py`, `apps_controle.py`, `problemes_texte.py` | Web search and deterministic local tools |
 | `formules.py`, `markdown_vue.py`, `racines.py` | Formula rendering (QPainter), Markdown rendering, n-th root display |
 | `demarrage.py`, `verif_windows.py` | Startup splash and Windows checks |

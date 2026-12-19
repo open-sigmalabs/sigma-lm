@@ -1,17 +1,17 @@
 """Choix de la langue de l'interface et traductions (francais -> anglais).
 
 La langue est gardee dans QSettings("Sigma", "barre"), cle « langue ».
-Valeurs : « fr » (defaut) ou « en ». Un changement de langue relance Sigma.
+Valeurs : « en » (defaut) ou « fr ». Un changement de langue relance Sigma.
 """
 from __future__ import annotations
 
-LANGUES = (("fr", "Français"), ("en", "English"))
-_DEFAUT = "fr"
+LANGUES = (("en", "English"), ("fr", "Français"))
+_DEFAUT = "en"
 _COURANTE = _DEFAUT
 
 
 def est_fr() -> bool:
-    return _COURANTE == _DEFAUT
+    return _COURANTE == "fr"
 
 
 def langue() -> str:

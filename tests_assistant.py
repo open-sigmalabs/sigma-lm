@@ -32,6 +32,7 @@ import cartes  # noqa: E402
 import demarrage  # noqa: E402
 import importlib.machinery  # noqa: E402
 import importlib.util  # noqa: E402
+import langue  # noqa: E402
 import markdown_vue  # noqa: E402
 import memoire_obsidian  # noqa: E402
 import filtre_sensible  # noqa: E402
@@ -51,6 +52,10 @@ import routeur_nim  # noqa: E402
 import securite  # noqa: E402
 import verificateur  # noqa: E402
 import web  # noqa: E402
+
+# La langue par defaut de Sigma est l'anglais ; les tests existants verifient
+# les textes francais. TestLangue gere lui-meme le choix de langue.
+langue.choisir("fr")
 
 
 # les tests n'ecrivent jamais dans la vraie memoire
@@ -1247,7 +1252,10 @@ class _Isole:
         from PySide6.QtCore import QSettings as QS
         ini = str(Path(tmp) / "reglages.ini")
         pre = QS(ini, QS.IniFormat)
-        for cle, val in (valeurs or {}).items():
+        # Les tests d'interface existants verifient les textes francais.
+        reglages = {"langue": "fr"}
+        reglages.update(valeurs or {})
+        for cle, val in reglages.items():
             pre.setValue(cle, val)
         pre.sync()
         vrai = sigma_mod.QSettings
@@ -4940,6 +4948,18 @@ class TestLangue(unittest.TestCase):
         self.assertEqual([onglets.tabText(i) for i in range(2)], ["Privacy", "System"])
         self.assertEqual([combo.itemText(i) for i in range(4)],
                          ["Automatic", "Never", "Français", "English"])
+
+    def test_anglais_par_defaut(self):
+        import config
+        import langue
+        from PySide6.QtCore import QSettings
+        with tempfile.TemporaryDirectory() as tmp:
+            reglages = QSettings(str(Path(tmp) / "vide.ini"), QSettings.IniFormat)
+            self.assertEqual(langue.charger(reglages), "en")
+        self.assertEqual(langue.t("Nouvelle discussion"), "New chat")
+        self.assertEqual(langue.t("Demande à Sigma"), "Ask Sigma")
+        self.assertEqual(config.systeme(), config.SYSTEM_EN)
+        self.assertIn("English", config.systeme_en_ligne())
 
 
 class TestChemins(unittest.TestCase):

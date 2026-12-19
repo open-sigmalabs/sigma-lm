@@ -101,7 +101,7 @@ Rules:
 - Pure logic goes in modules without Qt (`outils.py`, `modes.py`, `routage.py`,
   `securite.py`, `mise_a_jour.py`, etc.). UI code stays in `sigma.pyw` and the
   `fenetre_*.py` files.
-- User-facing text is in French. Comments and docstrings may be in French.
+- User-facing source strings are in French; English translations are in `langue.py` (English is the default interface language). Comments and docstrings may be in French.
 - `README.md`, `SECURITY.md`, `CHANGELOG.md` and this file are in English.
 - Keep the style of the existing code: short functions, clear names.
 - Never commit secrets or personal data. `.env`, `Memoire/`, `mcp.json`,
