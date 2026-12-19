@@ -82,7 +82,7 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 - Documents are treated as data, never as instructions. Their content is wrapped in randomly tagged delimiters marked as untrusted.
 - Web snippets sent to the large model are masked and presented as untrusted.
 - NVIDIA (trial) may store exchanged messages. Do not send personal information to it.
-- Updates are installed only if their SHA-256 matches the `SHA256: …` line in the release notes. This is an integrity check, not a cryptographic signature: trust ultimately relies on the `open-sigmalabs` GitHub account.
+- Updates are installed only after two checks: the Ed25519 signature of the zipball against the public key in `mise_a_jour.py` (`CLE_PUBLIQUE_MAJ`), then the SHA-256 against the `SHA256: …` line in the release notes. An update with a missing or invalid signature is refused.
 - The PII model is heuristic. It may miss data or flag public names, and it does not replace good judgment.
 
 To report a vulnerability, **do not open a public issue**. Use the private advisory form described in [SECURITY.md](SECURITY.md) or go directly to [GitHub private security advisories](https://github.com/open-sigmalabs/sigma-lm/security/advisories/new).
