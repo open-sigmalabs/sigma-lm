@@ -132,11 +132,37 @@ def erreur_passagere(erreur) -> bool:
     return bool(_MOTIF_PASSAGER.search(str(erreur or "")))
 
 
+def normaliser_messages(messages):
+    """Fusionne les messages de meme role : Gemma exige user et assistant alternes.
+
+    Les messages systeme (consigne, memoire, skill, lecon) sont regroupes en un seul
+    en tete, puis les messages user ou assistant qui se suivent sont colles.
+    """
+    systemes = []
+    autres = []
+    for m in messages:
+        contenu = m.get("content") or ""
+        if m.get("role") == "system":
+            if contenu.strip():
+                systemes.append(contenu)
+            continue
+        role = "assistant" if m.get("role") == "assistant" else "user"
+        if autres and autres[-1]["role"] == role:
+            autres[-1]["content"] += "\n\n" + contenu
+        else:
+            autres.append({"role": role, "content": contenu})
+    sortie = []
+    if systemes:
+        sortie.append({"role": "system", "content": "\n\n".join(systemes)})
+    sortie.extend(autres)
+    return sortie
+
+
 def demander(messages, stop, modele, temperature=0.4):
     """Genere la reponse morceau par morceau (streaming SSE)."""
     body = json.dumps({
         "model": modele,
-        "messages": messages,
+        "messages": normaliser_messages(messages),
         "max_tokens": 1500,
         "temperature": temperature,
         "repeat_penalty": 1.1,  # limite les redites des petits modeles
