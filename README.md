@@ -18,7 +18,7 @@
 
 <br><br>
 
-<a href="#installation"><img src="assets/badges/install.svg" alt="Install on Windows" height="44"></a>
+<a href="#installation"><img src="assets/badges/terminal.svg" alt="Terminal: powershell -ExecutionPolicy Bypass -File .\installer.ps1" width="704"></a>
 
 </p>
 
@@ -98,7 +98,7 @@ To report a vulnerability, **do not open a public issue**. Use the private advis
 
 ### Automatic
 
-Run `installer.ps1` from the repository folder:
+Run `installer.ps1` from the repository folder. Click the terminal at the top of this page to come here, then use the copy button of this code block:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\installer.ps1
