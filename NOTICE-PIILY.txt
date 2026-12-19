@@ -1,0 +1,64 @@
+PiiLy model weights
+Copyright 2026 The PiiLy authors
+
+These weights are licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes or is derived from the following third-party material.
+
+1. Base model
+   The weights were fine-tuned from the first 11 of the 22 layers of mmBERT-small
+   (https://huggingface.co/jhu-clsp/mmBERT-small, commit abc32620dd4f6ab06f5fbe905dc25f310618e09f), MIT License.
+   Changes: the layers 12 to 22 were removed; the weights were trained further for token classification
+   (70 classes); onnx/model_fp16.onnx and onnx/model_int8.onnx hold them as 16-bit floats and as 8-bit
+   integers; onnx/model_int8.onnx keeps 130,277 of the 256,000 rows of the word table.
+
+   MIT License
+
+   Copyright (c) 2026 JHU-CLSP
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+   associated documentation files (the "Software"), to deal in the Software without restriction, including
+   without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+   following conditions:
+
+   The above copyright notice and this permission notice shall be included in all copies or substantial
+   portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+   LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+   EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+   IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+   THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+   tokenizer.json is the file of mmBERT-small, unchanged.
+
+2. Training data
+   The training data is not included in these files.
+
+   a. OpenPII 1M - Multilingual PII Masking Dataset, by Ai4Privacy / Ai Suisse SA.
+      Copyright (c) 2026 Ai Suisse SA.
+      https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1m (commit
+      ecfdc547f4a0955600cfe6ab98ba2a162207fcc0)
+      Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . The data set is provided
+      "as is" without warranties of any kind.
+      Changes: 20,990 rows of the train split were used, in English, French, Spanish, German, Italian and
+      Portuguese: 12,000 rows with their labels and 8,990 rows as text only. The labels were mapped to the
+      classes of this model: name parts and address parts were joined into one span, and rules set the classes
+      of dates of birth, places of birth and time stamps. The source label TITLE and the labels that map to
+      the classes GENDER and AGE were not used.
+
+   b. Nemotron-PII: Synthesized Data for Privacy-Preserving AI, by Amy Steier, Andre Manoel, Alexa
+      Haushalter and Maarten Van Segbroeck, NVIDIA Corporation, 2025.
+      https://huggingface.co/datasets/nvidia/Nemotron-PII (commit b70ffaf5ff39e079776134c5bf4381f00a9fd1ed)
+      Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/legalcode .
+      Changes: 21,000 documents of the train split were used: 12,000 documents with their labels and 9,000
+      documents as text only. The labels were mapped to the classes of this model: name parts and address
+      parts were joined into one span, an age was joined with its unit, and rules set the classes of places
+      of birth and time stamps. The source labels "time" and "language" and the labels that map to the
+      classes OCCUPATION, EDUCATION, RELIGION, SEXUAL_ORIENTATION, PROFESSIONAL_LICENCE, ETHNICITY and
+      GENDER were not used.
+
+   c. Synthetic documents made for this project. Their text was written by Claude models (Anthropic:
+      claude-haiku-5-5 and claude-sonnet-5-5) from value sheets made by the code of this project. All
+      personal values in them are made up.
