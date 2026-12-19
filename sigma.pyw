@@ -290,7 +290,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.sources = []
         self.hors_ligne = False
         self.puces = []
-        self.logo = QPixmap(str(DOSSIER / "logo.png"))
+        self.logo = QPixmap(str(DOSSIER / "logo_barre.png"))  # logo de la barre d'envoi
         self._logo_lisse = None
         self._logo_cote = 0
 
