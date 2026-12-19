@@ -1,21 +1,17 @@
 <p align="center">
-
 <img src="logo.png" alt="Sigma logo" width="120">
-
 </p>
 
 <h1 align="center">Sigma</h1>
 
 <p align="center">
-
 <b>A local-first personal AI assistant for Windows, powered by LM Studio, with exact symbolic math via SymPy.</b>
-
+<br>
 <a href="https://github.com/open-sigmalabs/sigma-lm/releases/latest"><img src="assets/badges/version.svg" alt="Latest release: v0.0.1"></a>
 <a href="https://github.com/open-sigmalabs/sigma-lm/actions/workflows/ci.yml"><img src="assets/badges/ci.svg" alt="CI: passing"></a>
 <img src="assets/badges/windows.svg" alt="Windows 10 and 11">
 <img src="assets/badges/python.svg" alt="Python 3.12">
 <a href="LICENSE"><img src="assets/badges/license.svg" alt="MIT License"></a>
-
 </p>
 
 <h3 align="center">Install Sigma on Windows</h3>
