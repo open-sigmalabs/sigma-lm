@@ -22,7 +22,7 @@ First Sigma release. Sigma starts from Gemma 5.8, the last Gemma version.
 - Screenshots of the interface in `screenshots/`, shown in the README.
 - Signed updates: each release zipball is signed with Ed25519 and verified against the public key in `mise_a_jour.py` before extraction, in addition to SHA-256.
 - Local model requests merge same-role messages so the Gemma chat template accepts them (user / assistant alternate).
-- PowerShell installer (`installer.ps1`) with a terminal block (command and copy button) at the top of the README; it replaces `installer.bat`.
+- PowerShell installer (`installer.ps1`) with a copyable command block (GitHub copy button) at the top of the README; it replaces `installer.bat`.
 
 ### Changed
 

@@ -18,9 +18,11 @@
 
 <br><br>
 
-<a href="#installation"><img src="assets/badges/terminal.svg" alt="Terminal: powershell -ExecutionPolicy Bypass -File .\installer.ps1" width="704"></a>
-
 </p>
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\installer.ps1
+```
 
 Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language models on your machine, keeps personal data offline by default, and delegates all mathematics to SymPy instead of a language model. Cloud models (NVIDIA) are optional and require explicit consent.
 
@@ -98,7 +100,7 @@ To report a vulnerability, **do not open a public issue**. Use the private advis
 
 ### Automatic
 
-Run `installer.ps1` from the repository folder. Click the terminal at the top of this page to come here, then use the copy button of this code block:
+Run `installer.ps1` from the repository folder. Use the copy button on the right of the command:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\installer.ps1
