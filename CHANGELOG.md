@@ -19,6 +19,7 @@ First Sigma release. Sigma starts from Gemma 5.8, the last Gemma version.
   bundled font (`fonts/OFL.txt`).
 - Security policy (`SECURITY.md`), adapted for Sigma.
 - Contribution guide (`CONTRIBUTING.md`).
+- Screenshots of the interface in `screenshots/`, shown in the README.
 - Signed updates: each release zipball is signed with Ed25519 and verified against the public key in `mise_a_jour.py` before extraction, in addition to SHA-256.
 - Local model requests merge same-role messages so the Gemma chat template accepts them (user / assistant alternate).
 

@@ -19,6 +19,27 @@
 
 Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language models on your machine, keeps personal data offline by default, and delegates all mathematics to SymPy instead of a language model. Cloud models (NVIDIA) are optional and require explicit consent.
 
+## Screenshots
+
+<p align="center">
+  <img src="screenshots/bar.png" alt="Sigma floating bar" width="520">
+</p>
+
+<p align="center"><i>The floating bar: quick actions (Summarize, Fix, Translate) and the input field.</i></p>
+
+<p align="center">
+  <img src="screenshots/answer.png" alt="Answer in the floating bar" width="520">
+</p>
+
+<p align="center"><i>An answer in the bar, with Copier, Nouvelle discussion and Regénérer.</i></p>
+
+<p align="center">
+  <img src="screenshots/settings.png" alt="Settings window" width="420">
+  <img src="screenshots/shortcuts.png" alt="Shortcuts help window" width="400">
+</p>
+
+<p align="center"><i>Left: settings (Model and send, Privacy, System, MCP, Mode). Right: shortcuts help.</i></p>
+
 ## Highlights
 
 | Area | Summary |
