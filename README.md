@@ -200,10 +200,11 @@ Sigma queries `api.github.com` (repository set by `DEPOT_GITHUB` in `config.py`)
 
 - Downloads are accepted only from GitHub hosts over HTTPS.
 - Archives without `sigma.pyw`, or with unsafe paths, are rejected.
+- Each release zipball is signed with Ed25519. Sigma checks the `SIGNATURE: <base64>` line against the public key in `mise_a_jour.py` (`CLE_PUBLIQUE_MAJ`), then the `SHA256: <hex>` line, before any extraction. A missing or invalid signature blocks the update.
 - The previous version is kept in `.sauvegarde/`.
 - Your notes (`Memoire/`), key (`.env`), and environment (`.venv`) are never modified.
 
-To publish a release, create a tag (for example `v0.0.2`) higher than `VERSION`, then add a line `SHA256: <64 hex characters>` to the release notes. The hash is that of the GitHub-generated zipball, computed with `certutil -hashfile archive.zip SHA256` or `sha256sum archive.zip`. Published versions are listed in the [releases](https://github.com/open-sigmalabs/sigma-lm/releases) page.
+To publish a release, create a tag (for example `v0.0.2`) higher than `VERSION`, then add two lines to the release notes: `SHA256: <64 hex characters>` and `SIGNATURE: <base64>`. The hash is that of the GitHub-generated zipball, computed with `certutil -hashfile archive.zip SHA256` or `sha256sum archive.zip`. The signature is the Ed25519 signature of the same zipball, made with the maintainer's private key. `CONTRIBUTING.md` gives the exact commands. Published versions are listed in the [releases](https://github.com/open-sigmalabs/sigma-lm/releases) page.
 
 ## Known Limitations
 

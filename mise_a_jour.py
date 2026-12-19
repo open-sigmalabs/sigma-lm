@@ -2,6 +2,8 @@
 
 Rien ne s'installe sans clic. Garanties (verifiees par les tests, hors Windows reel) :
 - telechargement : HTTPS, hotes GitHub uniquement, a chaque redirection ;
+- archive : signature Ed25519 verifiee avec la cle publique de ce module, puis SHA-256,
+  avant toute extraction ;
 - archive : aucun chemin absolu, `..`, lien symbolique, nom Windows piege
   (deux-points, point final, nom court `~1`, peripherique reserve), sigma.pyw present ;
 - installation en deux temps : tout est d'abord extrait dans `.maj_staging/`,
@@ -11,6 +13,7 @@ Rien ne s'installe sans clic. Garanties (verifiees par les tests, hors Windows r
 """
 from __future__ import annotations
 
+import base64
 import datetime
 import hashlib
 import hmac
@@ -38,6 +41,9 @@ RESERVES = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)),
             *(f"lpt{i}" for i in range(1, 10))}
 AGENT = "SigmaBarre-MAJ/1.0"
 SAUVEGARDES_GARDEES = 3
+# Cle publique Ed25519 (base64). La cle privee reste chez l'auteur, hors depot.
+# Pour changer de cle, remplacer cette valeur dans une nouvelle release.
+CLE_PUBLIQUE_MAJ = "Qipf8EXn7mNhbeDt4b4qHh7biWQ2F+GBNFL14El4ou8="
 _DEPOT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 _ETIQUETTE = re.compile(r"[vV]?\d+(?:\.\d+)*[\w.+-]{0,20}")
 
@@ -94,6 +100,9 @@ def _etiquette(tag) -> str:
 
 _LIGNE_EMPREINTE = re.compile(r"^[ \t]*SHA256[ \t]*:[ \t]*([0-9a-fA-F]{64})[ \t]*$",
                               re.IGNORECASE | re.MULTILINE)
+_LIGNE_SIGNATURE = re.compile(
+    r"^[ \t]*SIGNATURE[ \t]*:[ \t]*([A-Za-z0-9+/=_-]+)[ \t]*$",
+    re.IGNORECASE | re.MULTILINE)
 
 
 def empreinte_publiee(texte: str) -> str:
@@ -119,6 +128,38 @@ def verifier_empreinte(octets: bytes, attendue: str) -> None:
             "mise à jour refusée")
 
 
+def signature_publiee(texte: str) -> str:
+    """Signature Ed25519 annoncee dans le texte de la release :
+
+    Cherche une ligne `SIGNATURE: <base64>`. Rend "" si la ligne manque,
+    ou si le texte en donne plusieurs differentes (ambigu : on ne choisit pas).
+    """
+    trouvees = {m.group(1) for m in _LIGNE_SIGNATURE.finditer(texte or "")}
+    return trouvees.pop() if len(trouvees) == 1 else ""
+
+
+def verifier_signature(octets: bytes, signature: str, cle: str | None = None) -> None:
+    """Refuse l'archive si sa signature Ed25519 n'est pas valide pour la cle publique."""
+    if not signature:
+        raise ErreurMiseAJour(
+            "la release ne donne pas de signature (ligne « SIGNATURE: … » absente) : "
+            "mise à jour refusée")
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+        publique = Ed25519PublicKey.from_public_bytes(
+            base64.b64decode(cle if cle is not None else CLE_PUBLIQUE_MAJ))
+        publique.verify(base64.b64decode(signature), octets)
+    except InvalidSignature:
+        raise ErreurMiseAJour(
+            "la signature de l'archive ne correspond pas à la clé publique : "
+            "mise à jour refusée") from None
+    except Exception:
+        raise ErreurMiseAJour(
+            "signature ou clé publique illisible : mise à jour refusée") from None
+
+
 def lire_derniere(depot: str, timeout: float = 6.0) -> dict | None:
     """Derniere version publiee (release, sinon tag) ; None si le depot n'en a pas."""
     if not _DEPOT.fullmatch(depot or ""):
@@ -130,6 +171,7 @@ def lire_derniere(depot: str, timeout: float = 6.0) -> dict | None:
         corps = str(d.get("body") or "").strip()
         return {"version": version, "titre": str(d.get("name") or version)[:80],
                 "notes": corps[:1500], "sha256": empreinte_publiee(corps),
+                "signature": signature_publiee(corps),
                 "page": str(d.get("html_url", "")), "zip": str(d["zipball_url"])}
     except urllib.error.HTTPError as err:
         if err.code != 404:
@@ -140,6 +182,7 @@ def lire_derniere(depot: str, timeout: float = 6.0) -> dict | None:
         return None
     t = max(valides, key=lambda x: numeros(x["name"]))
     return {"version": t["name"], "titre": t["name"], "notes": "", "sha256": "",
+            "signature": "",
             "page": f"https://github.com/{depot}/releases/tag/{t['name']}",
             "zip": str(t["zipball_url"])}
 
@@ -333,10 +376,14 @@ def installer(info: dict, dossier: Path, telecharger_fn=None, remplacer=_remplac
     dossier = Path(dossier)
     sauvegarde = dossier / ".sauvegarde" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     attendue = str(info.get("sha256") or "").lower()
+    signature = str(info.get("signature") or "").strip()
     if not attendue:  # empreinte absente : on ne telecharge meme pas
         verifier_empreinte(b"", attendue)
+    if not signature:  # signature absente : on ne telecharge pas non plus
+        verifier_signature(b"", signature)
     octets = telecharger_fn(info["zip"])
-    verifier_empreinte(octets, attendue)  # avant toute lecture de l'archive
+    verifier_signature(octets, signature)  # avant toute lecture de l'archive
+    verifier_empreinte(octets, attendue)
     resultat = appliquer(octets, dossier, sauvegarde, remplacer)
     resultat["version"] = info["version"]
     return resultat

@@ -71,7 +71,7 @@ The following points are deliberate design choices, not vulnerabilities:
 
 - **Automatic mode:** a question without detected personal data is sent to an NVIDIA model. The filter is heuristic and can miss data.
 - **NVIDIA trial:** NVIDIA keeps the messages sent to it. *Never* mode and `/local` keep all processing on the machine.
-- **Unsigned updates:** a SHA-256 hash read from the release is checked before extraction, but trust ultimately relies on the `open-sigmalabs` GitHub account.
+- **Signed updates:** the GitHub zipball is checked against an Ed25519 signature (public key `CLE_PUBLIQUE_MAJ` in `mise_a_jour.py`) and a SHA-256 hash before extraction. If the maintainer's private key leaks, an attacker can sign a fake update: the key must stay secret and be replaced if it leaks.
 - **PII model:** `piily-small` is heuristic and can miss data or flag a public name. If it is absent, only the regex layer is active.
 - **MCP calls:**
   - Local calls start a process chosen by the user, after explicit confirmation.
@@ -97,7 +97,7 @@ The following points are deliberate design choices, not vulnerabilities:
 ### Updates
 
 - Downloads are limited to HTTPS on GitHub hosts.
-- Archives are rejected if they do not contain `sigma.pyw` or if their SHA-256 hash is invalid.
+- Archives are rejected if they do not contain `sigma.pyw`, if their Ed25519 signature does not match the public key, or if their SHA-256 hash is invalid.
 - The previous version is kept in `.sauvegarde/`.
 
 ### MCP

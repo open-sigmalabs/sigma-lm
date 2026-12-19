@@ -1316,7 +1316,10 @@ class TestNiveauxContexte(unittest.TestCase):
             fen.lancer(self.sigma_mod.SYSTEM, "/local explique la photosynthèse", True)
             cloud, msgs = vus[0]
             self.assertFalse(cloud)
-            self.assertEqual([m["role"] for m in msgs], ["system", "user"])  # aucun historique local
+            roles = [m["role"] for m in msgs]
+            self.assertNotIn("assistant", roles)  # aucun historique local
+            self.assertEqual(roles.count("user"), 1)
+            self.assertTrue(set(roles) <= {"system", "user"})
             fen.close()
 
     def test_persistance_et_valeur_invalide(self):
@@ -1484,6 +1487,21 @@ class TestMiseAJourDurcie(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
         cls.sigma_mod = charger_sigma_module()
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        cls.cle_test = Ed25519PrivateKey.generate()
+        cls.pub_test = base64.b64encode(cls.cle_test.public_key().public_bytes_raw()).decode()
+
+    def setUp(self):
+        import mise_a_jour as mj
+        self._patch_cle = mock.patch.object(mj, "CLE_PUBLIQUE_MAJ", self.pub_test)
+        self._patch_cle.start()
+
+    def tearDown(self):
+        self._patch_cle.stop()
+
+    @classmethod
+    def signer(cls, octets):
+        return base64.b64encode(cls.cle_test.sign(octets)).decode()
 
     @staticmethod
     def archive(fichiers, racine="Simonc44-sigma-abc/", liens=()):
@@ -1577,16 +1595,34 @@ class TestMiseAJourDurcie(unittest.TestCase):
             mj.verifier_empreinte(b"abc", "0" * 64)
         self.assertIn("ne correspond pas", str(cm.exception))
 
+        sig = self.signer(b"abc")
+        self.assertEqual(mj.signature_publiee(""), "")
+        self.assertEqual(mj.signature_publiee(f"Notes\nSIGNATURE: {sig}\n"), sig)
+        self.assertEqual(mj.signature_publiee(f"SIGNATURE: {sig}\nSIGNATURE: {sig}"), sig)
+        self.assertEqual(mj.signature_publiee("SIGNATURE: AAAA\nSIGNATURE: BBBB"), "")
+        mj.verifier_signature(b"abc", sig)
+        with self.assertRaises(mj.ErreurMiseAJour) as cm:
+            mj.verifier_signature(b"abc", "")
+        self.assertIn("signature", str(cm.exception))
+        with self.assertRaises(mj.ErreurMiseAJour) as cm:
+            mj.verifier_signature(b"autre", sig)
+        self.assertIn("ne correspond pas", str(cm.exception))
+        with self.assertRaises(mj.ErreurMiseAJour) as cm:
+            mj.verifier_signature(b"abc", sig, cle="pas une cle")
+        self.assertIn("illisible", str(cm.exception))
+
         def faux_json(url, timeout):
-            return {"tag_name": "v5.3", "name": "v5.3", "body": f"Notes\nSHA256: {h}",
+            return {"tag_name": "v5.3", "name": "v5.3",
+                    "body": f"Notes\nSHA256: {h}\nSIGNATURE: {sig}",
                     "html_url": "https://github.com/Simonc44/sigma/releases/tag/v5.3",
                     "zipball_url": "https://api.github.com/z"}
 
         with mock.patch.object(mj, "_json", faux_json):
             info = mj.lire_derniere("Simonc44/sigma")
         self.assertEqual(info["sha256"], h)
+        self.assertEqual(info["signature"], sig)
 
-    def test_installer_exige_l_empreinte(self):
+    def test_installer_exige_empreinte_et_signature(self):
         import mise_a_jour as mj
         with tempfile.TemporaryDirectory() as tmp:
             d = self.installation(tmp)
@@ -1606,14 +1642,28 @@ class TestMiseAJourDurcie(unittest.TestCase):
             self.assertEqual((d / "sigma.pyw").read_text(encoding="utf-8"), "ANCIEN")
             self.protege_intact(d)
             self.assertEqual(sorted(x.name for x in (d / ".sauvegarde").iterdir()), avant)
+            signe = {**info, "sha256": hashlib.sha256(octets).hexdigest(),
+                     "signature": self.signer(octets)}
+            # signature absente : refuse avant telechargement
             with self.assertRaises(mj.ErreurMiseAJour) as cm:
-                mj.installer({**info, "sha256": hashlib.sha256(b"autre").hexdigest()},
+                mj.installer({k: v for k, v in signe.items() if k != "signature"},
+                             d, telecharger_fn=telecharger)
+            self.assertIn("signature", str(cm.exception))
+            self.assertEqual(appels, [])
+            # signature d'une autre archive : refusee apres telechargement
+            with self.assertRaises(mj.ErreurMiseAJour) as cm:
+                mj.installer({**signe, "signature": self.signer(b"autre")},
                              d, telecharger_fn=telecharger)
             self.assertEqual(appels, [info["zip"]])
+            self.assertIn("signature", str(cm.exception))
+            # mauvaise empreinte, bonne signature : refusee aussi
+            with self.assertRaises(mj.ErreurMiseAJour) as cm:
+                mj.installer({**signe, "sha256": hashlib.sha256(b"autre").hexdigest()},
+                             d, telecharger_fn=telecharger)
+            self.assertEqual(appels, [info["zip"]] * 2)
             self.assertIn("ne correspond pas", str(cm.exception))
             self.assertEqual((d / "sigma.pyw").read_text(encoding="utf-8"), "ANCIEN")
-            res = mj.installer({**info, "sha256": hashlib.sha256(octets).hexdigest()},
-                               d, telecharger_fn=telecharger)
+            res = mj.installer(signe, d, telecharger_fn=telecharger)
             self.assertEqual((d / "sigma.pyw").read_text(encoding="utf-8"), "NEUF")
             self.assertEqual((d / "a.py").read_text(encoding="utf-8"), "a1")
             self.assertEqual(res["version"], "v9.9")
@@ -1662,6 +1712,19 @@ class TestMiseAJourDurcie(unittest.TestCase):
                 self.assertIsNone(fen.demande_en_attente)
                 self.assertEqual(fen.statut, "Mise à jour sans empreinte")
                 self.assertIn("SHA256", fen.recu)
+            finally:
+                fen.close()
+
+    def test_mise_a_jour_sans_signature_refusee(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            try:
+                info = {"version": "v9.9", "notes": "", "zip": "https://api.github.com/z",
+                        "titre": "v9.9", "page": "", "sha256": "a" * 64, "signature": ""}
+                fen._maj_trouvee(info, None, manuel=True)
+                self.assertIsNone(fen.demande_en_attente)
+                self.assertEqual(fen.statut, "Mise à jour sans signature")
+                self.assertIn("SIGNATURE", fen.recu)
             finally:
                 fen.close()
 
@@ -1774,7 +1837,8 @@ class TestMiseAJourDurcie(unittest.TestCase):
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
             fen.show()
             info = {"version": "v9.9", "notes": "```sigma-map\n{}\n```", "zip": "https://api.github.com/z",
-                    "titre": "v9.9", "page": "", "sha256": hashlib.sha256(octets).hexdigest()}
+                    "titre": "v9.9", "page": "", "sha256": hashlib.sha256(octets).hexdigest(),
+                    "signature": self.signer(octets)}
             vraies = (fenetre_maj.DOSSIER, mj.telecharger)
             fenetre_maj.DOSSIER, mj.telecharger = d, lambda url, *a, **k: octets
             try:
@@ -1797,7 +1861,8 @@ class TestMiseAJourDurcie(unittest.TestCase):
                 self.assertEqual(len(list((d / ".sauvegarde").glob("2*/sigma.pyw"))), 1)
                 # echec : archive sans sigma.pyw -> message clair, rien de modifie
                 mauvaise = self.archive({"a.py": "zzz"})
-                info = {**info, "sha256": hashlib.sha256(mauvaise).hexdigest()}
+                info = {**info, "sha256": hashlib.sha256(mauvaise).hexdigest(),
+                        "signature": self.signer(mauvaise)}
                 mj.telecharger = lambda url, *a, **k: mauvaise
                 fen._maj_trouvee(info, None, manuel=True)
                 fen.accepter_confirmation()

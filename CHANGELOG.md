@@ -13,11 +13,14 @@ First Sigma release. Sigma starts from Gemma 5.8, the last Gemma version.
 
 - New repository `open-sigmalabs/sigma-lm`.
 - English `README.md`, adapted from the Gemma README.
-- Sigma logo (`logo.svg`).
+- Sigma logos: `logo.svg`, `logo.png`, `logo.ico` (multi-size), and `logo_barre.png` (star logo for the send bar only).
 - Licenses: MIT (`LICENSE`), Apache 2.0 for the PiiLy model (`LICENSE-PIILY.txt`),
   PiiLy notices (`NOTICE-PIILY.txt`), and the SIL Open Font License for the
   bundled font (`fonts/OFL.txt`).
 - Security policy (`SECURITY.md`), adapted for Sigma.
+- Contribution guide (`CONTRIBUTING.md`).
+- Signed updates: each release zipball is signed with Ed25519 and verified against the public key in `mise_a_jour.py` before extraction, in addition to SHA-256.
+- Local model requests merge same-role messages so the Gemma chat template accepts them (user / assistant alternate).
 
 ### Changed
 

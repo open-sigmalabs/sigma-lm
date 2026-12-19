@@ -63,6 +63,15 @@ class MiseAJour:
             self.recu = texte
             self.afficher(texte, DOUX, statut="Mise à jour sans empreinte")
             return
+        if not info.get("signature"):
+            texte = (f"### Mise à jour disponible : {info['version']}\n\n"
+                     "Cette release n'annonce pas de signature `SIGNATURE: …`."
+                     " Sigma refuse de l'installer : demande à l'auteur de signer "
+                     "l'archive dans le texte de la release.")
+            self.demande_en_attente = None
+            self.recu = texte
+            self.afficher(texte, DOUX, statut="Mise à jour sans signature")
+            return
         notes = (f"\n\n{securite.neutraliser_blocs(info['notes'])}"
                  if info.get("notes") else "")
         texte = (f"### Mise à jour disponible : {info['version']}\n\n"
