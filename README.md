@@ -20,8 +20,6 @@
 
 <h3 align="center">Install Sigma on Windows</h3>
 
-<p align="center">Open PowerShell, paste this command, and press Enter.</p>
-
 ```powershell
 irm https://raw.githubusercontent.com/open-sigmalabs/sigma-lm/main/installer.ps1 | iex
 ```
