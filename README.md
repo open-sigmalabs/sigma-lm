@@ -47,7 +47,7 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 - **Web search.** DuckDuckGo with Wikipedia fallback. Results are dated, sourced, and treated as untrusted data. Context levels (Small, Medium, High) control how many results and pages are used.
 - **Local notes and memory.** Markdown notes, vector search, and context recovery at startup.
 - **Secure key storage.** The NVIDIA API key is wrapped with a post-quantum envelope: ML-KEM-1024 (FIPS 203), HKDF-SHA256, and AES-256-GCM, with the ML-KEM key sealed by DPAPI.
-- **Enterprise policy (optional).** `C:\ProgramData\Gemma\entreprise.json` (template: `entreprise.exemple.json`) can enforce the mode, disable online calls, fix the coding folder, restrict MCP, and lock options.
+- **Enterprise policy (optional).** `C:\ProgramData\Sigma\entreprise.json` (template: `entreprise.exemple.json`) can enforce the mode, disable online calls, fix the coding folder, restrict MCP, and lock options.
 
 ## Privacy and Security
 
@@ -95,12 +95,12 @@ This downloads the `Jwuthrich/piily-small` model (about 73 MB, pinned revision, 
 ## Quick Start
 
 ```bat
-pythonw gemma.pyw
+pythonw sigma.pyw
 ```
 
 | Option | Effect |
 |---|---|
-| `pythonw gemma.pyw --no-splash` | Skip the splash screen. |
+| `pythonw sigma.pyw --no-splash` | Skip the splash screen. |
 | `python ia.py "your question"` | Command-line mode (`ia.cmd` is also available). |
 
 - Toggle the bar with `Ctrl+Alt+G`. A tray icon remains active.
@@ -155,7 +155,7 @@ Requests are routed in the following order:
 
 | File | Role |
 |---|---|
-| `gemma.pyw` | Main window, question flow, history |
+| `sigma.pyw` | Main window, question flow, history |
 | `routage.py` | Single routing entry point: exact tool or model |
 | `en_ligne.py` | Local, ask, or cloud decision (pure, testable functions) |
 | `fenetre_cloud.py`, `fenetre_reglages.py`, `fenetre_maj.py`, `fenetre_dialogue.py` | NVIDIA sending, settings, updates, guided setup and dialogs |
@@ -199,7 +199,7 @@ The `.github/workflows/ci.yml` workflow compiles all files and runs the suite on
 Sigma queries `api.github.com` (repository set by `DEPOT_GITHUB` in `config.py`). A newer tag than `VERSION` shows an **"Update"** button.
 
 - Downloads are accepted only from GitHub hosts over HTTPS.
-- Archives without `gemma.pyw`, or with unsafe paths, are rejected.
+- Archives without `sigma.pyw`, or with unsafe paths, are rejected.
 - The previous version is kept in `.sauvegarde/`.
 - Your notes (`Memoire/`), key (`.env`), and environment (`.venv`) are never modified.
 
