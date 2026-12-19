@@ -2,7 +2,7 @@
 
 
 
-VERSION = "0.0.2"
+VERSION = "0.0.3"
 
 
 DEPOT_GITHUB = "open-sigmalabs/sigma-lm"  # « proprietaire/depot » surveille pour les mises a jour

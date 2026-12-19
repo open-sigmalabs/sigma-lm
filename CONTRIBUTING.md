@@ -121,21 +121,25 @@ Rules:
 
 1. Update `VERSION` in `config.py`, add the release notes in `CHANGELOG.md`, and put the new version in `assets/badges/version.svg` (and `ci.svg` if the CI status changes).
 2. Commit and push to `main`.
-3. Create and push the tag (for example `v0.0.2`).
-4. Download the zipball GitHub creates for that tag and compute its SHA-256:
+3. Create and push the tag (for example `v0.0.3`).
+4. Build the standalone executable (`build_exe.ps1`) and attach `dist\Sigma.exe` to the release
+   as a release asset.
+5. Download the zipball GitHub creates for that tag and compute its SHA-256:
 
    ```bat
    certutil -hashfile archive.zip SHA256
    ```
 
-5. Sign the zipball with the Ed25519 private key (kept outside the repository):
+6. Sign the zipball and `Sigma.exe` with the Ed25519 private key (kept outside the repository):
 
    ```bat
    .venv\Scripts\python.exe -c "import base64,sys; from cryptography.hazmat.primitives import serialization; k=serialization.load_pem_private_key(open('cle_privee_maj.pem','rb').read(), password=None); print(base64.b64encode(k.sign(open(sys.argv[1],'rb').read())).decode())" archive.zip
    ```
 
-6. Create the GitHub release on the tag. The release text must contain these
-   two lines, on their own:
+   Run the same command on `dist\Sigma.exe`.
+
+7. Create the GitHub release on the tag. The release text must contain these
+   two lines, on their own (for the zipball used by the automatic update):
 
    ```text
    SHA256: <64 hexadecimal characters>
@@ -143,7 +147,13 @@ Rules:
    ```
 
 Sigma checks both lines before extracting an update. Without them, or if one
-does not match, the update is refused.
+does not match, the update is refused. Add the executable lines too (the prefix
+keeps them separate from the update check):
+
+   ```text
+   Sigma.exe SHA256: <64 hexadecimal characters>
+   Sigma.exe SIGNATURE: <base64 signature>
+   ```
 
 Keep the private key secret and backed up. If the key is lost, a new key must
 be put in `CLE_PUBLIQUE_MAJ` in `mise_a_jour.py` and released. If the key

@@ -497,7 +497,15 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.b_fermer.setGeometry(MARGE + LARGEUR - 52, bas - 56, 40, 40)
 
         x = MARGE + 14
-        for puce, large in zip(self.puces, (108, 108, 118)):
+        police_puce = QFont(POLICE)
+        police_puce.setPixelSize(13)
+        police_puce.setBold(True)
+        mesures_puce = QFontMetrics(police_puce)
+        for puce in self.puces:
+            if puce.text():
+                large = max(96, mesures_puce.horizontalAdvance(puce.text()) + 52)
+            else:
+                large = 40
             puce.setVisible(puces)
             puce.setGeometry(x, MARGE, large, 40)
             x += large + 8

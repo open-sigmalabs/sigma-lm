@@ -5,7 +5,7 @@ All notable changes to Sigma.
 The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 [`archive/CHANGELOG-Gemma.md`](archive/CHANGELOG-Gemma.md).
 
-## [Unreleased]
+## [0.0.3] — 2026-12-19
 
 ### Added
 
@@ -28,6 +28,8 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 - Interface language setting: French (default) or English, in Réglages → Système and on the first guided setup page (stored in QSettings key `langue`). `langue.py` translates the main window, menus, dialogs, guided setup, status/error messages and model instructions (`config.systeme()`, `config.systeme_en_ligne()`, `config.actions()`). Changing the language restarts Sigma.
 - Single-file executable for Windows: `build_exe.ps1` runs PyInstaller and writes `dist\Sigma.exe` (about 270 MB), with Python, PySide6 and the dependencies inside. Users do not need Python installed. `chemins.py` separates bundled resources (`_MEIPASS`) from writable data next to the exe (`Memoire\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`, logs). In frozen mode: calculations use `Sigma.exe --calcul-serveur` as a child process, launch-at-startup points to the exe, and automatic update installation is replaced by a message to download the new exe.
 - Guided setup: new "Modèle" step, shown only when no local model is installed. It lists the four models (gemma-3-1b-it recommended), shows the installed state, downloads the chosen model with a progress bar and SHA-256 check, saves it in `modeles/choisi.txt`, and restarts Sigma's own llama-server when the model changes. Navigation is blocked during the download; closing the window cancels it. `modeles_locaux.py` holds the catalogue and the download.
+- Release asset `Sigma.exe` attached to the GitHub release, with its SHA-256 and Ed25519 signature in the release notes (`Sigma.exe SHA256:` and `Sigma.exe SIGNATURE:` lines).
+- English layout fixes: quick-action chips resize to their label ("Summarize" was clipped), the input placeholder is translated ("Ask Sigma"), and the quota button label no longer uses a raw `&`.
 - Modern "Quota & statut NVIDIA" card (`DialogueStatut`): status pill (Accès OK / Indisponible / Vérification), API message, two gauge cards (requests left this minute with a progress bar, calls today with the unlimited daily cap), an alert banner when quota blocks, the online model names, and an Actualiser button. The old markdown summary in the bar is replaced by this card. Light and dark themes supported.
 
 ### Changed

@@ -146,8 +146,8 @@ _EN = {
     "Lancer au démarrage de Windows": "Start with Windows",
     "Rechercher une mise à jour…": "Check for updates…",
     "Vérifier les mises à jour au démarrage": "Check for updates at startup",
-    "Quota & statut NVIDIA…": "NVIDIA quota & status…",
-    "Quota & statut NVIDIA": "NVIDIA quota & status",
+    "Quota & statut NVIDIA…": "NVIDIA quota and status…",
+    "Quota & statut NVIDIA": "NVIDIA quota and status",
     "Quota NVIDIA": "NVIDIA quota",
     "Configurer la clé API NVIDIA…": "Set up the NVIDIA API key…",
     "Quitter": "Quit",
@@ -764,7 +764,9 @@ def traduire_interface(racine):
             QLineEdit,
             QListWidget,
             QMenu,
+            QPlainTextEdit,
             QTabWidget,
+            QTextEdit,
             QWidget,
         )
     except Exception:
@@ -797,7 +799,7 @@ def traduire_interface(racine):
                 _attr(w, "fr_texte", w.text, w.setText)
             if isinstance(w, QGroupBox):
                 _attr(w, "fr_titre", w.title, w.setTitle)
-            if isinstance(w, QLineEdit):
+            if isinstance(w, (QLineEdit, QPlainTextEdit, QTextEdit)):
                 _attr(w, "fr_place", w.placeholderText, w.setPlaceholderText)
             if isinstance(w, QWidget):
                 _attr(w, "fr_fenetre", w.windowTitle, w.setWindowTitle)

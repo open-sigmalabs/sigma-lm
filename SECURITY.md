@@ -6,8 +6,8 @@ Only the latest published release receives security fixes.
 
 | Version | Supported |
 |---|---|
-| 0.0.2 (latest release) | Yes |
-| Older than 0.0.2 | No |
+| 0.0.3 (latest release) | Yes |
+| Older than 0.0.3 | No |
 
 ## Reporting a Vulnerability
 
@@ -71,7 +71,7 @@ The following points are deliberate design choices, not vulnerabilities:
 
 - **Automatic mode:** a request is pseudonymised and then sent to an NVIDIA model. Detection is heuristic and can miss data (for example a lone surname without the PiiLy model).
 - **NVIDIA trial:** NVIDIA keeps the messages sent to it. *Never* mode and `/local` keep all processing on the machine.
-- **Signed updates:** the GitHub zipball is checked against an Ed25519 signature (public key `CLE_PUBLIQUE_MAJ` in `mise_a_jour.py`) and a SHA-256 hash before extraction. If the maintainer's private key leaks, an attacker can sign a fake update: the key must stay secret and be replaced if it leaks.
+- **Signed updates:** the GitHub zipball is checked against an Ed25519 signature (public key `CLE_PUBLIQUE_MAJ` in `mise_a_jour.py`) and a SHA-256 hash before extraction. The Windows executable attached to each release is signed the same way in the release notes (`Sigma.exe SHA256:` and `Sigma.exe SIGNATURE:`). If the maintainer's private key leaks, an attacker can sign a fake update: the key must stay secret and be replaced if it leaks.
 - **PII model:** `piily-small` is heuristic and can miss data or flag a public name. If it is absent, only the regex layer is active.
 - **MCP calls:**
   - Local calls start a process chosen by the user, after explicit confirmation.

@@ -7,7 +7,7 @@
 <p align="center">
 <b>A local-first personal AI assistant for Windows, powered by llama.cpp, with exact symbolic math via SymPy.</b>
 <br><br>
-<a href="https://github.com/open-sigmalabs/sigma-lm/releases/latest"><img src="assets/badges/version.svg" alt="Latest release: v0.0.2"></a>
+<a href="https://github.com/open-sigmalabs/sigma-lm/releases/latest"><img src="assets/badges/version.svg" alt="Latest release: v0.0.3"></a>
 <a href="https://github.com/open-sigmalabs/sigma-lm/actions/workflows/ci.yml"><img src="assets/badges/ci.svg" alt="CI: passing"></a>
 <img src="assets/badges/windows.svg" alt="Windows 10 and 11">
 <img src="assets/badges/python.svg" alt="Python 3.12">
@@ -267,7 +267,9 @@ Sigma queries `api.github.com` (repository set by `DEPOT_GITHUB` in `config.py`)
 - The previous version is kept in `.sauvegarde/`.
 - Your notes (`Memoire/`), key (`.env`), and environment (`.venv`) are never modified.
 
-To publish a release, create a tag (for example `v0.0.2`) higher than `VERSION`, then add two lines to the release notes: `SHA256: <64 hex characters>` and `SIGNATURE: <base64>`. The hash is that of the GitHub-generated zipball, computed with `certutil -hashfile archive.zip SHA256` or `sha256sum archive.zip`. The signature is the Ed25519 signature of the same zipball, made with the maintainer's private key. `CONTRIBUTING.md` gives the exact commands. Published versions are listed in the [releases](https://github.com/open-sigmalabs/sigma-lm/releases) page.
+Each release also attaches `Sigma.exe` (single-file Windows build, no Python needed). The release notes give its SHA-256 and Ed25519 signature on lines `Sigma.exe SHA256: <64 hex characters>` and `Sigma.exe SIGNATURE: <base64>`. These prefixed lines do not interfere with the automatic update check, which reads the `SHA256:` and `SIGNATURE:` lines of the zipball.
+
+To publish a release, create a tag (for example `v0.0.3`) higher than `VERSION`, build `dist\Sigma.exe` with `build_exe.ps1`, attach it to the release, then add the zipball lines `SHA256: <64 hex characters>` and `SIGNATURE: <base64>` and the two `Sigma.exe` lines to the release notes. The zipball hash is computed with `certutil -hashfile archive.zip SHA256` or `sha256sum archive.zip`. Both signatures use the maintainer's Ed25519 private key. `CONTRIBUTING.md` gives the exact commands. Published versions are listed in the [releases](https://github.com/open-sigmalabs/sigma-lm/releases) page.
 
 ## Known Limitations
 
