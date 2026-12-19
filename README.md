@@ -1,17 +1,21 @@
-<div align="center">
+<p align="center">
 
-<img src="assets/logo.png" alt="Sigma logo" width="120">
+<img src="logo.svg" alt="Sigma logo" width="120">
 
-# Sigma
+</p>
 
-**A local-first personal AI assistant for Windows, powered by LM Studio, with exact symbolic math via SymPy.**
+<h1 align="center">Sigma</h1>
 
-[![CI](https://github.com/open-sigmalabs/sigma-lm/actions/workflows/ci.yml/badge.svg)](https://github.com/open-sigmalabs/sigma-lm/actions/workflows/ci.yml)
-![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)
-![Python](https://img.shields.io/badge/python-3.12-3776AB)
-![License](https://img.shields.io/github/license/open-sigmalabs/sigma-lm)
+<p align="center">
 
-</div>
+<b>A local-first personal AI assistant for Windows, powered by LM Studio, with exact symbolic math via SymPy.</b>
+
+<a href="https://github.com/open-sigmalabs/sigma-lm/actions/workflows/ci.yml"><img src="https://github.com/open-sigmalabs/sigma-lm/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+<img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Windows 10 and 11">
+<img src="https://img.shields.io/badge/python-3.12-3776AB" alt="Python 3.12">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+
+</p>
 
 Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language models on your machine, keeps personal data offline by default, and delegates all mathematics to SymPy instead of a language model. Cloud models (NVIDIA) are optional and require explicit consent.
 
@@ -128,11 +132,11 @@ pythonw gemma.pyw
 |---|---|
 | `/web <question>` | Force a web search |
 | `/local <question>` | Force the local model |
-| `/skill list`, `/skill <name>`, `/skill none` | List, select, or clear the active skill |
+| `/skill liste`, `/skill <name>`, `/skill aucune` | List, select, or clear the active skill |
 | `/mode`, `/mode coding` | List modes or switch mode (confirmation required) |
-| `/lecon`, `/lecons list`, `/lecons supprime <name>`, `/lecons modifie <name>` | Manage learning lessons |
+| `/lecon`, `/lecons liste`, `/lecons supprime <name>`, `/lecons modifie <name>` | Manage learning lessons |
 | `/fichiers`, `/lire <path>`, `/ecrire <path>` | Coding mode: list, read, or write inside the selected folder |
-| `/mcp list` | List local and remote MCP tools |
+| `/mcp liste` | List local and remote MCP tools |
 | `/mcp <server> <tool> {"key": "value"}` | Propose an MCP call (confirmation required) |
 
 ### Routing
@@ -157,7 +161,7 @@ Requests are routed in the following order:
 | `fenetre_cloud.py`, `fenetre_reglages.py`, `fenetre_maj.py`, `fenetre_dialogue.py` | NVIDIA sending, settings, updates, guided setup and dialogs |
 | `routeur_nim.py` | NVIDIA NIM client, model selection, 40 requests/min quota |
 | `routeur_gemini.py` | Complexity detection and local capacity check (historical name) |
-| `maths_numworks.py`, `maths_base.py`, `algebre.py`, `analyse.py`, `donnees.py` | Exact solvers (SymPy) |
+| `maths_numworks.py`, `maths_base.py`, `maths_algebre.py`, `maths_analyse.py`, `maths_donnees.py` | Exact solvers (SymPy) |
 | `calcul.py` | Calculations in a separate process |
 | `verificateur.py` | Recomputation of cited equalities and anti-hallucination alerts |
 | `filtre_sensible.py`, `filtre_pii.py`, `piily_onnx.py`, `installer_filtre.py` | PII detection (regex and optional model), history cleanup, verified model install |
@@ -199,7 +203,7 @@ Sigma queries `api.github.com` (repository set by `DEPOT_GITHUB` in `config.py`)
 - The previous version is kept in `.sauvegarde/`.
 - Your notes (`Memoire/`), key (`.env`), and environment (`.venv`) are never modified.
 
-To publish a release, create a tag (for example `v5.5`) higher than `VERSION`, then add a line `SHA256: <64 hex characters>` to the release notes. The hash is that of the GitHub-generated zipball, computed with `certutil -hashfile archive.zip SHA256` or `sha256sum archive.zip`. Published versions are listed in the [releases](https://github.com/open-sigmalabs/sigma-lm/releases) page.
+To publish a release, create a tag (for example `v5.8`) higher than `VERSION`, then add a line `SHA256: <64 hex characters>` to the release notes. The hash is that of the GitHub-generated zipball, computed with `certutil -hashfile archive.zip SHA256` or `sha256sum archive.zip`. Published versions are listed in the [releases](https://github.com/open-sigmalabs/sigma-lm/releases) page.
 
 ## Known Limitations
 
