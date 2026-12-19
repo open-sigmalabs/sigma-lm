@@ -57,6 +57,7 @@ import maths_numworks
 import mcp
 import memoire_obsidian
 import messages_erreur
+import pseudonymisation
 import routage
 import routeur_gemini
 import routeur_nim
@@ -713,6 +714,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
     def nouveau(self):
         if self.busy:
             self.arreter()
+        if self.demande_en_attente:
+            self._purger_table(self.demande_en_attente.get("table"))
+        self._purger_table()
         self.demande_en_attente = None
         self.historique.clear()
         self.recu = ""
@@ -1086,6 +1090,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self._locaux = None
         self._extraits = []
         self._prive = False
+        self._donnees_perso = False
+        self._purger_table()   # une nouvelle demande repart toujours d'une table vide
         if re.match(r"(?is)^/mcp(?:\s|$)", contenu):
             self.commande_mcp(contenu, avec_historique)
             return
@@ -1116,7 +1122,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.demande = (systeme, "/local " + contenu, avec_historique)
             self._prive = True
         elif filtre_sensible.detecter(contenu)[0]:
-            self._prive = True  # cet echange ne rejoindra jamais un envoi en ligne
+            # 5.8 : l'envoi en ligne reste possible, mais seulement pseudonymise
+            self._donnees_perso = True
         self.recu = ""
         self._detail = ""
         self.sources = []
@@ -1235,7 +1242,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         skill, self.skill = self.skill, None   # utilisee une fois : le menu la repropose
         self._skill_utilisee = skill.nom if skill else ""
         if skill and filtre_sensible.detecter(skill.consigne)[0]:
-            self._prive = True
+            self._donnees_perso = True
         messages = self.avec_mode(self.avec_lecons(self._avec_skill(messages, skill), False))
 
         self._locaux = messages
@@ -1250,8 +1257,12 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             forcer_local=forcer_local,
             externe=texte_analyse is not None,
             texte_supplementaire=(texte_analyse or "") + ("\n" + skill.consigne if skill else ""),
+            pseudo=True,   # les donnees sensibles sont pseudonymisees, pas interdites
+            entreprise_interdit=self.en_ligne_interdit(),
         )
         if action == "local":
+            if self._donnees_perso:
+                self._prive = True   # reponse locale : l'echange ne rejoint pas les envois
             self._note_routage = motif[:90]
             self._demarrer_execution(
                 messages, contenu, avec_historique, utiliser_cloud=False)
@@ -1313,42 +1324,41 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         locaux = self._avec_skill(documents.messages_document(question, document, base), skill)
         self._locaux = locaux
 
-        sensible, pourquoi = filtre_sensible.detecter(question)
-        if not sensible:
-            sensible, pourquoi = documents.contient_donnee_personnelle(document)
-        if not sensible and skill:
-            sensible, pourquoi = filtre_sensible.detecter(skill.consigne)
-        self._prive = bool(sensible) or forcer_local
+        # 5.8 : une donnee personnelle n'interdit plus l'envoi, elle est pseudonymisee
+        self._purger_table()
+        self._donnees_perso = False
+        self._prive = forcer_local
         suffixe = " · texte tronqué" if document.tronque else ""
-        if sensible:
-            self._note_routage = (f"Document · données personnelles ({pourquoi}) · reste en local"
-                                  + suffixe)[:110]
-            self._demarrer_execution(locaux, question, False, utiliser_cloud=False)
-            return
         action, motif = en_ligne.decider(
             question, mode=self.mode_en_ligne, cle=bool(self.cle_nim()),
             cle_refusee=self._cle_nim_invalide, quota=self.quota_nim.etat(),
-            forcer_local=forcer_local, externe=True, texte_supplementaire=document.texte)
+            forcer_local=forcer_local, externe=True, texte_supplementaire=document.texte,
+            pseudo=True, entreprise_interdit=self.en_ligne_interdit())
         if action == "local":
             self._note_routage = ("Document · " + motif)[:90] + suffixe
             self._demarrer_execution(locaux, question, False, utiliser_cloud=False)
             return
         en_ligne_msgs = self._avec_skill(documents.messages_document(
             question, document, self._messages_en_ligne(systeme, question, True),
-            masquer=True), skill)
+            masquer=False), skill)   # la pseudonymisation masque, a la place de l'ancien filtre
         debut = documents.debut_envoi(document).replace("```", "'" * 3).replace("\n", "\n> ")
-        motif = (f"Un document joint ne part jamais sans ton accord, même en mode Automatique.\n\n"
-                 f"Document : **{document.nom}**"
+        motif = ("Un document joint ne part jamais sans ton accord, même en mode Automatique.\n\n"
+                 "Document : **§NOM§**"
                  + (f" ({document.avertissement})" if document.tronque else "")
-                 + f"\n\nDébut du texte envoyé :\n\n> {debut}")
+                 + "\n\nDébut du texte envoyé :\n\n> §DEBUT§")
         self._proposer_cloud(
             "relais", motif, self.quota_nim.etat(), en_ligne_msgs, question, False,
-            locaux=locaux, extra={"document_texte": document.texte})
+            locaux=locaux, extra={"document_texte": document.texte,
+                                  "document_nom": document.nom, "document_debut": debut})
 
     def _demarrer_execution(self, messages, contenu, avec_historique, utiliser_cloud=False):
         self.busy = True
         self.recu = ""
         self._messages = messages
+        # la table (si elle existe) ne sert qu'a un envoi en ligne ; sinon on la vide
+        table = self._table_pseudo if utiliser_cloud else None
+        if not utiliser_cloud:
+            self._purger_table()
         self._cloud_utilise = utiliser_cloud
         self.sources = []
         self.hors_ligne = False
@@ -1357,7 +1367,11 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         recherche = None
         if avec_historique:
             oui, question = web.faut_chercher(contenu, self.mode_web)
-            messages[-1]["content"] = question
+            pseudo = table is not None and len(table) > 0
+            messages[-1]["content"] = (
+                pseudonymisation.appliquer(question, table) if pseudo else question)
+            if pseudo:
+                oui = False   # jamais de recherche web quand des valeurs sont masquees
             if oui:
                 anciennes = [m["content"] for m in self.historique
                              if m["role"] == "user"]
@@ -1369,13 +1383,22 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.afficher("", DOUX, statut_init)
         threading.Thread(
             target=self.travailler,
-            args=(messages, self.file, self.stop, recherche, utiliser_cloud),
+            args=(messages, self.file, self.stop, recherche, utiliser_cloud, table),
             daemon=True,
         ).start()
         self.lecteur.start()
         self.pulsation.start()
 
-    def travailler(self, messages, file, stop, recherche=None, utiliser_cloud=False):
+    def travailler(self, messages, file, stop, recherche=None, utiliser_cloud=False,
+                   table=None):
+        """Fil de travail ; la table de pseudonymisation est purgee quoi qu'il arrive."""
+        try:
+            self._travailler(messages, file, stop, recherche, utiliser_cloud, table)
+        finally:
+            if table is not None:
+                table.purger()
+
+    def _travailler(self, messages, file, stop, recherche, utiliser_cloud, table):
         # ce fil ne touche jamais a Qt : tout passe par la file
         temperature = None if utiliser_cloud else 0.4
         profil = (web.profil_niveau(self._niveau(), (recherche or ("", ""))[1])
@@ -1407,15 +1430,28 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 cle = self.cle_nim()
                 sans_notes = self._preparer_envoi(messages)
                 choix = None if self.modele_nim in ("", "auto") else self.modele_nim
-                for essai in range(2):
+                image = routeur_nim._a_image(sans_notes)
+                categorie = None if image else "profond"   # 5.8 : le 550B, sauf vision
+                rein = pseudonymisation.Reinjecteur(table) if table is not None else None
+                for essai in range(3):
                     texte_recu = False
                     try:
                         for morceau in routeur_nim.demander_nim(
-                                sans_notes, stop, cle, choix, temperature=temperature):
+                                sans_notes, stop, cle, choix, temperature=temperature,
+                                categorie=categorie):
                             texte_recu = True
-                            file.put(("texte", morceau))
+                            file.put(("texte", rein.pousser(morceau) if rein else morceau))
+                        if rein:  # fin du flux : un jeton coupe n'est jamais affiche
+                            reste = rein.vider()
+                            if reste:
+                                file.put(("texte", reste))
                         break
                     except Exception as exc:
+                        if (essai < 2 and not texte_recu and not stop.is_set()
+                                and categorie == "profond" and not choix
+                                and "HTTP 404" in str(exc)):
+                            categorie = "generaliste"   # id du 550B inconnu : modele de secours
+                            continue
                         if (essai == 0 and not texte_recu and not stop.is_set()
                                 and erreur_passagere(exc)):
                             time.sleep(1.5)  # laisse passer une surcharge passagere
@@ -1429,7 +1465,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                     file.put(("texte", morceau))
             file.put(("fin", None))
         except Exception as e:
-            file.put(("erreur", str(e)))
+            file.put(("erreur", pseudonymisation.reinjecter(str(e), table)
+                      if table is not None else str(e)))
 
     def _flux_local(self, messages, stop):
         return demander(messages, stop, self.modele, 0.2)
@@ -1471,6 +1508,13 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.fini(arrete=True)
 
     def fini(self, erreur=None, arrete=False):
+        """Fin d'un tour : la table de pseudonymisation est videe, succes, erreur ou arret."""
+        try:
+            self._fini(erreur, arrete)
+        finally:
+            self._purger_table()
+
+    def _fini(self, erreur=None, arrete=False):
         self.busy = False
         self.lecteur.stop()
         self.pulsation.stop()
@@ -1515,7 +1559,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                     and len(rep) >= 60 and len(self.demande[1]) >= 6):
                 memoire_obsidian.enregistrer(
                     re.sub(r"(?i)^/(web|local)\s+", "", self.demande[1]), rep,
-                    source="prive" if self._prive else "")
+                    source="prive" if self._prive or self._donnees_perso else "")
             try:
                 self.minuteur_memoire.start()
             except Exception:

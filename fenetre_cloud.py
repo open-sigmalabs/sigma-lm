@@ -6,6 +6,7 @@ import apercu
 import apps_controle
 import filtre_sensible
 import memoire_obsidian
+import pseudonymisation
 import routeur_gemini
 import routeur_nim
 from config import (
@@ -27,7 +28,8 @@ class Cloud:
 
     def _notes_en_ligne(self, niveau):
         """Extraits de notes autorises pour l'envoi : jamais ceux d'un echange prive."""
-        if not (self.notes_en_ligne and niveau["notes"] and not self._prive):
+        if not (self.notes_en_ligne and niveau["notes"] and not self._prive
+                and not getattr(self, "_donnees_perso", False)):
             return ""
         lignes = []
         for note in self._extraits:
@@ -67,10 +69,56 @@ class Cloud:
         messages.append({"role": "user", "content": contenu})
         return messages
 
+    # Table jeton -> valeur de l'envoi en cours : en memoire vive seulement, purgee a la fin.
+    _table_pseudo = None
+    _donnees_perso = False
+
+    def _purger_table(self, table=None):
+        """Vide la table de correspondance (celle donnee, et celle de l'envoi en cours)."""
+        if table is not None:
+            table.purger()
+        if self._table_pseudo is not None:
+            self._table_pseudo.purger()
+        self._table_pseudo = None
+
+    def _pseudonymiser(self, attente):
+        """Remplace les donnees sensibles de ce qui part. Renvoie la raison de rester en
+        local (taux > 30 %, donnee restante), ou « » si l'envoi peut partir tel quel."""
+        if attente.get("pseudo"):
+            return ""
+        if attente.get("type") == "vision" or routeur_nim._a_image(attente["messages"]):
+            return ""  # une image demande toujours l'accord et n'est jamais pseudonymisee
+        table = pseudonymisation.Table()
+        prep = pseudonymisation.preparer(
+            memoire_obsidian.sans_notes(attente["messages"]), table)
+        if prep.raison_locale:
+            table.purger()
+            return prep.raison_locale
+        self._purger_table(attente.get("table"))
+        attente.update(messages=prep.messages, pseudo=True, table=table, taux=prep.taux)
+        return ""
+
+    def _repli_local(self, attente, note, prive=False):
+        """Repli propre vers le modèle local (Gemma 3 1B) : la table est vidée, rien n'est envoyé."""
+        self._purger_table(attente.get("table"))
+        if prive:
+            self._prive = True
+        self._note_routage = note[:90]
+        self.demande_en_attente = None
+        if attente.get("type") == "reprise":  # on garde simplement la reponse locale
+            self.afficher(self.recu.strip(), statut=self._note_routage)
+            return
+        if attente.get("type") == "vision":
+            self.afficher("Image non envoyée.", DOUX, statut="Annulé")
+            return
+        self._demarrer_execution(
+            attente.get("locaux") or attente["messages"], attente["contenu"],
+            attente["avec_historique"], utiliser_cloud=False)
+
     def _proposer_cloud(self, genre, motif, etat, messages, contenu, avec_historique,
                         locaux=None, avis=False, extra=None):
         """Demande l'accord avant d'envoyer quoi que ce soit chez NVIDIA."""
-        self.demande_en_attente = {
+        attente = {
             "type": genre,
             "messages": messages,
             "locaux": locaux,
@@ -79,16 +127,40 @@ class Cloud:
             "avec_historique": avec_historique,
             **(extra or {}),
         }
+        raison = self._pseudonymiser(attente)
+        if raison:
+            self._locaux = locaux or messages
+            self._repli_local(attente, f"Local · repli : {raison}", prive=True)
+            return
+        self.demande_en_attente = attente
+        messages = attente["messages"]
+        table = attente.get("table")
+        pseudo = table is not None and len(table) > 0
+        if table is not None:  # le motif montre les valeurs masquees, jamais les vraies
+            motif = (motif.replace("§NOM§", pseudonymisation.appliquer(
+                         attente.get("document_nom", ""), table))
+                     .replace("§DEBUT§", pseudonymisation.appliquer(
+                         attente.get("document_debut", ""), table)))
+        else:
+            motif = (motif.replace("§NOM§", attente.get("document_nom", ""))
+                     .replace("§DEBUT§", attente.get("document_debut", "")))
+        if pseudo and not attente.get("document_texte"):
+            dernier = next((m["content"] for m in reversed(messages)
+                            if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
+            motif += ("\n\nTexte exact envoyé (les données sensibles sont remplacées "
+                      "ici, sur ta machine) :\n\n> " + dernier[:600].replace("\n", "\n> "))
         question = (
             f"### Utiliser un modèle en ligne (NVIDIA) ?\n\n{motif}\n\n"
             f"Quota : **{routeur_nim.texte_quota(etat)}**.\n\n"
-            "Ta demande sera envoyée à NVIDIA ; tes notes de mémoire restent ici.\n\n"
-            f"> **Confidentialité :** {routeur_nim.AVERTISSEMENT}."
+            + ("Ta demande sera envoyée à NVIDIA avec les données sensibles remplacées par "
+               "des jetons ; les vraies valeurs restent ici.\n\n" if pseudo else
+               "Ta demande sera envoyée à NVIDIA ; tes notes de mémoire restent ici.\n\n")
+            + f"> **Confidentialité :** {routeur_nim.AVERTISSEMENT}."
         )
         if genre == "reprise":  # la reponse locale reste affichee au-dessus
             question = f"{self.recu}\n\n---\n\n{question}"
         envoi = self._preparer_envoi(messages)
-        self.demande_en_attente.update(
+        attente.update(
             texte=question, deplie=False,
             apercu=apercu.rediger(envoi, len(messages) - len(envoi)))
         self.afficher(question, statut="Confirmation requise")
@@ -162,42 +234,45 @@ class Cloud:
         """Dernier controle puis envoi : sert au mode automatique comme a l'accord."""
         locaux = attente.get("locaux") or attente["messages"]
         self._locaux = locaux
+        vision = attente.get("type") == "vision"
         if self.en_ligne_interdit():  # fichier entreprise.json : aucun envoi en ligne
-            if attente.get("type") == "vision":
+            self._purger_table(attente.get("table"))
+            if vision:
                 self.afficher("L'envoi en ligne est interdit par ton entreprise.",
                               statut="Envoi interdit")
                 return
-            self._note_routage = "Envoi en ligne interdit par l'entreprise · local"
+            self._note_routage = "Local · envoi en ligne interdit par l'entreprise"
             self._demarrer_execution(
                 locaux, attente["contenu"], attente["avec_historique"], utiliser_cloud=False)
             return
-        sensible, pourquoi = filtre_sensible.detecter(
-            (attente.get("contenu") or "") + "\n" + (attente.get("document_texte") or ""))
-        if sensible:  # ceinture et bretelles : rien de personnel ne part
-            self._note_routage = (
-                f"Données personnelles ({pourquoi}) · reste en local")[:90]
-            self._demarrer_execution(
-                locaux, attente["contenu"], attente["avec_historique"],
-                utiliser_cloud=False)
-            return
+        if vision:
+            # une image n'est jamais pseudonymisee : le texte qui l'accompagne reste filtre
+            sensible, pourquoi = filtre_sensible.detecter(attente.get("contenu") or "")
+            if sensible:
+                self._note_routage = f"Données personnelles ({pourquoi}) · reste en local"[:90]
+                self._demarrer_execution(
+                    locaux, attente["contenu"], attente["avec_historique"], utiliser_cloud=False)
+                return
+        else:  # avant le quota : un repli local ne consomme aucun appel
+            raison = self._pseudonymiser(attente)
+            if raison:
+                self._repli_local(attente, f"Local · repli : {raison}", prive=True)
+                return
         ok, etat = self.quota_nim.reserver_appel()
-        if not ok and attente.get("type") == "vision":
+        if not ok and vision:
             self.afficher(etat.raison_blocage or "Quota atteint.", statut="Vision : quota")
             return
         if not ok:
-            self._note_routage = f"{etat.raison_blocage or 'Quota atteint'} · mode standard"
-            self._demarrer_execution(
-                locaux, attente["contenu"], attente["avec_historique"],
-                utiliser_cloud=False)
+            self._repli_local(attente, f"{etat.raison_blocage or 'Quota atteint'} · mode standard")
             return
-        categorie = ("vision" if attente.get("type") == "vision"
-                     else routeur_nim.classer(attente.get("contenu") or ""))
-        if categorie == "rapide":  # le « simple » reste en local : ici on veut le gros modele
-            categorie = "generaliste"
+        categorie = "vision" if vision else "profond"  # 5.8 : tout texte en ligne passe par le 550B
         modele = routeur_nim.NOMS_COURTS.get(categorie, "NVIDIA")
         niveau = self._niveau()["libelle"]
+        table = attente.get("table")
         self._note_routage = (
-            f"{niveau} · {modele} · {etat.rpm_restant}/{etat.rpm_limite}")
+            f"{niveau} · {modele} · {etat.rpm_restant}/{etat.rpm_limite}"
+            + (" · pseudonymisé" if table is not None and len(table) else ""))
+        self._table_pseudo = table
         self._demarrer_execution(
             attente["messages"],
             attente["contenu"],
@@ -210,6 +285,7 @@ class Cloud:
         if not attente or self.busy or attente.get("type") == "app_fermeture":
             return
         self.demande_en_attente = None
+        self._purger_table(attente.get("table"))  # refus : la table disparait aussitot
         if attente.get("type") == "reprise":  # on garde simplement la reponse locale
             self.afficher(self.recu.strip(), statut="Réponse locale")
             return

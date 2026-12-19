@@ -20,6 +20,7 @@ import maths_numworks
 import mcp
 import memoire_obsidian
 import modes
+import pseudonymisation
 import securite
 import skills
 import web
@@ -415,7 +416,7 @@ class Modes:
                 raise agent.ErreurAgent("La recherche web est désactivée dans les réglages.")
             if self.en_ligne_interdit():
                 raise agent.ErreurAgent("Ton entreprise interdit les envois en ligne : recherche web refusée.")
-            if filtre_sensible.detecter(argument)[0]:
+            if filtre_sensible.detecter(argument)[0] or pseudonymisation.trouver(argument):
                 raise agent.ErreurAgent("La recherche contient une donnée personnelle : refusée.")
             try:
                 res = web.chercher(web.requete(argument, ""), web.LOCAL)

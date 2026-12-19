@@ -41,20 +41,28 @@ def est_simple(question: str) -> bool:
 
 def decider(question: str, mode: str = "auto", cle: bool = True,
             cle_refusee: bool = False, quota=None, forcer_local: bool = False,
-            externe: bool = False, texte_supplementaire: str = "") -> tuple[str, str]:
+            externe: bool = False, texte_supplementaire: str = "",
+            pseudo: bool = False, entreprise_interdit: bool = False) -> tuple[str, str]:
     """Rend (« local » | « demander » | « en_ligne », raison lisible).
 
     `externe` : le texte vient du presse-papiers ou d'une selection, que
     l'utilisateur n'a pas relu dans la barre : on demande toujours avant.
+    `pseudo` (5.8) : une donnee personnelle ne force plus le local ici ; le texte sera
+    pseudonymise puis controle (taux de masquage, reste sensible) avant tout envoi, et le
+    repli local se decide a ce moment-la. Sans `pseudo`, l'ancien comportement : local.
+    `entreprise_interdit` : le fichier entreprise interdit tout envoi en ligne.
     """
     if forcer_local:
         return "local", "Local · demandé avec /local"
     if mode == "jamais":
         return "local", "Local · modèle en ligne désactivé"
-    sensible, pourquoi = filtre_sensible.detecter(
-        question + ("\n" + texte_supplementaire if texte_supplementaire else ""))
-    if sensible:
-        return "local", f"Données personnelles ({pourquoi}) · reste en local"
+    if entreprise_interdit:
+        return "local", "Local · envoi en ligne interdit par l'entreprise"
+    if not pseudo:
+        sensible, pourquoi = filtre_sensible.detecter(
+            question + ("\n" + texte_supplementaire if texte_supplementaire else ""))
+        if sensible:
+            return "local", f"Données personnelles ({pourquoi}) · reste en local"
     if est_simple(question):
         return "local", "Local · question simple"
     if not cle:

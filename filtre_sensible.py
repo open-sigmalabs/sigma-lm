@@ -44,6 +44,17 @@ INDICES: tuple[str, ...] = (
     "je travaille chez", "mes impots", "mon releve", "mon avocat", "mon notaire",
 )
 
+# Parmi les indices, ceux dont la valeur suit la tournure (« mon adresse est... ») : la
+# pseudonymisation remplace la valeur, la tournure seule ne trahit plus rien. Les autres
+# (sante, famille, droit, impots...) disent quelque chose par leur sens : rien ne les masque.
+INDICES_MASQUABLES: tuple[str, ...] = (
+    "je m'appelle", "mon nom", "mon prenom", "ma date de naissance",
+    "mon adresse", "mon domicile", "j'habite", "mon telephone", "mon portable",
+    "mon numero", "mon mail", "mon email", "mon iban", "mon salaire", "ma paie",
+    "mon mot de passe", "mon code pin", "mon passeport", "ma carte d'identite",
+    "ma securite sociale", "mon compte bancaire",
+)
+
 _ESPACES = re.compile(r"\s+")
 
 _MOTS_PRIVES: tuple[str, ...] = ()
@@ -89,6 +100,49 @@ def detecter(texte: str) -> tuple[bool, str]:
         _debut, _fin, classe = spans[0]
         return True, f"donnée personnelle ({filtre_pii.libelle(classe)})"
     return False, ""
+
+
+def detecter_residuel(texte: str) -> tuple[bool, str]:
+    """Comme `detecter`, sans les tournures dont la valeur a deja ete pseudonymisee.
+
+    Sert au second controle apres pseudonymisation : il ne reste « sensible » que ce
+    que la pseudonymisation ne sait pas cacher (formats, mots prives, modele PII, sens).
+    """
+    if not texte or not texte.strip():
+        return False, ""
+    for nom, motif in MOTIFS:
+        if motif.search(texte):
+            return True, nom
+    plat = _plat(texte)
+    for mot in _MOTS_PRIVES:
+        if re.search(r"(?<!\w)" + re.escape(mot) + r"(?!\w)", plat):
+            return True, f"mot privé « {mot} »"
+    for indice in INDICES:
+        if indice not in INDICES_MASQUABLES and indice in plat:
+            return True, f"« {indice} »"
+    spans = filtre_pii.detecter(texte)
+    if spans:
+        return True, f"donnée personnelle ({filtre_pii.libelle(spans[0][2])})"
+    return False, ""
+
+
+def spans_mots_prives(texte: str) -> list[tuple[int, int]]:
+    """Positions (dans le texte d'origine) des mots prives choisis par l'utilisateur."""
+    if not _MOTS_PRIVES or not texte:
+        return []
+    plat, index = [], []
+    for position, car in enumerate(texte):
+        norm = unicodedata.normalize("NFD", car.lower().replace("’", "'"))
+        for c in norm:
+            if not unicodedata.combining(c):
+                plat.append(c)
+                index.append(position)
+    chaine = "".join(plat)
+    trouves = []
+    for mot in _MOTS_PRIVES:
+        for m in re.finditer(r"(?<!\w)" + re.escape(mot) + r"(?!\w)", chaine):
+            trouves.append((index[m.start()], index[m.end() - 1] + 1))
+    return trouves
 
 
 def masquer(texte: str) -> str:

@@ -785,7 +785,8 @@ class TestDemarrageEtUI(unittest.TestCase):
             self.assertIn("mode standard", fen._note_routage)
             fen.close()
 
-    def test_donnees_personnelles_restees_en_local(self):
+    def test_donnees_personnelles_pseudonymisees_avant_envoi(self):
+        """5.8 : une donnee personnelle ne bloque plus l'envoi, elle est remplacee par un jeton."""
         texte = ("Analyse cette architecture :\n```python\n"
                  + "\n".join(f"def fn_{i}(x): return x + {i}" for i in range(12))
                  + "\n```\nMon numéro de téléphone est le 06 12 34 56 78.")
@@ -795,11 +796,18 @@ class TestDemarrageEtUI(unittest.TestCase):
             appels = []
             fen._demarrer_execution = lambda msgs, c, h, utiliser_cloud=False: appels.append(utiliser_cloud)
             fen.lancer("SYS", texte, True)
-            # aucun envoi possible, meme apres acceptation
-            self.assertIsNone(fen.demande_en_attente)
-            self.assertEqual(appels, [False])
-            self.assertIn("Données personnelles", fen._note_routage)
-            self.assertEqual(q.etat().rpd_utilise, 0)
+            # premier envoi automatique : l'accord est demande, avec le texte transforme
+            attente = fen.demande_en_attente
+            self.assertIsNotNone(attente)
+            self.assertNotIn("06 12 34 56 78", attente["texte"] + attente["apercu"])
+            self.assertIn("[TEL_1]", attente["apercu"])
+            for m in attente["messages"]:
+                self.assertNotIn("06 12 34 56 78", m["content"])
+            self.assertEqual(appels, [])
+            fen.accepter_confirmation()
+            self.assertEqual(appels, [True])
+            self.assertEqual(q.etat().rpd_utilise, 1)
+            self.assertIn("pseudonymisé", fen._note_routage)
             fen.close()
 
     def test_rendu_graphique_offscreen(self):
@@ -1133,9 +1141,12 @@ class TestModeEnLigne(unittest.TestCase):
             fen, q = self.fenetre(tmp)
             fen.lancer("SYS", "j'habite 12 rue des Lilas, où courir ?", True)
             fen.lancer("SYS", "/local explique la photosynthèse", True)
-            self.assertEqual([c for c, _ in fen.appels], [False, False])
+            # 5.8 : la donnee personnelle part pseudonymisee ; /local, lui, ne part jamais
+            self.assertEqual([c for c, _ in fen.appels], [True, False])
+            for m in fen.appels[0][1]:
+                self.assertNotIn("Lilas", m["content"])
             self.assertEqual(fen.demande[1], "/local explique la photosynthèse")
-            self.assertEqual(q.etat().rpd_utilise, 0)
+            self.assertEqual(q.etat().rpd_utilise, 1)
             fen.mode_en_ligne = "jamais"
             fen.lancer("SYS", "explique la photosynthèse", True)
             self.assertEqual([c for c, _ in fen.appels][-1], False)
@@ -3096,11 +3107,14 @@ class TestDocumentConfianceEtConfidentialite(_AvecFenetre, unittest.TestCase):
             fen = self.fenetre(tmp, mode="auto")
             try:
                 self.poser(fen, tmp, "Écrire à marie.durand@example.org avant lundi.")
-                self.assertIsNone(fen.demande_en_attente)
-                self.assertEqual(len(fen.appels), 1)
-                self.assertFalse(fen.appels[0][0])  # local
-                self.assertTrue(fen._prive)
-                self.assertIn("données personnelles", fen._note_routage)
+                # 5.8 : l'accord est demande, l'apercu montre le jeton et jamais l'adresse
+                self.assertEqual(fen.appels, [])
+                attente = fen.demande_en_attente
+                self.assertIsNotNone(attente)
+                self.assertNotIn("marie.durand", attente["texte"] + attente["apercu"])
+                self.assertIn("[EMAIL_1]", attente["apercu"])
+                for m in attente["messages"]:
+                    self.assertNotIn("marie.durand", m["content"])
             finally:
                 fen.close()
 
@@ -3110,8 +3124,9 @@ class TestDocumentConfianceEtConfidentialite(_AvecFenetre, unittest.TestCase):
             try:
                 self.poser(fen, tmp, "Un texte banal sur les nuages.",
                            question="Résume, c'est mon salaire")
-                self.assertFalse(fen.appels[0][0])
-                self.assertIsNone(fen.demande_en_attente)
+                # aucune valeur dans la question : rien a masquer, l'accord reste demande
+                self.assertEqual(fen.appels, [])
+                self.assertIsNotNone(fen.demande_en_attente)
             finally:
                 fen.close()
 
@@ -3371,8 +3386,12 @@ class TestSkillsDansLaBarre(_AvecFenetre, unittest.TestCase):
                 fen.lancer(self.sigma_mod.SYSTEM, "/skill puces", True)
                 fen.lancer(self.sigma_mod.SYSTEM,
                            "Rédige un courrier pour marie@example.org sur les nuages", True)
-                self.assertFalse(fen.appels[0][0])
-                self.assertIsNone(fen.demande_en_attente)
+                # 5.8 : l'adresse est pseudonymisee, la skill ne change rien a la regle
+                self.assertTrue(fen.appels[0][0] or fen.demande_en_attente)
+                vus = fen.demande_en_attente["messages"] if fen.demande_en_attente \
+                    else fen.appels[0][1]
+                for m in vus:
+                    self.assertNotIn("marie@example.org", m["content"])
             finally:
                 fen.close()
             # 2. mode « demander » : la confirmation reste obligatoire
@@ -3396,9 +3415,12 @@ class TestSkillsDansLaBarre(_AvecFenetre, unittest.TestCase):
             try:
                 fen.lancer(self.sigma_mod.SYSTEM, "/skill puces", True)
                 fen.lancer(self.sigma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
-                self.assertFalse(fen.appels[0][0])
-                self.assertIsNone(fen.demande_en_attente)
-                self.assertTrue(fen._prive)
+                # 5.8 : l'adresse de la consigne de la skill part pseudonymisee
+                vus = fen.demande_en_attente["messages"] if fen.demande_en_attente \
+                    else fen.appels[0][1]
+                for m in vus:
+                    self.assertNotIn("jean@example.org", m["content"])
+                self.assertTrue(fen._donnees_perso)
             finally:
                 fen.close()
 
@@ -4401,6 +4423,362 @@ class TestCommandeAccentuee(_AvecFenetre, unittest.TestCase):
             fen.lancer("système", "/Leçon toujours relire", True)
             self.assertEqual(recus, ["/lecon toujours relire"])
             self.assertEqual(fen.appels, [])
+
+
+# ===========================================================================
+# 5.8 : routage a trois voies et pseudonymisation locale avant envoi en ligne
+# ===========================================================================
+import en_ligne as en_ligne_58  # noqa: E402
+import filtre_sensible as filtre_58  # noqa: E402
+import pseudonymisation as pseudo_58  # noqa: E402
+
+
+class TestPseudonymisationPure(unittest.TestCase):
+    def test_jetons_stables_et_numerotes(self):
+        t = pseudo_58.Table()
+        a = t.jeton("PERSONNE", "Jean Dupont")
+        self.assertEqual(a, "[PERSONNE_1]")
+        self.assertEqual(t.jeton("PERSONNE", "jean  dupont"), a)        # meme valeur, meme jeton
+        self.assertEqual(t.jeton("PERSONNE", "Marie Martin"), "[PERSONNE_2]")
+        self.assertEqual(t.jeton("EMAIL", "a@b.fr"), "[EMAIL_1]")       # un compteur par type
+        self.assertEqual(t.valeur("[PERSONNE_2]"), "Marie Martin")
+
+    def test_phrase_du_cahier_des_charges(self):
+        t = pseudo_58.Table()
+        prep = pseudo_58.preparer(
+            [{"role": "system", "content": "Tu es Gemma. " * 8},
+             {"role": "user", "content": "Prépare un contrat pour Jean Dupont au salaire de 3000 euros"}], t)
+        self.assertEqual(prep.raison_locale, "")
+        self.assertIn("Prépare un contrat pour [PERSONNE_1] au salaire de [MONTANT_1]",
+                      prep.messages[-1]["content"])
+        self.assertNotIn("Dupont", prep.messages[-1]["content"])
+        self.assertNotIn("3000", prep.messages[-1]["content"])
+
+    def test_types_de_jetons(self):
+        t = pseudo_58.Table()
+        texte, _ = pseudo_58.pseudonymiser(
+            "Écris à marie.durand@example.org, IBAN FR7630006000011234567890189, "
+            "fichier C:\\Users\\Simon\\Documents\\paie.xlsx, clé sk-abcdefghijklmnopqrstuvwxyz123456", t)
+        for jeton in ("[EMAIL_1]", "[IBAN_1]", "[CHEMIN_1]", "[SECRET_1]"):
+            self.assertIn(jeton, texte)
+        for brut in ("marie.durand", "FR7630", "Simon", "sk-abcdef"):
+            self.assertNotIn(brut, texte)
+
+    def _messages(self, longueur_mail, nb_x):
+        mail = "a" * (longueur_mail - len("@ex.fr")) + "@ex.fr"
+        return [{"role": "user", "content": mail + " " + "x" * nb_x}]
+
+    def test_seuil_exact_de_30_pour_cent(self):
+        # 30 caracteres masques sur 100 : pas strictement au-dessus, l'envoi reste possible
+        prep = pseudo_58.preparer(self._messages(30, 70), pseudo_58.Table())
+        self.assertAlmostEqual(prep.taux, 0.30)
+        self.assertEqual(prep.raison_locale, "")
+        # 31 sur 100 : strictement au-dessus, retour au local
+        prep = pseudo_58.preparer(self._messages(31, 69), pseudo_58.Table())
+        self.assertGreater(prep.taux, 0.30)
+        self.assertIn("masquage trop élevé", prep.raison_locale)
+        self.assertTrue(pseudo_58.taux_depasse(31, 100))
+        self.assertFalse(pseudo_58.taux_depasse(30, 100))
+
+    def test_seconde_verification_apres_masquage(self):
+        prep = pseudo_58.preparer(
+            [{"role": "user", "content": "Voici ma maladie : parle-moi de mon traitement."}],
+            pseudo_58.Table())
+        self.assertTrue(prep.raison_locale)   # un mot prive non masquable reste local
+
+    def test_flux_avec_jeton_coupe(self):
+        t = pseudo_58.Table()
+        t.jeton("PERSONNE", "Jean Dupont")
+        t.jeton("MONTANT", "3000 euros")
+        r = pseudo_58.Reinjecteur(t)
+        sortie = "".join(r.pousser(m) for m in ("Bonjour [PERS", "ONNE_1], salaire [MONT", "ANT_1]."))
+        sortie += r.vider()
+        self.assertEqual(sortie, "Bonjour Jean Dupont, salaire 3000 euros.")
+
+    def test_jeton_inconnu_ou_table_purgee_jamais_affiche(self):
+        t = pseudo_58.Table()
+        t.jeton("PERSONNE", "Jean Dupont")
+        self.assertNotIn("[PERSONNE_9]", pseudo_58.reinjecter("[PERSONNE_9]", t))
+        r = pseudo_58.Reinjecteur(t)
+        self.assertEqual(r.pousser("fin [PERS"), "fin ")
+        self.assertEqual(r.vider(), "")                     # jeton coupe : rien d'affiche
+        t.purger()
+        self.assertEqual(len(t), 0)
+        self.assertNotIn("Dupont", pseudo_58.reinjecter("[PERSONNE_1]", t))
+        self.assertNotIn("[PERSONNE", pseudo_58.reinjecter("[PERSONNE_1]", t))
+
+    def test_residuel_et_mots_prives(self):
+        self.assertTrue(filtre_58.detecter_residuel("parle de ma maladie")[0])
+        self.assertFalse(filtre_58.detecter_residuel("je m'appelle [PERSONNE_1]")[0])
+        filtre_58.regler_mots_prives(["Projet Aurore"])
+        try:
+            texte = "Le projet aurore avance."
+            spans = filtre_58.spans_mots_prives(texte)
+            self.assertEqual([texte[d:f] for d, f in spans], ["projet aurore"])
+            self.assertEqual(pseudo_58.pseudonymiser(texte, pseudo_58.Table())[0],
+                             "Le [PRIVE_1] avance.")
+        finally:
+            filtre_58.regler_mots_prives([])
+
+    def test_modele_550b_verifiable_et_reglable(self):
+        self.assertEqual(routeur_nim.modele_pour("profond"), routeur_nim.MODELES["profond"])
+        with patch.dict(os.environ, {routeur_nim.VARIABLE_MODELE_PROFOND: "nvidia/autre-id"}):
+            self.assertEqual(routeur_nim.modele_pour("profond"), "nvidia/autre-id")
+        self.assertIn("550B", routeur_nim.NOMS_COURTS["profond"])
+
+    def test_decider_trois_voies(self):
+        class Etat:
+            disponible, raison_blocage = True, ""
+        base = dict(cle=True, quota=Etat())
+        self.assertEqual(en_ligne_58.decider("écris un poème sur la mer", mode="auto", **base)[0],
+                         "en_ligne")
+        self.assertEqual(en_ligne_58.decider("écris un poème sur la mer", mode="jamais", **base)[0],
+                         "local")
+        self.assertEqual(en_ligne_58.decider("écris un poème", mode="auto", forcer_local=True, **base)[0],
+                         "local")
+        action, motif = en_ligne_58.decider(
+            "écris un poème", mode="auto", entreprise_interdit=True, **base)
+        self.assertEqual(action, "local")
+        self.assertIn("entreprise", motif)
+        self.assertEqual(en_ligne_58.decider("Bonjour", mode="auto", **base)[0], "local")
+        self.assertEqual(en_ligne_58.decider("écris un poème", mode="auto", cle=False, quota=Etat())[0],
+                         "local")
+
+
+class TestRoutageTroisVoies(_AvecFenetre, unittest.TestCase):
+    PHRASE = "Prépare un contrat pour Jean Dupont au salaire de 3000 euros"
+
+    def test_outil_exact_passe_avant_tout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen = self.fenetre(tmp, "auto")
+            try:
+                fen.lancer(self.sigma_mod.SYSTEM, "résous x^2 - 4 = 0", True)
+                self.assertIsNone(fen.demande_en_attente)
+                self.assertFalse(any(c for c, *_ in fen.appels))
+            finally:
+                fen.close()
+
+    def test_question_simple_reste_en_local(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen = self.fenetre(tmp, "auto")
+            try:
+                fen.lancer(self.sigma_mod.SYSTEM, "Bonjour", True)
+                self.assertEqual([c for c, *_ in fen.appels], [False])
+                self.assertEqual(fen.quota_nim.etat().rpd_utilise, 0)
+            finally:
+                fen.close()
+
+    def test_demande_en_ligne_passe_par_le_550b(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen = self.fenetre(tmp, "auto")
+            try:
+                fen.lancer(self.sigma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
+                self.assertEqual([c for c, *_ in fen.appels], [True])
+                self.assertIn("550B", fen._note_routage)
+            finally:
+                fen.close()
+
+    def test_jamais_local_et_entreprise_stricte(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen = self.fenetre(tmp, "jamais")
+            try:
+                fen.lancer(self.sigma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
+                fen.lancer(self.sigma_mod.SYSTEM, "/local écris un poème sur la mer", True)
+                self.assertEqual([c for c, *_ in fen.appels], [False, False])
+                fen.mode_en_ligne = "auto"
+                fen.en_ligne_interdit = lambda: True
+                fen.lancer(self.sigma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
+                self.assertFalse(fen.appels[-1][0])
+                self.assertIn("entreprise", fen._note_routage)
+                self.assertEqual(fen.quota_nim.etat().rpd_utilise, 0)
+            finally:
+                fen.close()
+
+    def test_cle_absente_et_quota_atteint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen = self.fenetre(tmp, "auto")
+            try:
+                fen.cle_nim = lambda: ""
+                fen.lancer(self.sigma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
+                self.assertFalse(fen.appels[-1][0])
+                fen.cle_nim = lambda: "nim-key"
+                fen.quota_nim.rpd_limite = 1
+                fen.quota_nim.reserver_appel()
+                fen.lancer(self.sigma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
+                self.assertFalse(fen.appels[-1][0])
+                self.assertIn("mode standard", fen._note_routage)
+            finally:
+                fen.close()
+
+    def test_apercu_exact_en_mode_demander(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen = self.fenetre(tmp, "demander")
+            try:
+                fen.lancer(self.sigma_mod.SYSTEM, self.PHRASE, True)
+                self.assertEqual(fen.appels, [])           # rien ne part avant le clic
+                attente = fen.demande_en_attente
+                voulu = "Prépare un contrat pour [PERSONNE_1] au salaire de [MONTANT_1]"
+                self.assertIn(voulu, attente["texte"])
+                self.assertIn(voulu, attente["apercu"])    # « Voir l'envoi » : le meme texte
+                for brut in ("Jean Dupont", "3000"):
+                    self.assertNotIn(brut, attente["texte"] + attente["apercu"])
+                    for m in attente["messages"]:
+                        self.assertNotIn(brut, m["content"])
+                fen.accepter_confirmation()
+                for brut in ("Jean Dupont", "3000"):
+                    for m in fen.appels[0][1]:
+                        self.assertNotIn(brut, m["content"])
+            finally:
+                fen.close()
+
+    def test_taux_trop_eleve_retour_au_local(self):
+        liste = "\n".join(f"Jean Dupont{i}, 12 rue des Lilas 7500{i} Paris" for i in range(30))
+        with tempfile.TemporaryDirectory() as tmp:
+            fen = self.fenetre(tmp, "auto")
+            try:
+                fen.lancer(self.sigma_mod.SYSTEM, "Classe ces contacts :\n" + liste, True)
+                self.assertEqual([c for c, *_ in fen.appels], [False])
+                self.assertIn("masquage trop élevé", fen._note_routage)
+                self.assertIsNone(fen.demande_en_attente)
+                self.assertEqual(fen.quota_nim.etat().rpd_utilise, 0)
+            finally:
+                fen.close()
+
+    def test_refus_purge_la_table(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen = self.fenetre(tmp, "demander")
+            try:
+                fen.lancer(self.sigma_mod.SYSTEM, self.PHRASE, True)
+                table = fen.demande_en_attente["table"]
+                self.assertGreater(len(table), 0)
+                fen.refuser_confirmation()
+                self.assertEqual(len(table), 0)
+                self.assertTrue(table.purgee)
+            finally:
+                fen.close()
+
+    def test_vision_jamais_pseudonymisee(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen = self.fenetre(tmp, "auto")
+            try:
+                msgs = [{"role": "system", "content": "SYS"},
+                        {"role": "user", "content": [
+                            {"type": "text", "text": "Lis le nom Jean Dupont"},
+                            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}]}]
+                attente = {"type": "vision", "messages": msgs}
+                self.assertEqual(fen._pseudonymiser(attente), "")
+                self.assertNotIn("pseudo", attente)
+                self.assertIs(attente["messages"], msgs)
+            finally:
+                fen.close()
+
+
+class TestFluxPseudonymise(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        cls.sigma_mod = charger_sigma_module()
+
+    def lancer(self, tmp, faux, phrase=None, local=None):
+        """Lance une vraie demande avec un faux NVIDIA ; rend (fenetre, tables vues)."""
+        vrai, vrai_local = routeur_nim.demander_nim, self.sigma_mod.demander
+        routeur_nim.demander_nim = faux
+        if local:
+            self.sigma_mod.demander = local
+        fen, _ = _Isole.fenetre(self.sigma_mod, tmp, {"en_ligne": "auto"})
+        fen.avis_en_ligne = True
+        fen.afficher_apres = None
+        tables = []
+        origine = fen._demarrer_execution
+
+        def espion(msgs, c, h, utiliser_cloud=False):
+            tables.append(fen._table_pseudo)
+            return origine(msgs, c, h, utiliser_cloud=utiliser_cloud)
+
+        fen._demarrer_execution = espion
+        self.addCleanup(setattr, routeur_nim, "demander_nim", vrai)
+        self.addCleanup(setattr, self.sigma_mod, "demander", vrai_local)
+        fen.lancer(self.sigma_mod.SYSTEM, phrase or TestRoutageTroisVoies.PHRASE, True)
+        return fen, tables
+
+    def test_reponse_en_flux_reinjectee_et_table_videe(self):
+        recus = []
+
+        def faux(messages, stop, cle, modele=None, temperature=None, categorie=None):
+            recus.append((messages, categorie))
+            for morceau in ("Contrat pour [PERS", "ONNE_1] : salaire [MONT", "ANT_1]. " + "z" * 70):
+                yield morceau
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, tables = self.lancer(tmp, faux)
+            _pomper(self.app, fen)
+            self.assertEqual(recus[0][1], "profond")
+            envoye = " ".join(m["content"] for m in recus[0][0])
+            self.assertNotIn("Jean Dupont", envoye)
+            self.assertNotIn("3000", envoye)
+            self.assertIn("[PERSONNE_1]", envoye)
+            self.assertIn("Contrat pour Jean Dupont : salaire 3000 euros", fen.recu)
+            self.assertNotRegex(fen.recu, r"\[(PERSONNE|MONTANT|SECRET|CHEMIN)_\d+\]")
+            self.assertTrue(tables[0].purgee)
+            self.assertIsNone(fen._table_pseudo)
+            # rien de la table sur disque : ni jeton, ni correspondance
+            for chemin in Path(tmp).rglob("*"):
+                if chemin.is_file():
+                    contenu = chemin.read_text(encoding="utf-8", errors="ignore")
+                    self.assertNotRegex(contenu, r"\[(PERSONNE|MONTANT)_\d+\]", chemin.name)
+                    self.assertNotIn("Jean Dupont", contenu, chemin.name)
+            fen.close()
+
+    def test_table_videe_apres_erreur_et_repli_429(self):
+        def faux(messages, stop, cle, modele=None, temperature=None, categorie=None):
+            raise RuntimeError("Erreur NVIDIA HTTP 429 : trop de requetes")
+            yield ""
+
+        vus = []
+
+        def local(messages, stop, modele, temperature=0.4):
+            vus.append(messages)
+            yield "Réponse locale. " + "z" * 70
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, tables = self.lancer(tmp, faux, local=local)
+            _pomper(self.app, fen)
+            self.assertTrue(tables[0].purgee)
+            self.assertIn("reprise en local", fen._note_routage)
+            self.assertIn("Réponse locale", fen.recu)
+            self.assertIsNone(fen._table_pseudo)
+            fen.close()
+
+    def test_table_videe_apres_annulation(self):
+        def faux(messages, stop, cle, modele=None, temperature=None, categorie=None):
+            yield "début "
+            while not stop.is_set():
+                time.sleep(0.01)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, tables = self.lancer(tmp, faux)
+            self.assertGreater(len(tables[0]), 0)
+            fen.arreter()
+            self.assertTrue(tables[0].purgee)
+            self.assertEqual(len(tables[0]), 0)
+            self.assertIsNone(fen._table_pseudo)
+            fen.close()
+
+    def test_modele_inconnu_repli_sur_le_generaliste(self):
+        categories = []
+
+        def faux(messages, stop, cle, modele=None, temperature=None, categorie=None):
+            categories.append(categorie)
+            if categorie == "profond":
+                raise RuntimeError("Erreur NVIDIA HTTP 404 : model not found")
+            yield "Réponse du secours. " + "z" * 70
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = self.lancer(tmp, faux)
+            _pomper(self.app, fen)
+            self.assertEqual(categories, ["profond", "generaliste"])
+            self.assertIn("secours", fen.recu)
+            fen.close()
 
 
 if __name__ == "__main__":

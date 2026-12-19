@@ -6,8 +6,8 @@ Only the latest published release receives security fixes.
 
 | Version | Supported |
 |---|---|
-| 0.0.1 (latest release) | Yes |
-| Older than 0.0.1 | No |
+| 0.0.2 (latest release) | Yes |
+| Older than 0.0.2 | No |
 
 ## Reporting a Vulnerability
 
@@ -69,7 +69,7 @@ Please do not publish details until a fix or a mitigated version is available. T
 
 The following points are deliberate design choices, not vulnerabilities:
 
-- **Automatic mode:** a question without detected personal data is sent to an NVIDIA model. The filter is heuristic and can miss data.
+- **Automatic mode:** a request is pseudonymised and then sent to an NVIDIA model. Detection is heuristic and can miss data (for example a lone surname without the PiiLy model).
 - **NVIDIA trial:** NVIDIA keeps the messages sent to it. *Never* mode and `/local` keep all processing on the machine.
 - **Signed updates:** the GitHub zipball is checked against an Ed25519 signature (public key `CLE_PUBLIQUE_MAJ` in `mise_a_jour.py`) and a SHA-256 hash before extraction. If the maintainer's private key leaks, an attacker can sign a fake update: the key must stay secret and be replaced if it leaks.
 - **PII model:** `piily-small` is heuristic and can miss data or flag a public name. If it is absent, only the regex layer is active.
@@ -88,7 +88,17 @@ The following points are deliberate design choices, not vulnerabilities:
 ### Personal Data Protection
 
 - **Three-point filter:** personal data is checked at three points in the flow. History is cleaned before any send (`filtre_sensible.epurer`) using a regex layer and an optional local ONNX model (`piily-small`, pinned revision, SHA-256 verified by `installer_filtre.py`).
-- **Online send barrier:** `filtre_sensible.epurer` is the last check before any online request. Any system message added after the base prompt (skill, lesson, note) that contains personal data is removed.
+- **Online send barrier:** `filtre_sensible.epurer` is a last check before any online request. Any system message added after the base prompt (skill, lesson, note) that contains personal data is removed.
+
+### Pseudonymisation (before any online send)
+
+- **What leaves:** the request, the retained history, isolated documents, skills, lessons and authorised notes, after `pseudonymisation.preparer` replaced names, emails, phones, IBANs, cards, addresses, dates, paths, secrets, private words and amounts tied to a person with tokens (`[PERSONNE_n]`, `[SECRET_n]`, `[CHEMIN_n]`, `[MONTANT_n]`…). The base system prompt and the tokens themselves are sent.
+- **What stays:** the real values, the token table, images (never pseudonymised, always confirmed), and every request that is local by rule (*Never* mode, `/local`, strict enterprise policy, offline).
+- **Two checks:** the masking rate is the non-blank characters replaced divided by the non-blank characters of the whole text that would leave. Strictly above 30 %, the request stays local. After masking, detection runs again; if sensitive data remains, the request stays local. Cues that cannot be masked (health, family, legal) stay local.
+- **Table purge:** the token table exists in RAM only. It is emptied in a `finally` after the full display, on error and on cancel, and when a confirmation is refused. It is never written to `Memoire/`, history, journals, MCP files, quota files or disk. The local history may keep real values; every new send is pseudonymised again with a new table.
+- **Display:** real values are restored locally in the streamed answer. A token that is unknown or incomplete is never shown.
+- **Agent web search:** still refused when the query contains sensitive data; web search is skipped when an online send was masked.
+- **Limits:** heuristic detection; a document or a model answer can still carry information the heuristics do not recognise.
 
 ### Key Storage
 
@@ -148,7 +158,7 @@ The following points are deliberate design choices, not vulnerabilities:
 
 - Calculations run in a separate process with a 15-second limit.
 - `.gitignore` excludes `.env`, `Memoire/`, `.venv/`, `.sauvegarde/`, `modele_pii/`, `mcp.json`, `mcp_journal.jsonl`, `skills/`, `entreprise.json`, `mode_journal.jsonl`, `.sauvegarde_coding/`, and log files.
-- The test suite (257 tests) runs in GitHub CI on every push to `main`.
+- The test suite (281 tests) runs in GitHub CI on every push to `main`.
 
 ## Best Practices for Users
 

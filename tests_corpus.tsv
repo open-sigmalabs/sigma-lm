@@ -155,3 +155,10 @@ modele	pourquoi le dollar vaut plus que l'euro ?
 commande	/leçon toujours relire
 commande	/Leçons liste
 commande	/ÉCRIRE app.py
+modele	Prépare un contrat pour Jean Dupont au salaire de 3000 euros
+modele	Rédige une lettre pour Marie Martin qui habite 12 rue des Lilas
+modele	Écris un mail à marie.durand@example.org pour confirmer le rendez-vous
+modele	Résume le dossier de Paul Durand et son salaire de 2500 euros
+modele	Analyse le fichier C:\Users\Simon\Documents\paie.xlsx
+modele	Explique pourquoi mon salaire de 3000 euros est imposé
+devise	3000 euros en dollars

@@ -26,10 +26,15 @@ MODELES = {
     "generaliste": "nvidia/nemotron-3.5-super-vl-120b-a12b",
     "code": "moonshotai/kimi-k3.1-pro",
     "rapide": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    # Moteur 550B de la 5.8 (texte pseudonymise). Identifiant lu sur la page API de
+    # build.nvidia.com ; NON verifie dans la liste /v1/models (pas de cle a l'ecriture).
+    # Changeable sans toucher au code : variable d'environnement SIGMA_MODELE_550B.
+    "profond": "nvidia/nemotron-3-ultra-550b-a55b",
 }
+VARIABLE_MODELE_PROFOND = "SIGMA_MODELE_550B"
 MODELE_DEFAUT = MODELES["generaliste"]
 NOMS_COURTS = {"generaliste": "Nemotron Super", "code": "Kimi K3.1", "rapide": "Nemotron Lite",
-               "vision": "Nemotron VL"}  # pour la barre de statut, etroite
+               "vision": "Nemotron VL", "profond": "Nemotron Ultra 550B"}  # barre de statut, etroite
 RPM_DEFAUT = 40
 # L'acces d'essai NVIDIA n'a plus de credits ni de duree limitee : seul le debit
 # de 40 requetes par minute compte. On garde un compteur journalier informatif.
@@ -56,6 +61,13 @@ _REGLAGES: dict[str, dict] = {
         "seed": 0,
         "reasoning_effort": "low",
     },
+    "profond": {  # 550B : reflexion activee, reglages par defaut de la page API NVIDIA
+        "max_tokens": 16384,
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "seed": 42,
+        "chat_template_kwargs": {"enable_thinking": True},
+    },
     "rapide": {
         "max_tokens": 1024,
         "temperature": 0.5,
@@ -72,7 +84,11 @@ _MOTIF_CODE = re.compile(
 
 
 def classer(question: str) -> str:
-    """Choisit le modele : code, reponse courte, ou assistant generaliste."""
+    """Choisit le modele : code, reponse courte, ou assistant generaliste.
+
+    Depuis la 5.8 l'aiguilleur n'appelle plus cette fonction : tout texte en ligne passe par
+    le moteur « profond » (550B). Elle reste pour les reglages et le repli.
+    """
     q = (question or "").lower()
     if _MOTIF_CODE.search(q):
         return "code"
@@ -80,6 +96,9 @@ def classer(question: str) -> str:
 
 
 def modele_pour(categorie: str) -> str:
+    if categorie == "profond":
+        # identifiant reglable : un modele renomme chez NVIDIA ne bloque pas Sigma
+        return os.environ.get(VARIABLE_MODELE_PROFOND, "").strip() or MODELES["profond"]
     return MODELES.get(categorie, MODELE_DEFAUT)
 
 

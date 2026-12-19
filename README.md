@@ -7,7 +7,7 @@
 <p align="center">
 <b>A local-first personal AI assistant for Windows, powered by LM Studio, with exact symbolic math via SymPy.</b>
 <br><br>
-<a href="https://github.com/open-sigmalabs/sigma-lm/releases/latest"><img src="assets/badges/version.svg" alt="Latest release: v0.0.1"></a>
+<a href="https://github.com/open-sigmalabs/sigma-lm/releases/latest"><img src="assets/badges/version.svg" alt="Latest release: v0.0.2"></a>
 <a href="https://github.com/open-sigmalabs/sigma-lm/actions/workflows/ci.yml"><img src="assets/badges/ci.svg" alt="CI: passing"></a>
 <img src="assets/badges/windows.svg" alt="Windows 10 and 11">
 <img src="assets/badges/python.svg" alt="Python 3.12">
@@ -51,15 +51,16 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 |---|---|
 | **Interface** | Floating bar toggled with `Ctrl+Alt+G`, system tray icon, single instance. |
 | **Local model** | `gemma-3-1b-it` served by LM Studio at `http://127.0.0.1:1234`. |
-| **Online models** | Three NVIDIA models (generalist, code, fast). Optional, consent-gated. |
+| **Online models** | NVIDIA Nemotron Ultra 550B for online text (pseudonymised first), Nemotron VL for images. Optional, consent-gated. |
 | **Mathematics** | Exact results computed by SymPy in a separate process (15 s timeout). |
-| **Privacy** | Personal data never leaves the machine. Hybrid PII filter (regex + optional local ONNX model). |
+| **Privacy** | Sensitive values are replaced by tokens on your machine before any online send; the real values come back locally. Hybrid PII filter (regex + optional local ONNX model). |
 | **Cost** | No subscription. Only the NVIDIA account is optional. |
 | **License** | MIT. |
 
 ## Features
 
-- **Local inference.** Greetings, simple requests, and any prompt containing personal data are answered on-device.
+- **Local inference.** Greetings, simple requests, offline use, *Never* mode, `/local`, and any request that is too sensitive to mask are answered on-device.
+- **Local pseudonymisation.** Before an online send, names, emails, phones, IBANs, addresses, dates, paths, secrets and amounts tied to a person become tokens such as `[PERSONNE_1]`. The model answers with tokens; Sigma puts the real values back on screen. The token table exists only in memory and is wiped after each answer.
 - **Exact math.** Arithmetic, factorization, algebra, matrices, statistics, integrals, derivatives, limits, sequences, and equation systems are solved by SymPy. Results are never guessed by a model.
 - **Answer verification.** Every equality `a op b = c` cited in a free-form answer is recomputed, and errors are flagged and corrected on screen.
 - **Hybrid PII filter.** A regex detects emails, IBANs, phone numbers, addresses, birth dates, bank cards, postal codes, and API keys. An optional local ONNX model (`piily-small`) adds detection of names, addresses, and unformatted numbers. A question stays local if either layer flags personal data.
@@ -77,7 +78,9 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 
 ## Privacy and Security
 
-- Personal data never leaves the machine. A question containing personal data stays local even if NVIDIA or web search is requested.
+- Sensitive values never leave the machine in clear text. Before an online send they are replaced by tokens (`[PERSONNE_1]`, `[MONTANT_1]`, …). If more than 30 % of the outgoing text would be masked, or if sensitive data remains after masking, the request stays local.
+- In *Ask each time* mode the confirmation shows the exact text that will be sent, for example: `Prépare un contrat pour [PERSONNE_1] au salaire de [MONTANT_1]`. The token table lives in RAM only and is wiped after the answer, on error and on cancel.
+- Cues whose value cannot be masked safely (health, family, legal) keep the request local.
 - Before any cloud request, history entries containing personal data are removed in pairs (`filtre_sensible.epurer`).
 - Documents are treated as data, never as instructions. Their content is wrapped in randomly tagged delimiters marked as untrusted.
 - Web snippets sent to the large model are masked and presented as untrusted.
@@ -179,11 +182,11 @@ Requests are routed in the following order:
 
 1. **Commands** are recognized first, as whole words.
 2. **Exact tools** handle applications, math, maps, currency rates, and text operations.
-3. **PII filter** keeps the request local if personal data is detected.
-4. **Simple requests** (greetings, thanks, small talk) are answered locally.
-5. **Otherwise**, the online setting applies: *Automatic* (default), *Ask each time*, or *Never*.
+3. **Simple requests** (greetings, thanks, small talk) are answered by the local Gemma 3 1B.
+4. **Otherwise**, the online setting applies: *Automatic* (default), *Ask each time*, or *Never*. An online request is pseudonymised, then sent to the 550B model; the real values are restored locally.
+5. **Back to local**, with a short reason in the status bar: key missing, quota reached or HTTP 429, *Never* mode, `/local`, a strict enterprise policy, a masking rate above 30 %, or sensitive data left after masking.
 6. **Images, attached documents, and clipboard text** always require a click before any online send. For documents, the confirmation shows the beginning of the text to be sent.
-7. **`/local`** and private words force local processing. The **"View sent content"** option shows the exact text that would leave the machine.
+6. **`/local`** and private words force local processing. The **"View sent content"** option shows the exact text that would leave the machine.
 
 ## Architecture
 
@@ -220,7 +223,7 @@ Requests are routed in the following order:
 py -3.12 -m unittest tests_assistant
 ```
 
-The suite contains 257 tests (4 skipped outside Windows). It covers solvers, n-th roots, security, the PII filter (regex and simulated or real model), local and simulated remote MCP, guided setup, document extraction and limits, skills and lessons, modes, coding path confinement, the bounded agent, enterprise policy, routing, quota, vision, web search, context levels, history, startup, offscreen rendering, and updates.
+The suite contains 281 tests (4 skipped outside Windows). It covers solvers, n-th roots, security, the PII filter (regex and simulated or real model), local and simulated remote MCP, guided setup, document extraction and limits, skills and lessons, modes, coding path confinement, the bounded agent, enterprise policy, routing, quota, vision, web search, context levels, history, startup, offscreen rendering, and updates.
 
 The `.github/workflows/ci.yml` workflow compiles all files and runs the suite on `windows-latest` on every push to `main` and on every pull request.
 
@@ -242,6 +245,8 @@ To publish a release, create a tag (for example `v0.0.2`) higher than `VERSION`,
 
 ## Known Limitations
 
+- Pseudonymisation is heuristic. Without the optional PiiLy model, a lone surname is recognised only after a first name, a civility or a cue such as "je m'appelle". The 30 % rate is computed on the whole text that would leave, base instruction included.
+- The id of the 550B model comes from the NVIDIA API reference and was not checked against `/v1/models`; it can be changed with `SIGMA_MODELE_550B`. The 550B model and real NVIDIA calls are not covered by the test suite.
 - The local model (1 billion parameters) has limited general knowledge. It is best suited to math, code, and well-scoped tasks.
 - Vision requires NVIDIA and is unavailable offline, because the local model does not process images.
 - Documents: only text is extracted. There is no OCR, so scanned PDFs are rejected as empty. Images, formatting, and Word footnotes are ignored. Only one attachment (document or image) can be sent at a time. The local model may not read a full 20,000-character text depending on the context size set in LM Studio.
