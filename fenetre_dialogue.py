@@ -173,7 +173,11 @@ class _DialogueCarte(QDialog):
         logo = QLabel()
         pix = QPixmap(str(DOSSIER / "logo.png"))
         if not pix.isNull():
-            logo.setPixmap(pix.scaled(42, 42, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            dpr = self.devicePixelRatioF() or 1.0
+            cote = int(round(42 * dpr))
+            pix = pix.scaled(cote, cote, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            pix.setDevicePixelRatio(dpr)
+            logo.setPixmap(pix)
         entete.addWidget(logo)
         titres = QVBoxLayout()
         titres.setSpacing(0)

@@ -265,6 +265,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.hors_ligne = False
         self.puces = []
         self.logo = QPixmap(str(DOSSIER / "logo.png"))
+        self._logo_lisse = None
+        self._logo_cote = 0
 
         self.champ = Saisie(self, self.envoyer, self.rappeler, self.afficher_raccourcis)
         self.champ.textChanged.connect(self.etat_bouton)
@@ -573,9 +575,15 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         if self.busy:
             t *= 0.88 + 0.12 * math.cos(self.phase)
         centre = QPointF(MARGE + 41, yb + self.h_barre - H_BARRE / 2)
-        p.drawPixmap(
-            QRectF(centre.x() - t / 2, centre.y() - t / 2, t, t),
-            self.logo, QRectF(self.logo.rect()))
+        if not self.logo.isNull():
+            cote = int(math.ceil(38 * (self.devicePixelRatioF() or 1.0)))
+            if self._logo_lisse is None or self._logo_cote != cote:
+                self._logo_lisse = self.logo.scaled(
+                    cote, cote, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                self._logo_cote = cote
+            p.drawPixmap(
+                QRectF(centre.x() - t / 2, centre.y() - t / 2, t, t),
+                self._logo_lisse, QRectF(self._logo_lisse.rect()))
 
     def carte(self, p, r, rayon):
         p.setPen(Qt.NoPen)

@@ -237,6 +237,8 @@ class EcranDemarrage(QWidget):
         self.quota = quota or routeur_nim.quota_defaut()
         self.reglages = QSettings("Sigma", "barre")
         self.logo = QPixmap(str(DOSSIER / "logo.png"))
+        self._logo_lisse = None
+        self._logo_cote = 0
         self.phase = 0.0
         self.file: queue.Queue = queue.Queue()
         self.resultats: list[ResultatEtape] = []
@@ -420,7 +422,13 @@ class EcranDemarrage(QWidget):
         t = 36.0 * (0.9 + 0.1 * math.cos(self.phase))
         cx, cy = r.left() + 40, r.top() + 36
         if not self.logo.isNull():
-            p.drawPixmap(QRectF(cx - t / 2, cy - t / 2, t, t), self.logo, QRectF(self.logo.rect()))
+            cote = int(math.ceil(38 * (self.devicePixelRatioF() or 1.0)))
+            if self._logo_lisse is None or self._logo_cote != cote:
+                self._logo_lisse = self.logo.scaled(
+                    cote, cote, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                self._logo_cote = cote
+            p.drawPixmap(QRectF(cx - t / 2, cy - t / 2, t, t),
+                         self._logo_lisse, QRectF(self._logo_lisse.rect()))
 
         f1 = QFont(POLICE)
         f1.setPixelSize(17)
