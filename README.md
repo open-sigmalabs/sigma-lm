@@ -1,6 +1,6 @@
 <p align="center">
 
-<img src="logo.svg" alt="Sigma logo" width="120">
+<img src="logo.png" alt="Sigma logo" width="120">
 
 </p>
 
