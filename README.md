@@ -254,7 +254,15 @@ Changes are tracked in [CHANGELOG.md](CHANGELOG.md).
 
 ## Maintainer
 
-- Simonc44
+<p>
+  <a href="https://github.com/Simonc44">
+    <img src="assets/maintainer.png" alt="Simonc44" width="72" height="72" align="left" hspace="12">
+  </a>
+  <b>Simonc44</b><br>
+  Creator and maintainer of Sigma.<br>
+  <a href="https://github.com/Simonc44">github.com/Simonc44</a>
+</p>
+<br clear="left">
 
 ## License
 
