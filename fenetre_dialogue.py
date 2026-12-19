@@ -1,0 +1,1031 @@
+"""Fenetres de dialogue : reglages, aide des raccourcis, choix d'un outil MCP."""
+from __future__ import annotations
+
+import json
+import sys
+
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QPlainTextEdit,
+    QPushButton,
+    QSpinBox,
+    QStackedWidget,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+import filtre_pii
+import filtre_sensible
+import mcp
+import memoire_obsidian
+import raccourcis
+import routeur_nim
+import securite
+from config import NIVEAU_DEFAUT, NIVEAUX, VERSION
+from en_ligne import LIBELLES as LIBELLES_EN_LIGNE, MODES
+from interface import BORD, DOSSIER, FOND, MARGE, RAYON
+from theme import c
+
+_STYLE = c(
+    "QDialog { background: #ffffff; color: #1f1f1f; }"
+    "QLabel { color: #1f1f1f; }"
+    "QTabWidget::pane { border: 1px solid #e3e6ea; border-radius: 8px; }"
+    "QTabBar::tab { padding: 7px 14px; }"
+    "QTabBar::tab:selected { color: #0b57d0; }"
+    "QLineEdit, QPlainTextEdit, QListWidget, QComboBox { background: #ffffff; "
+    "color: #1f1f1f; border: 1px solid #d5d9de; border-radius: 8px; padding: 5px; }"
+    "QPushButton { background: #f0f2f5; color: #1f1f1f; border: 1px solid #e3e6ea; "
+    "border-radius: 8px; padding: 7px 14px; }"
+    "QPushButton:hover { background: #e2e6ec; }"
+    "QPushButton:disabled { color: #a8adb4; }"
+)
+
+_STYLE_ACCUEIL = c(
+    "QDialog { background: transparent; }"
+    "QStackedWidget { background: transparent; }"
+    "QWidget#page { background: transparent; }"
+    "QLabel { color: #1f1f1f; background: transparent; font-size: 13px; }"
+    "QLabel#titre { font-size: 20px; font-weight: 700; }"
+    "QLabel#sous_titre { color: #747775; font-size: 13px; }"
+    "QLabel#etape { color: #747775; font-size: 12px; }"
+    "QLineEdit { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
+    "border-radius: 16px; padding: 9px 14px; font-size: 13px; }"
+    "QLineEdit:focus { border: 1px solid #3186ff; }"
+    "QPushButton[choix=\"true\"] { background: #f0f2f5; color: #1f1f1f; "
+    "border: 1px solid #e3e6ea; border-radius: 16px; padding: 11px 16px; "
+    "text-align: left; font-size: 13px; }"
+    "QPushButton[choix=\"true\"]:hover { background: #e2e6ec; }"
+    "QPushButton[choix=\"true\"]:checked { background: #d3e3fd; color: #0b57d0; "
+    "border: 1px solid #3186ff; font-weight: 600; }"
+    "QPushButton#secondaire { background: #f0f2f5; color: #1f1f1f; "
+    "border: 1px solid #e3e6ea; border-radius: 18px; padding: 8px 18px; "
+    "font-size: 13px; font-weight: 600; }"
+    "QPushButton#secondaire:hover { background: #e2e6ec; }"
+    "QPushButton#secondaire:disabled { color: #a8adb4; }"
+    "QPushButton#primaire { background: #3186ff; color: white; border: none; "
+    "border-radius: 18px; padding: 9px 20px; font-size: 13px; font-weight: 600; }"
+    "QPushButton#primaire:hover { background: #1a6fe8; }"
+    "QPushButton#primaire:disabled { background: #a8c7fa; }"
+)
+
+_STYLE_MCP = _STYLE_ACCUEIL + c(
+    "QListWidget { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
+    "border-radius: 16px; padding: 6px; font-size: 13px; outline: 0; }"
+    "QListWidget::item { padding: 8px 10px; border-radius: 10px; }"
+    "QListWidget::item:hover { background: #f0f2f5; }"
+    "QListWidget::item:selected { background: #d3e3fd; color: #0b57d0; }"
+    "QPlainTextEdit { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
+    "border-radius: 14px; padding: 8px 10px; font-size: 13px; }"
+    "QComboBox { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
+    "border-radius: 16px; padding: 8px 14px; font-size: 13px; }"
+    "QComboBox::drop-down { border: none; width: 24px; }"
+    "QComboBox QAbstractItemView { background: #ffffff; color: #1f1f1f; "
+    "selection-background-color: #d3e3fd; selection-color: #0b57d0; "
+    "border: 1px solid #e3e6ea; }"
+)
+
+_STYLE_REGLAGES = _STYLE_MCP + c(
+    "QTabWidget { background: transparent; }"
+    "QTabWidget::pane { border: none; background: transparent; top: -1px; }"
+    "QTabBar { background: transparent; }"
+    "QTabBar::tab { background: transparent; color: #444746; padding: 8px 14px; "
+    "margin-right: 4px; border-radius: 16px; font-size: 13px; }"
+    "QTabBar::tab:hover { background: #f0f2f5; }"
+    "QTabBar::tab:selected { background: #d3e3fd; color: #0b57d0; font-weight: 600; }"
+    "QCheckBox { color: #1f1f1f; font-size: 13px; spacing: 8px; }"
+    "QLineEdit:focus { border: 1px solid #3186ff; }"
+    "QPushButton { background: #f0f2f5; color: #1f1f1f; border: 1px solid #e3e6ea; "
+    "border-radius: 16px; padding: 8px 16px; font-size: 13px; }"
+    "QPushButton:hover { background: #e2e6ec; }"
+    "QPushButton:disabled { color: #a8adb4; }"
+)
+
+_STYLE_AIDE = _STYLE_REGLAGES + c(
+    "QListWidget { padding: 8px; }"
+    "QListWidget::item { padding: 0px; border-radius: 12px; }"
+    "QListWidget::item:hover { background: #f0f2f5; }"
+    "QListWidget::item:selected { background: #d3e3fd; color: #0b57d0; }"
+    "QWidget#ligne { background: transparent; }"
+    "QLabel#touche { background: #f0f2f5; color: #1f1f1f; border: 1px solid #e3e6ea; "
+    "border-radius: 10px; padding: 4px 10px; font-family: Consolas, monospace; "
+    "font-size: 12px; font-weight: 600; }"
+)
+
+_STYLE_CLE = _STYLE_REGLAGES + c(
+    "QLabel#alerte { color: #b3261e; background: #fce8e6; border-radius: 10px; "
+    "padding: 8px 10px; font-size: 13px; }"
+)
+
+
+def _onglet(layout):
+    page = QWidget()
+    page.setObjectName("page")
+    layout.setContentsMargins(4, 12, 4, 4)
+    page.setLayout(layout)
+    return page
+
+
+class _DialogueCarte(QDialog):
+    """Fenetre en carte arrondie, comme la barre flottante de Sigma."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._glisse = None
+        self.setWindowFlags(
+            Qt.FramelessWindowHint | Qt.Dialog | Qt.WindowStaysOnTopHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.raise_()
+        self.activateWindow()
+
+    def _bouton(self, texte, genre):
+        bouton = QPushButton(texte)
+        bouton.setObjectName(genre)
+        bouton.setCursor(Qt.PointingHandCursor)
+        bouton.setMinimumHeight(36 if genre == "secondaire" else 38)
+        return bouton
+
+    def _bouton_choix(self, texte):
+        bouton = QPushButton(texte)
+        bouton.setCheckable(True)
+        bouton.setProperty("choix", "true")
+        bouton.setCursor(Qt.PointingHandCursor)
+        bouton.setMinimumHeight(44)
+        return bouton
+
+    def _entete(self, racine, sous_titre):
+        entete = QHBoxLayout()
+        entete.setSpacing(12)
+        logo = QLabel()
+        pix = QPixmap(str(DOSSIER / "logo.png"))
+        if not pix.isNull():
+            logo.setPixmap(pix.scaled(42, 42, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        entete.addWidget(logo)
+        titres = QVBoxLayout()
+        titres.setSpacing(0)
+        titre = QLabel("Sigma")
+        titre.setObjectName("titre")
+        sous = QLabel(sous_titre)
+        sous.setObjectName("sous_titre")
+        titres.addWidget(titre)
+        titres.addWidget(sous)
+        entete.addLayout(titres)
+        entete.addStretch(1)
+        racine.addLayout(entete)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect()).adjusted(MARGE, MARGE, -MARGE, -MARGE)
+        p.setPen(Qt.NoPen)
+        for i in range(12, 0, -1):
+            p.setBrush(QColor(20, 30, 60, 3))
+            p.drawRoundedRect(r.adjusted(-i, -i + 4, i, i + 4), RAYON + i, RAYON + i)
+        p.setBrush(QColor(FOND))
+        p.setPen(QPen(QColor(BORD), 1))
+        p.drawRoundedRect(r, RAYON, RAYON)
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self._glisse = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            e.accept()
+            return
+        super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if self._glisse is not None and e.buttons() & Qt.LeftButton:
+            self.move(e.globalPosition().toPoint() - self._glisse)
+            e.accept()
+            return
+        super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        self._glisse = None
+        super().mouseReleaseEvent(e)
+
+
+class DialogueAide(_DialogueCarte):
+    """Liste des raccourcis clavier (touche ? dans le champ vide, ou menu)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(f"Sigma {VERSION} — Raccourcis clavier")
+        self.setStyleSheet(_STYLE_AIDE)
+        self.resize(600, 620)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(10)
+        self._entete(racine, "Aide et raccourcis clavier")
+        intro = QLabel("Touche ? dans le champ vide pour ouvrir cette liste.")
+        intro.setWordWrap(True)
+        racine.addWidget(intro)
+        self.tableau = QListWidget()
+        for touche, effet in raccourcis.RACCOURCIS:
+            self.tableau.addItem("")
+            element = self.tableau.item(self.tableau.count() - 1)
+            element.setData(Qt.UserRole, f"{touche}  —  {effet}")
+            element.setSizeHint(QSize(0, 40))
+            self.tableau.setItemWidget(element, self._ligne_raccourci(touche, effet))
+        racine.addWidget(self.tableau, 1)
+        ligne = QHBoxLayout()
+        ligne.addStretch(1)
+        bouton = self._bouton("Fermer", "secondaire")
+        bouton.clicked.connect(self.accept)
+        ligne.addWidget(bouton)
+        racine.addLayout(ligne)
+
+    def _ligne_raccourci(self, touche, effet):
+        ligne = QWidget()
+        ligne.setObjectName("ligne")
+        rangee = QHBoxLayout(ligne)
+        rangee.setContentsMargins(8, 2, 8, 2)
+        rangee.setSpacing(12)
+        cle = QLabel(touche)
+        cle.setObjectName("touche")
+        cle.setAlignment(Qt.AlignCenter)
+        cle.setMinimumWidth(112)
+        texte = QLabel(effet)
+        texte.setWordWrap(True)
+        rangee.addWidget(cle)
+        rangee.addWidget(texte, 1)
+        for widget in (ligne, cle, texte):
+            widget.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        return ligne
+
+    def textes(self) -> list[str]:
+        return [self.tableau.item(i).data(Qt.UserRole) or ""
+                for i in range(self.tableau.count())]
+
+
+class DialogueReglages(_DialogueCarte):
+    """Fenetre de reglages : modele, envoi en ligne, confidentialite, systeme, MCP."""
+
+    def __init__(self, fen):
+        super().__init__(fen)
+        self.fen = fen
+        self.setWindowTitle(f"Sigma {VERSION} — Réglages")
+        self.setStyleSheet(_STYLE_REGLAGES)
+        self.resize(620, 540)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(10)
+        self._entete(racine, "Réglages")
+        onglets = QTabWidget()
+        self.onglets = onglets
+        onglets.addTab(_onglet(self._page_modele()), "Modèle et envoi")
+        onglets.addTab(_onglet(self._page_confidentialite()), "Confidentialité")
+        onglets.addTab(_onglet(self._page_systeme()), "Système")
+        onglets.addTab(_onglet(self._page_mcp()), "MCP")
+        onglets.addTab(_onglet(self._page_mode()), "Mode")
+        racine.addWidget(onglets, 1)
+        ligne = QHBoxLayout()
+        ligne.addStretch(1)
+        bouton = self._bouton("Fermer", "secondaire")
+        bouton.clicked.connect(self.accept)
+        ligne.addWidget(bouton)
+        racine.addLayout(ligne)
+
+    # ---------- onglet 1 ----------
+    def _page_modele(self):
+        page = QVBoxLayout()
+        form = QFormLayout()
+        self.combo_local = QComboBox()
+        noms = list(getattr(self.fen, "_modeles", []) or [])
+        if self.fen.modele and self.fen.modele not in noms:
+            noms.insert(0, self.fen.modele)
+        self.combo_local.addItems(noms)
+        self.combo_local.setCurrentText(str(self.fen.modele or ""))
+        self.combo_local.currentTextChanged.connect(
+            lambda nom: nom and self.fen.choisir_modele(nom))
+        form.addRow("Modèle local :", self.combo_local)
+
+        self.combo_en_ligne = QComboBox()
+        for mode in MODES:
+            self.combo_en_ligne.addItem(LIBELLES_EN_LIGNE[mode], mode)
+        idx = self.combo_en_ligne.findData(getattr(self.fen, "mode_en_ligne", "auto"))
+        if idx >= 0:
+            self.combo_en_ligne.setCurrentIndex(idx)
+        self.combo_en_ligne.currentIndexChanged.connect(
+            lambda _i: self.fen.choisir_en_ligne(self.combo_en_ligne.currentData()))
+        form.addRow("Modèle en ligne :", self.combo_en_ligne)
+
+        self.combo_niveau = QComboBox()
+        for cle, cfg in NIVEAUX.items():
+            self.combo_niveau.addItem(cfg["libelle"], cle)
+        idx = self.combo_niveau.findData(getattr(self.fen, "niveau_contexte", NIVEAU_DEFAUT))
+        if idx >= 0:
+            self.combo_niveau.setCurrentIndex(idx)
+        self.combo_niveau.currentIndexChanged.connect(
+            lambda _i: self.fen.choisir_niveau(self.combo_niveau.currentData()))
+        form.addRow("Contexte en ligne :", self.combo_niveau)
+
+        self.case_notes = QCheckBox("Joindre mes notes pertinentes (Medium et High)")
+        self.case_notes.setChecked(bool(getattr(self.fen, "notes_en_ligne", False)))
+        self.case_notes.toggled.connect(
+            lambda actif: self.fen.basculer_notes_en_ligne(bool(actif)))
+        form.addRow("", self.case_notes)
+
+        self.combo_web = QComboBox()
+        for mode, libelle in (("auto", "Automatique"), ("toujours", "Toujours"),
+                              ("jamais", "Jamais")):
+            self.combo_web.addItem(libelle, mode)
+        idx = self.combo_web.findData(getattr(self.fen, "mode_web", "auto"))
+        if idx >= 0:
+            self.combo_web.setCurrentIndex(idx)
+        self.combo_web.currentIndexChanged.connect(
+            lambda _i: self.fen.choisir_web(self.combo_web.currentData()))
+        form.addRow("Recherche web :", self.combo_web)
+
+        self.champ_mots = QLineEdit(str(self.fen.reglages.value("mots_prives", "") or ""))
+        self.champ_mots.setPlaceholderText("séparés par des points-virgules")
+        self.champ_mots.editingFinished.connect(self._enregistrer_mots)
+        form.addRow("Mots privés :", self.champ_mots)
+        page.addLayout(form)
+
+        ligne = QHBoxLayout()
+        self.btn_statut = self._bouton("Quota & statut NVIDIA…", "secondaire")
+        self.btn_statut.clicked.connect(self._statut_nim)
+        self.btn_diag = self._bouton("Diagnostics de démarrage", "secondaire")
+        self.btn_diag.clicked.connect(self._diagnostics)
+        ligne.addWidget(self.btn_statut)
+        ligne.addWidget(self.btn_diag)
+        ligne.addStretch(1)
+        page.addLayout(ligne)
+        page.addStretch(1)
+        return page
+
+    def _enregistrer_mots(self):
+        mots = [m.strip() for m in self.champ_mots.text().split(";") if m.strip()]
+        self.fen.reglages.setValue("mots_prives", ";".join(mots))
+        import filtre_sensible
+        filtre_sensible.regler_mots_prives(mots)
+
+    def _statut_nim(self):
+        self.accept()
+        self.fen.afficher_statut_nim()
+
+    def _diagnostics(self):
+        self.accept()
+        self.fen.afficher_diagnostics()
+
+    # ---------- onglet 2 ----------
+    def _page_confidentialite(self):
+        page = QVBoxLayout()
+        etat = "actif (regex + modèle local piily-small)" if filtre_pii.disponible() \
+            else "regex seule (modèle local absent ou désactivé)"
+        info = QLabel(f"Filtre de données personnelles : {etat}.\n"
+                      "Le modèle est facultatif : lance `python installer_filtre.py` "
+                      "pour l'installer dans `modele_pii/`.")
+        info.setWordWrap(True)
+        page.addWidget(info)
+        self.case_filtre_pii = QCheckBox(
+            "Utiliser le modèle local en plus de la regex (noms, adresses, numéros)")
+        self.case_filtre_pii.setChecked(
+            str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
+        self.case_filtre_pii.toggled.connect(
+            lambda actif: self._basculer_filtre(bool(actif)))
+        page.addWidget(self.case_filtre_pii)
+
+        form = QFormLayout()
+        self.champ_cle = QLineEdit()
+        self.champ_cle.setEchoMode(QLineEdit.PasswordEchoOnEdit)
+        actuelle = securite.reveler(str(self.fen.reglages.value("nim_api_key", "") or ""))
+        self.champ_cle.setPlaceholderText("vide pour effacer")
+        self.champ_cle.setText(actuelle)
+        form.addRow("Clé API NVIDIA :", self.champ_cle)
+        page.addLayout(form)
+        self.btn_enregistrer_cle = self._bouton("Enregistrer la clé", "primaire")
+        self.btn_enregistrer_cle.clicked.connect(self._enregistrer_cle)
+        page.addWidget(self.btn_enregistrer_cle, alignment=Qt.AlignLeft)
+        self.label_cle = QLabel("")
+        page.addWidget(self.label_cle)
+        avert = QLabel(f"Confidentialité : {routeur_nim.AVERTISSEMENT}")
+        avert.setWordWrap(True)
+        page.addWidget(avert)
+        page.addStretch(1)
+        return page
+
+    def _basculer_filtre(self, actif):
+        self.fen.reglages.setValue("filtre_pii", bool(actif))
+        import filtre_sensible
+        filtre_sensible.activer_modele_pii(bool(actif))
+
+    def _enregistrer_cle(self):
+        cle = self.champ_cle.text().strip()
+        self.fen.reglages.setValue("nim_api_key", securite.proteger(cle))
+        self.fen._cle_nim_invalide = False
+        self.champ_cle.setText(cle)
+        self.label_cle.setText("Clé enregistrée." if cle else "Clé effacée.")
+
+    # ---------- onglet 3 ----------
+    def _page_systeme(self):
+        page = QVBoxLayout()
+        form = QFormLayout()
+        if sys.platform == "win32":
+            from fenetre_reglages import demarrage_actif, regler_demarrage
+            self.case_demarrage = QCheckBox("Lancer au démarrage de Windows")
+            self.case_demarrage.setChecked(demarrage_actif())
+            self.case_demarrage.toggled.connect(
+                lambda actif: regler_demarrage(bool(actif)))
+            form.addRow("", self.case_demarrage)
+        self.case_maj_auto = QCheckBox("Vérifier les mises à jour au démarrage")
+        self.case_maj_auto.setChecked(
+            str(self.fen.reglages.value("maj_auto", True)).lower() in ("true", "1"))
+        self.case_maj_auto.toggled.connect(
+            lambda actif: self.fen.reglages.setValue("maj_auto", bool(actif)))
+        form.addRow("", self.case_maj_auto)
+        page.addLayout(form)
+        self.btn_maj = self._bouton("Rechercher une mise à jour…", "secondaire")
+        self.btn_maj.clicked.connect(self._verifier_maj)
+        page.addWidget(self.btn_maj, alignment=Qt.AlignLeft)
+        page.addWidget(QLabel(f"Version {VERSION} — dossier : {DOSSIER}"))
+        page.addStretch(1)
+        return page
+
+    def _verifier_maj(self):
+        self.accept()
+        self.fen.verifier_maj(True)
+
+    # ---------- onglet Mode ----------
+    def _page_mode(self):
+        import modes
+        fen = self.fen
+        page = QVBoxLayout()
+        intro = QLabel(
+            "Chaque mode s'ajoute au comportement normal : filtre des données personnelles, "
+            "règle local/en ligne et confirmations restent obligatoires.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        form = QFormLayout()
+        self.choix_mode = QComboBox()
+        for m in modes.MODES:
+            self.choix_mode.addItem(modes.LIBELLES[m], m)
+            if not fen.mode_disponible(m):
+                self.choix_mode.model().item(self.choix_mode.count() - 1).setEnabled(False)
+        self.choix_mode.setCurrentIndex(max(0, modes.MODES.index(fen.mode)))
+        self.choix_mode.setEnabled(not fen.verrou("mode"))
+        self.choix_mode.activated.connect(self._changer_mode)
+        form.addRow("Mode", self.choix_mode)
+        self.etiquette_mode = QLabel(modes.DESCRIPTIONS[fen.mode])
+        self.etiquette_mode.setWordWrap(True)
+        form.addRow("", self.etiquette_mode)
+        ligne = QHBoxLayout()
+        self.champ_coding = QLineEdit(fen.dossier_coding or "")
+        self.champ_coding.setReadOnly(True)
+        self.champ_coding.setPlaceholderText("Aucun dossier choisi")
+        ligne.addWidget(self.champ_coding, 1)
+        self.btn_coding = self._bouton("Choisir…", "secondaire")
+        self.btn_coding.clicked.connect(self._choisir_coding)
+        self.btn_coding.setEnabled(not fen.verrou("dossier_coding"))
+        ligne.addWidget(self.btn_coding)
+        form.addRow("Dossier coding", ligne)
+        self.case_apprentissage = QCheckBox("Autoriser les leçons (Apprentissage)")
+        self.case_apprentissage.setChecked(bool(fen.apprentissage_actif))
+        self.case_apprentissage.setEnabled(not fen.verrou("apprentissage"))
+        self.case_apprentissage.toggled.connect(lambda a: fen.basculer_apprentissage(bool(a)))
+        form.addRow("", self.case_apprentissage)
+        self.spin_etapes = QSpinBox()
+        self.spin_etapes.setRange(modes.ETAPES_MIN, modes.ETAPES_MAX)
+        self.spin_etapes.setValue(fen.etapes_agent)
+        self.spin_etapes.valueChanged.connect(fen.regler_etapes_agent)
+        form.addRow("Étapes de l'agent", self.spin_etapes)
+        page.addLayout(form)
+        if fen.verrouille_liste():
+            note = QLabel("Verrouillé par l'entreprise : " + ", ".join(fen.verrouille_liste()))
+            note.setWordWrap(True)
+            page.addWidget(note)
+        page.addStretch(1)
+        return page
+
+    def _changer_mode(self, _index):
+        import modes
+        voulu = self.choix_mode.currentData()
+        if voulu != self.fen.mode and not self.fen.changer_mode(voulu):
+            self.choix_mode.setCurrentIndex(modes.MODES.index(self.fen.mode))
+        self.etiquette_mode.setText(modes.DESCRIPTIONS[self.fen.mode])
+
+    def _choisir_coding(self):
+        dossier = QFileDialog.getExistingDirectory(self, "Dossier de travail du mode coding",
+                                                   self.fen.dossier_coding or "")
+        if dossier and self.fen.choisir_dossier_coding(dossier):
+            self.champ_coding.setText(self.fen.dossier_coding)
+
+    # ---------- onglet 4 ----------
+    def _page_mcp(self):
+        page = QVBoxLayout()
+        intro = QLabel(
+            "Serveurs MCP locaux (stdio) ou distants (HTTPS, liste blanche d'hôtes). "
+            "Aucun serveur n'est lancé au démarrage.\n"
+            "Chaque appel d'outil demande ta confirmation et est noté dans le journal local.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        self.liste_mcp = QListWidget()
+        self._remplir_mcp()
+        page.addWidget(self.liste_mcp)
+        config = QLabel(f"Configuration : {mcp.CONFIG}  (modèle : mcp.exemple.json)")
+        config.setWordWrap(True)
+        page.addWidget(config)
+        ligne = QHBoxLayout()
+        self.btn_mcp_recharger = self._bouton("Recharger", "secondaire")
+        self.btn_mcp_recharger.clicked.connect(self._remplir_mcp)
+        self.btn_mcp_appeler = self._bouton("Appeler un outil MCP…", "primaire")
+        self.btn_mcp_appeler.clicked.connect(self._ouvrir_mcp)
+        ligne.addWidget(self.btn_mcp_recharger)
+        ligne.addWidget(self.btn_mcp_appeler)
+        ligne.addStretch(1)
+        page.addLayout(ligne)
+        page.addStretch(1)
+        return page
+
+    def _remplir_mcp(self):
+        self.liste_mcp.clear()
+        serveurs = mcp.lire_config()
+        if not serveurs:
+            self.liste_mcp.addItem("Aucun serveur configuré (copie mcp.exemple.json vers mcp.json).")
+            return
+        for nom, cfg in serveurs.items():
+            outils = cfg.get("outils")
+            detail = (f"outils autorisés : {', '.join(outils)}" if outils
+                      else "tous les outils (avec accord)")
+            if mcp.est_distant(cfg):
+                hote = mcp.hote_serveur(cfg) or "hôte inconnu"
+                self.liste_mcp.addItem(f"{nom} — HTTPS {hote} ({detail})")
+            else:
+                arguments = " ".join(cfg.get("arguments") or [])
+                self.liste_mcp.addItem(
+                    f"{nom} — {cfg.get('commande', '?')} {arguments} ({detail})")
+
+    def _ouvrir_mcp(self):
+        self.accept()
+        self.fen.ouvrir_mcp()
+
+
+class DialogueCle(_DialogueCarte):
+    """Saisie de la cle API NVIDIA, dans le style de la barre flottante."""
+
+    def __init__(self, fen, apres=None):
+        super().__init__(fen)
+        self.fen = fen
+        self.apres = apres
+        self.setWindowTitle(f"Sigma {VERSION} — Clé API NVIDIA")
+        self.setStyleSheet(_STYLE_CLE)
+        self.resize(560, 400)
+        actuelle = securite.reveler(
+            str(fen.reglages.value("nim_api_key", "") or ""))
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(10)
+        self._entete(racine, "Clé API NVIDIA")
+        intro = QLabel(
+            "Crée une clé sur build.nvidia.com, puis colle-la ici. "
+            "Elle est chiffrée sur cet ordinateur et n'apparaît jamais dans les journaux.")
+        intro.setWordWrap(True)
+        racine.addWidget(intro)
+        if getattr(fen, "_cle_nim_invalide", False):
+            alerte = QLabel("La clé enregistrée a été refusée. Colle une nouvelle clé.")
+            alerte.setObjectName("alerte")
+            alerte.setWordWrap(True)
+            racine.addWidget(alerte)
+        racine.addWidget(QLabel("Clé API NVIDIA :"))
+        self.champ_cle = QLineEdit()
+        self.champ_cle.setEchoMode(QLineEdit.PasswordEchoOnEdit)
+        self.champ_cle.setPlaceholderText("nvapi-…")
+        self.champ_cle.setText(actuelle)
+        self.champ_cle.returnPressed.connect(self._enregistrer)
+        racine.addWidget(self.champ_cle)
+        aide = QLabel("Laisse le champ vide puis enregistre pour effacer la clé.")
+        aide.setWordWrap(True)
+        racine.addWidget(aide)
+        racine.addStretch(1)
+        ligne = QHBoxLayout()
+        ligne.addStretch(1)
+        self.bouton_annuler = self._bouton("Annuler", "secondaire")
+        self.bouton_annuler.clicked.connect(self.reject)
+        self.bouton_enregistrer = self._bouton("Enregistrer la clé", "primaire")
+        self.bouton_enregistrer.clicked.connect(self._enregistrer)
+        ligne.addWidget(self.bouton_annuler)
+        ligne.addWidget(self.bouton_enregistrer)
+        racine.addLayout(ligne)
+        self.champ_cle.setFocus()
+
+    def _enregistrer(self):
+        cle = self.champ_cle.text().strip()
+        self.fen.reglages.setValue("nim_api_key", securite.proteger(cle))
+        if hasattr(self.fen, "_cle_nim_invalide"):
+            self.fen._cle_nim_invalide = False
+        self.accept()
+        if self.apres is not None:
+            self.apres()
+        elif hasattr(self.fen, "afficher_statut_nim"):
+            self.fen.afficher_statut_nim()
+
+
+class DialogueAccueil(_DialogueCarte):
+    """Accueil guidé au premier lancement, dans le style de la barre flottante."""
+
+    ETAPES = ("Mode", "Clé API", "Confidentialité", "Notes", "MCP")
+    _PAGES = {
+        "Mode": "_page_mode",
+        "Clé API": "_page_cle",
+        "Confidentialité": "_page_filtre",
+        "Notes": "_page_notes",
+        "MCP": "_page_mcp",
+    }
+
+    def __init__(self, fen, etapes=None):
+        super().__init__(fen)
+        self.fen = fen
+        self.etapes = list(etapes) if etapes is not None else list(self.ETAPES)
+        if not self.etapes:
+            self.etapes = list(self.ETAPES)
+        self.setWindowTitle(f"Sigma {VERSION} — Accueil")
+        self.setStyleSheet(_STYLE_ACCUEIL)
+        self.resize(620, 500)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(10)
+        self._entete(racine, "Bienvenue — quelques réglages de départ")
+
+        self.label_etape = QLabel("")
+        self.label_etape.setObjectName("etape")
+        racine.addWidget(self.label_etape)
+
+        self.pages = QStackedWidget()
+        for nom in self.etapes:
+            page = _onglet(getattr(self, self._PAGES[nom])())
+            page.setObjectName("page")
+            page.setAttribute(Qt.WA_TranslucentBackground)
+            self.pages.addWidget(page)
+        racine.addWidget(self.pages, 1)
+
+        ligne = QHBoxLayout()
+        self.bouton_passer = self._bouton("Passer", "secondaire")
+        self.bouton_passer.clicked.connect(self.passer)
+        self.bouton_precedent = self._bouton("Précédent", "secondaire")
+        self.bouton_precedent.clicked.connect(self._precedent)
+        self.bouton_suivant = self._bouton("Suivant", "primaire")
+        self.bouton_suivant.clicked.connect(self._suivant)
+        ligne.addWidget(self.bouton_passer)
+        ligne.addStretch(1)
+        ligne.addWidget(self.bouton_precedent)
+        ligne.addWidget(self.bouton_suivant)
+        racine.addLayout(ligne)
+        self._afficher_etape()
+
+    def _page_mode(self):
+        page = QVBoxLayout()
+        page.setSpacing(8)
+        intro = QLabel(
+            "Comment Sigma doit-il répondre ? Tu pourras changer ce choix dans "
+            "le menu → Modèle en ligne.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        self.choix_local = self._bouton_choix("Rester en local (recommandé)")
+        self.choix_demander = self._bouton_choix("Utiliser un modèle en ligne après mon accord")
+        self.choix_auto = self._bouton_choix("Utiliser un modèle en ligne automatiquement")
+        self._modes = {self.choix_local: "jamais", self.choix_demander: "demander",
+                       self.choix_auto: "auto"}
+        self._groupe_modes = QButtonGroup(self)
+        self._groupe_modes.setExclusive(True)
+        mode = str(self.fen.reglages.value("en_ligne", "jamais"))
+        if mode not in MODES:
+            mode = "jamais"
+        for bouton, valeur in self._modes.items():
+            self._groupe_modes.addButton(bouton)
+            bouton.setChecked(valeur == mode)
+            page.addWidget(bouton)
+        aide = QLabel("En local, rien ne quitte ta machine. En ligne, le filtre de "
+                      "données personnelles reste actif.")
+        aide.setWordWrap(True)
+        page.addWidget(aide)
+        page.addStretch(1)
+        return page
+
+    def _page_cle(self):
+        page = QVBoxLayout()
+        page.setSpacing(8)
+        intro = QLabel(
+            "Clé API NVIDIA (facultatif). Sans clé, Sigma reste en local. "
+            "La clé est chiffrée sur cet ordinateur et n'est jamais affichée ici.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        self.champ_cle = QLineEdit()
+        self.champ_cle.setEchoMode(QLineEdit.PasswordEchoOnEdit)
+        actuelle = securite.reveler(str(self.fen.reglages.value("nim_api_key", "") or ""))
+        self.champ_cle.setPlaceholderText(
+            "Clé déjà enregistrée — laisse vide pour la garder" if actuelle
+            else "Colle ta clé API NVIDIA (facultatif)")
+        page.addWidget(self.champ_cle)
+        note = QLabel("Clé gratuite sur build.nvidia.com. Elle sert seulement "
+                      "aux modèles en ligne et à la vision.")
+        note.setWordWrap(True)
+        page.addWidget(note)
+        page.addStretch(1)
+        return page
+
+    def _page_filtre(self):
+        page = QVBoxLayout()
+        page.setSpacing(8)
+        intro = QLabel(
+            "Filtre de données personnelles. La regex repère les e-mails, téléphones, "
+            "IBAN et adresses. Le modèle local optionnel ajoute les noms et adresses "
+            "sans format. Tout reste sur ta machine.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        self.case_filtre = self._bouton_choix(
+            "Utiliser le filtre renforcé (regex + modèle local si installé)")
+        self.case_filtre.setChecked(
+            str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
+        page.addWidget(self.case_filtre)
+        if filtre_pii.modele_present():
+            etat = "Le modèle local est installé."
+        else:
+            etat = ("Le modèle local n'est pas installé : la regex reste active. "
+                    "Installe-le plus tard avec `python installer_filtre.py`.")
+        label = QLabel(etat)
+        label.setWordWrap(True)
+        page.addWidget(label)
+        page.addStretch(1)
+        return page
+
+    def _page_notes(self):
+        page = QVBoxLayout()
+        page.setSpacing(8)
+        intro = QLabel(
+            "Dossier de notes (facultatif). Sigma garde ses notes Markdown dans ce "
+            "dossier. Laisse vide pour utiliser `Memoire/` dans son dossier.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        self.champ_notes = QLineEdit(str(self.fen.reglages.value("dossier_notes", "") or ""))
+        self.champ_notes.setPlaceholderText(str(DOSSIER / "Memoire"))
+        page.addWidget(self.champ_notes)
+        self.btn_choisir_notes = self._bouton("Choisir un dossier…", "secondaire")
+        self.btn_choisir_notes.clicked.connect(self._choisir_dossier_notes)
+        page.addWidget(self.btn_choisir_notes, alignment=Qt.AlignLeft)
+        page.addStretch(1)
+        return page
+
+    def _choisir_dossier_notes(self):
+        depart = self.champ_notes.text().strip() or str(DOSSIER)
+        chemin = QFileDialog.getExistingDirectory(self, "Dossier de notes", depart)
+        if chemin:
+            self.champ_notes.setText(chemin)
+
+    def _page_mcp(self):
+        page = QVBoxLayout()
+        page.setSpacing(8)
+        intro = QLabel(
+            "Outils MCP (facultatif). Les serveurs se déclarent dans `mcp.json` "
+            "(modèle `mcp.exemple.json`), en local (stdio) ou à distance (HTTPS avec "
+            "liste blanche d'hôtes). Aucun serveur n'est lancé au démarrage ; chaque "
+            "appel demande ta confirmation.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        serveurs = mcp.lire_config()
+        etat = (f"{len(serveurs)} serveur(s) configuré(s)." if serveurs
+                else "Aucun serveur configuré pour l'instant.")
+        label = QLabel(etat)
+        label.setWordWrap(True)
+        page.addWidget(label)
+        self.case_ouvrir_mcp = self._bouton_choix("Ouvrir la fenêtre MCP après l'accueil")
+        page.addWidget(self.case_ouvrir_mcp)
+        page.addStretch(1)
+        return page
+
+    def _afficher_etape(self):
+        if not self.etapes:
+            return
+        index = self.pages.currentIndex()
+        total = len(self.etapes)
+        self.label_etape.setText(f"Étape {index + 1} / {total} — {self.etapes[index]}")
+        self.bouton_precedent.setEnabled(index > 0)
+        self.bouton_suivant.setText("Terminer" if index == total - 1 else "Suivant")
+
+    def _precedent(self):
+        if self.pages.currentIndex() > 0:
+            self.pages.setCurrentIndex(self.pages.currentIndex() - 1)
+            self._afficher_etape()
+
+    def _suivant(self):
+        if self.pages.currentIndex() < self.pages.count() - 1:
+            self.pages.setCurrentIndex(self.pages.currentIndex() + 1)
+            self._afficher_etape()
+        else:
+            self.terminer()
+
+    def mode_choisi(self) -> str:
+        for bouton, valeur in getattr(self, "_modes", {}).items():
+            if bouton.isChecked():
+                return valeur
+        return "jamais"
+
+    def _marquer_vu(self):
+        self.fen.reglages.setValue("accueil_fait", True)
+        self.fen.reglages.sync()
+
+    def passer(self):
+        """« Passer » : ferme l'accueil sans changer les réglages."""
+        self._marquer_vu()
+        self.accept()
+
+    def terminer(self):
+        if hasattr(self, "_modes"):
+            mode = self.mode_choisi()
+            if mode in MODES:
+                if hasattr(self.fen, "choisir_en_ligne"):
+                    self.fen.choisir_en_ligne(mode)
+                else:
+                    self.fen.reglages.setValue("en_ligne", mode)
+                self.fen.mode_en_ligne = mode
+        if hasattr(self, "champ_cle"):
+            cle = self.champ_cle.text().strip()
+            if cle:
+                self.fen.reglages.setValue("nim_api_key", securite.proteger(cle))
+                if hasattr(self.fen, "_cle_nim_invalide"):
+                    self.fen._cle_nim_invalide = False
+        if hasattr(self, "case_filtre"):
+            filtre = bool(self.case_filtre.isChecked())
+            self.fen.reglages.setValue("filtre_pii", filtre)
+            filtre_sensible.activer_modele_pii(filtre)
+        if hasattr(self, "champ_notes"):
+            dossier = self.champ_notes.text().strip()
+            existant = str(self.fen.reglages.value("dossier_notes", "") or "").strip()
+            if dossier:
+                self.fen.reglages.setValue("dossier_notes", dossier)
+                memoire_obsidian.regler_dossier(dossier)
+            elif existant:
+                self.fen.reglages.remove("dossier_notes")
+                memoire_obsidian.regler_dossier(None)
+        self._marquer_vu()
+        if hasattr(self, "case_ouvrir_mcp") and self.case_ouvrir_mcp.isChecked():
+            QTimer.singleShot(0, self.fen.ouvrir_mcp)
+        self.accept()
+
+    def reject(self):
+        # Fermer la fenêtre (croix ou Échap) vaut « Passer ».
+        self._marquer_vu()
+        super().reject()
+
+
+class DialogueMcp(_DialogueCarte):
+    """Choisit un serveur MCP local ou distant, un outil et des arguments JSON."""
+
+    def __init__(self, fen):
+        super().__init__(fen)
+        self.fen = fen
+        self.serveurs = mcp.lire_config()
+        self.outils: list[dict] = []
+        self.setWindowTitle(f"Sigma {VERSION} — Outil MCP")
+        self.setStyleSheet(_STYLE_MCP)
+        self.resize(560, 500)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(8)
+        self._entete(racine, "Outil MCP")
+        intro = QLabel(
+            "Choisis un serveur MCP local ou distant et un outil. "
+            "L'appel ne part qu'après ta confirmation.")
+        intro.setWordWrap(True)
+        racine.addWidget(intro)
+        racine.addWidget(QLabel("Serveur :"))
+        self.combo_serveur = QComboBox()
+        self.combo_serveur.addItems(list(self.serveurs))
+        racine.addWidget(self.combo_serveur)
+        racine.addWidget(QLabel("Outil :"))
+        self.liste_outils = QListWidget()
+        self.liste_outils.setMinimumHeight(90)
+        racine.addWidget(self.liste_outils, 1)
+        racine.addWidget(QLabel("Arguments (objet JSON) :"))
+        self.champ_args = QPlainTextEdit("{}")
+        self.champ_args.setMaximumHeight(90)
+        racine.addWidget(self.champ_args)
+        self.label_etat = QLabel("")
+        self.label_etat.setWordWrap(True)
+        racine.addWidget(self.label_etat)
+        ligne = QHBoxLayout()
+        self.bouton_appeler = self._bouton("Demander l'accord pour appeler", "primaire")
+        self.bouton_appeler.clicked.connect(self._proposer)
+        self.bouton_annuler = self._bouton("Annuler", "secondaire")
+        self.bouton_annuler.clicked.connect(self.reject)
+        ligne.addWidget(self.bouton_annuler)
+        ligne.addWidget(self.bouton_appeler)
+        ligne.addStretch(1)
+        racine.addLayout(ligne)
+        self.combo_serveur.currentTextChanged.connect(self._charger_outils)
+        if self.serveurs:
+            self._charger_outils(self.combo_serveur.currentText())
+        else:
+            self.bouton_appeler.setEnabled(False)
+            self.label_etat.setText(
+                "Aucun serveur dans mcp.json. Copie mcp.exemple.json vers mcp.json.")
+
+    def _charger_outils(self, nom):
+        self.liste_outils.clear()
+        self.outils = []
+        self.bouton_appeler.setEnabled(False)
+        if not nom:
+            return
+        self.label_etat.setText("Lecture des outils…")
+        try:
+            self.outils = mcp.lister_outils(nom, self.serveurs, delai=5.0)
+        except Exception as exc:
+            self.label_etat.setText(f"Impossible de lire les outils : {exc}")
+            return
+        for outil in self.outils:
+            self.liste_outils.addItem(outil["nom"])
+            if outil.get("description"):
+                self.liste_outils.item(self.liste_outils.count() - 1).setToolTip(outil["description"])
+        self.bouton_appeler.setEnabled(bool(self.outils))
+        self.label_etat.setText(
+            f"{len(self.outils)} outil(s) disponible(s)." if self.outils
+            else "Ce serveur ne propose aucun outil autorisé.")
+
+    def _proposer(self):
+        serveur = self.combo_serveur.currentText()
+        element = self.liste_outils.currentItem()
+        if not serveur or element is None:
+            self.label_etat.setText("Choisis un outil dans la liste.")
+            return
+        try:
+            arguments = json.loads(self.champ_args.toPlainText() or "{}")
+        except ValueError:
+            self.label_etat.setText("Arguments invalides : écris un objet JSON, par exemple {}.")
+            return
+        if not isinstance(arguments, dict):
+            self.label_etat.setText("Arguments invalides : un objet JSON est attendu.")
+            return
+        self.accept()
+        self.fen.proposer_appel_mcp(serveur, element.text(), arguments)
+
+
+class DialogueConfirmer(_DialogueCarte):
+    """Montre exactement ce qui va se passer (outil, diff, contenu) et attend un clic."""
+
+    def __init__(self, fen, titre: str, corps: str, oui: str = "Autoriser", non: str = "Refuser"):
+        super().__init__(fen)
+        self.setWindowTitle(f"Sigma {VERSION} — {titre}")
+        self.setStyleSheet(_STYLE_REGLAGES)
+        self.resize(560, 420)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(8)
+        self._entete(racine, titre)
+        self.corps = QPlainTextEdit(corps)
+        self.corps.setReadOnly(True)
+        racine.addWidget(self.corps, 1)
+        ligne = QHBoxLayout()
+        self.bouton_non = self._bouton(non, "secondaire")
+        self.bouton_non.clicked.connect(self.reject)
+        self.bouton_oui = self._bouton(oui, "primaire")
+        self.bouton_oui.clicked.connect(self.accept)
+        ligne.addStretch(1)
+        ligne.addWidget(self.bouton_non)
+        ligne.addWidget(self.bouton_oui)
+        racine.addLayout(ligne)
+
+
+class DialogueLecon(_DialogueCarte):
+    """Titre et contenu exacts d'une leçon, modifiables, avant tout enregistrement."""
+
+    def __init__(self, fen, titre: str, contenu: str):
+        super().__init__(fen)
+        self.setWindowTitle(f"Sigma {VERSION} — Leçon")
+        self.setStyleSheet(_STYLE_REGLAGES)
+        self.resize(560, 460)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(8)
+        self._entete(racine, "Enregistrer une leçon ?")
+        racine.addWidget(QLabel("Titre proposé :"))
+        self.champ_titre = QLineEdit(titre)
+        racine.addWidget(self.champ_titre)
+        racine.addWidget(QLabel("Contenu exact enregistré :"))
+        self.champ_contenu = QPlainTextEdit(contenu)
+        racine.addWidget(self.champ_contenu, 1)
+        racine.addWidget(QLabel("Rien n'est écrit tant que tu n'as pas cliqué sur Enregistrer."))
+        ligne = QHBoxLayout()
+        self.bouton_non = self._bouton("Ne pas enregistrer", "secondaire")
+        self.bouton_non.clicked.connect(self.reject)
+        self.bouton_oui = self._bouton("Enregistrer", "primaire")
+        self.bouton_oui.clicked.connect(self.accept)
+        ligne.addStretch(1)
+        ligne.addWidget(self.bouton_non)
+        ligne.addWidget(self.bouton_oui)
+        racine.addLayout(ligne)
+
+    def resultat(self) -> tuple[str, str]:
+        return self.champ_titre.text(), self.champ_contenu.toPlainText()

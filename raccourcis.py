@@ -1,0 +1,19 @@
+"""Raccourcis clavier de la barre (une seule liste : aide et tests s'y referent)."""
+
+RACCOURCIS = (
+    ("Entrée", "Envoyer la question"),
+    ("Maj+Entrée", "Aller à la ligne"),
+    ("Échap", "Arrêter, refermer la réponse, puis quitter"),
+    ("Ctrl+L", "Mettre le curseur dans le champ de saisie"),
+    ("Ctrl+Maj+C", "Copier la dernière réponse"),
+    ("↑ (champ vide)", "Rappeler la dernière question"),
+    ("? (champ vide)", "Ouvrir cette aide"),
+    ("Ctrl+N", "Nouvelle discussion"),
+    ("Ctrl+O", "Joindre un document (.txt, .md, .pdf, .docx)"),
+    ("/mode", "Voir ou changer de mode (/mode coding) ; une confirmation est demandée"),
+    ("/lecons liste", "Leçons du mode Apprentissage ; /lecon <texte> en propose une, tu la valides"),
+    ("/fichiers, /lire, /ecrire", "Mode coding : lister, lire (en donnée non fiable), écrire avec diff"),
+    ("/skill liste", "Lister les skills ; /skill <nom> en choisit une, /skill aucune la retire"),
+    ("Ctrl+Maj+S", "Capturer une zone de l'écran"),
+    ("Ctrl+Alt+G", "Montrer ou cacher la barre (Windows, partout)"),
+)

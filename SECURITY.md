@@ -97,7 +97,7 @@ The following points are deliberate design choices, not vulnerabilities:
 ### Updates
 
 - Downloads are limited to HTTPS on GitHub hosts.
-- Archives are rejected if they do not contain `gemma.pyw` or if their SHA-256 hash is invalid.
+- Archives are rejected if they do not contain `sigma.pyw` or if their SHA-256 hash is invalid.
 - The previous version is kept in `.sauvegarde/`.
 
 ### MCP
@@ -138,7 +138,7 @@ The following points are deliberate design choices, not vulnerabilities:
 
 ### Enterprise Policy
 
-- The file `C:\ProgramData\Gemma\entreprise.json` is read once and never modified by Sigma.
+- The file `C:\ProgramData\Sigma\entreprise.json` is read once and never modified by Sigma.
 - It is rejected if Windows permissions (`icacls`) allow a non-administrator to write it, or when in doubt.
 - Size and schema are capped. An invalid value rejects the file, but the rest of Sigma keeps working. Unknown keys are ignored with a warning.
 - The permission check has not been tested on a real Windows machine in the test suite.

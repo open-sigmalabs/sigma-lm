@@ -203,7 +203,7 @@ Sigma queries `api.github.com` (repository set by `DEPOT_GITHUB` in `config.py`)
 - The previous version is kept in `.sauvegarde/`.
 - Your notes (`Memoire/`), key (`.env`), and environment (`.venv`) are never modified.
 
-To publish a release, create a tag (for example `v5.8`) higher than `VERSION`, then add a line `SHA256: <64 hex characters>` to the release notes. The hash is that of the GitHub-generated zipball, computed with `certutil -hashfile archive.zip SHA256` or `sha256sum archive.zip`. Published versions are listed in the [releases](https://github.com/open-sigmalabs/sigma-lm/releases) page.
+To publish a release, create a tag (for example `v0.0.2`) higher than `VERSION`, then add a line `SHA256: <64 hex characters>` to the release notes. The hash is that of the GitHub-generated zipball, computed with `certutil -hashfile archive.zip SHA256` or `sha256sum archive.zip`. Published versions are listed in the [releases](https://github.com/open-sigmalabs/sigma-lm/releases) page.
 
 ## Known Limitations
 

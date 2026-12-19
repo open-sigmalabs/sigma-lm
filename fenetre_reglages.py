@@ -1,0 +1,515 @@
+"""Menu et reglages de la fenetre (cle, modeles, statut, demarrage)."""
+import json
+import sys
+import urllib.request
+from PySide6.QtGui import (
+    QActionGroup,
+    QCursor,
+)
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QInputDialog,
+    QLineEdit,
+    QMenu,
+)
+from pathlib import (
+    Path,
+)
+
+import demarrage
+import en_fond
+import en_ligne
+import export_md
+import filtre_sensible
+import mcp
+import modes
+import memoire_obsidian
+import messages_erreur
+import routeur_nim
+import securite
+import skills
+from config import (
+    ACTIONS,
+    URL,
+)
+from interface import (
+    DOSSIER,
+    DOUX,
+    ROUGE,
+    arrondir,
+)
+from theme import (
+    c,
+)
+
+
+def modeles_disponibles():
+    """Modeles proposes par le serveur local (vide s'il est arrete)."""
+    try:
+        adresse = URL.rsplit("/chat/", 1)[0] + "/models"
+        with urllib.request.urlopen(adresse, timeout=1.5) as r:
+            return [m["id"] for m in json.load(r)["data"]
+                    if "embed" not in m["id"].lower()]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def commande_demarrage():
+    pythonw = Path(sys.executable).with_name("pythonw.exe")
+    return '"%s" "%s"' % (pythonw, DOSSIER / "sigma.pyw")
+
+
+CLE_DEMARRAGE = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+_CLES_USAGE = (
+    "x", "bas", "modele", "modele_nim", "web", "en_ligne", "niveau_contexte",
+    "notes_en_ligne", "avis_en_ligne", "nim_api_key", "filtre_pii", "mots_prives",
+    "dossier_notes", "maj_derniere", "maj_auto", "maj_ignoree",
+)
+
+
+def demarrage_actif():
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CLE_DEMARRAGE) as cle:
+            winreg.QueryValueEx(cle, "Sigma")
+        return True
+    except OSError:
+        return False
+
+
+def regler_demarrage(actif):
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CLE_DEMARRAGE, 0,
+                        winreg.KEY_SET_VALUE) as cle:
+        if actif:
+            winreg.SetValueEx(
+                cle, "Sigma", 0, winreg.REG_SZ, commande_demarrage())
+        else:
+            winreg.DeleteValue(cle, "Sigma")
+
+
+class Reglages:
+    """Menu, cle API, statut et diagnostics de la fenetre."""
+
+    def _section(self, menu, titre):
+        if menu.actions():
+            menu.addSeparator()
+        action = menu.addAction(titre)
+        action.setEnabled(False)
+
+    def ouvrir_reglages(self):
+        from fenetre_dialogue import DialogueReglages
+        self._dialogue_reglages = DialogueReglages(self)
+        self._dialogue_reglages.show()
+        self._dialogue_reglages.raise_()
+        self._dialogue_reglages.activateWindow()
+
+    def afficher_raccourcis(self):
+        from fenetre_dialogue import DialogueAide
+        self._dialogue_aide = DialogueAide(self)
+        self._dialogue_aide.show()
+        self._dialogue_aide.raise_()
+        self._dialogue_aide.activateWindow()
+
+    def ouvrir_mcp(self):
+        from fenetre_dialogue import DialogueMcp
+        self._dialogue_mcp = DialogueMcp(self)
+        self._dialogue_mcp.show()
+        self._dialogue_mcp.raise_()
+
+    def installation_existante(self) -> bool:
+        """Vrai si Sigma a deja ete utilise (reglages deja enregistres)."""
+        return any(self.reglages.contains(cle) for cle in _CLES_USAGE)
+
+    def etapes_accueil_utiles(self) -> list[str]:
+        """Etapes d'accueil dont l'information n'est pas deja connue."""
+        reg = self.reglages
+        etapes = []
+        if not reg.contains("en_ligne"):
+            etapes.append("Mode")
+        if not securite.reveler(str(reg.value("nim_api_key", "") or "")):
+            etapes.append("Clé API")
+        if not reg.contains("filtre_pii"):
+            etapes.append("Confidentialité")
+        notes_connues = bool(str(reg.value("dossier_notes", "") or "").strip())
+        if not notes_connues:
+            try:
+                notes_connues = bool(memoire_obsidian.VAULT.is_dir()
+                                     and any(memoire_obsidian.VAULT.glob("*.md")))
+            except OSError:
+                notes_connues = False
+        if not notes_connues:
+            etapes.append("Notes")
+        try:
+            serveurs = mcp.lire_config()
+        except Exception:
+            serveurs = {}
+        if not serveurs:
+            etapes.append("MCP")
+        return etapes
+
+    def verifier_accueil(self):
+        """Au premier lancement seulement : ouvre l'accueil guide."""
+        if str(self.reglages.value("accueil_fait", False)).lower() in ("true", "1"):
+            return None
+        existante = getattr(self, "_installation_avant", None)
+        if existante is None:
+            existante = self.installation_existante()
+        if existante:
+            # deja configure : ne pas redemander ces informations
+            self.reglages.setValue("accueil_fait", True)
+            self.reglages.sync()
+            return None
+        etapes = self.etapes_accueil_utiles()
+        if not etapes:
+            self.reglages.setValue("accueil_fait", True)
+            self.reglages.sync()
+            return None
+        return self._ouvrir_accueil(etapes)
+
+    def revoir_accueil(self):
+        """Menu : rouvre l'accueil guide a la demande (toutes les etapes)."""
+        return self._ouvrir_accueil(None)
+
+    def _ouvrir_accueil(self, etapes=None):
+        from fenetre_dialogue import DialogueAccueil
+        self._dialogue_accueil = DialogueAccueil(self, etapes=etapes)
+        self._dialogue_accueil.show()
+        self._dialogue_accueil.raise_()
+        return self._dialogue_accueil
+
+    def basculer_filtre_pii(self, actif):
+        self.reglages.setValue("filtre_pii", bool(actif))
+        filtre_sensible.activer_modele_pii(bool(actif))
+
+    def proposer_appel_mcp(self, serveur, outil, arguments):
+        if self.busy:
+            return
+        apercu = json.dumps(arguments, ensure_ascii=False)
+        cfg = mcp.lire_config().get(serveur) or {}
+        if mcp.est_distant(cfg):
+            hote = mcp.hote_serveur(cfg) or "hôte inconnu"
+            texte = (
+                "### Appeler un outil MCP ?\n\n"
+                f"- Serveur distant : **{serveur}** (hôte `{hote}`)\n"
+                f"- Outil : **{outil}**\n"
+                f"- Arguments : `{apercu[:400]}`\n\n"
+                "Les arguments seront envoyés à ce serveur distant par HTTPS. "
+                "Confirme pour l'appeler ; aucun jeton n'est affiché ni journalisé."
+            )
+        else:
+            texte = (
+                "### Appeler un outil MCP ?\n\n"
+                f"- Serveur : **{serveur}**\n"
+                f"- Outil : **{outil}**\n"
+                f"- Arguments : `{apercu[:400]}`\n\n"
+                "L'outil s'exécute dans un processus local sur ta machine. "
+                "Confirme pour l'appeler ; rien n'est envoyé par Sigma."
+            )
+        self.demande_en_attente = {"type": "mcp", "serveur": serveur, "outil": outil,
+                                   "arguments": arguments, "texte": texte}
+        self.afficher(texte, statut="Accord MCP requis")
+
+    def executer_mcp_confirme(self, attente):
+        serveur, outil = attente["serveur"], attente["outil"]
+        arguments = attente.get("arguments") or {}
+        self.recu, self.sources, self._detail = "", [], ""
+        self.afficher(f"### Outil MCP\n\nAppel de **{serveur} / {outil}**…", DOUX, statut="MCP")
+
+        def revenir(resultat, erreur):
+            if erreur is not None:
+                detail = str(erreur) if isinstance(erreur, mcp.ErreurMcp) else messages_erreur.lisible(erreur)
+                self.recu = f"### Outil MCP\n\nÉchec : {detail}"
+                self.afficher(self.recu, ROUGE, statut="MCP échoué")
+                return
+            self.recu = (f"### Outil MCP — {serveur} / {outil}\n\n"
+                         + mcp.texte_resultat(resultat))
+            self.afficher(self.recu, statut="MCP terminé")
+
+        en_fond.lancer(
+            lambda: mcp.appeler_outil(serveur, outil, arguments, consentement=True),
+            revenir, self)
+
+    # ---------- menu ----------
+    def menu(self):
+        menu = QMenu(self)
+        arrondir(menu)
+        menu.setStyleSheet(c(
+            "QMenu { background: #ffffff; color: #1f1f1f; "
+            "border: 1px solid #e3e6ea; border-radius: 12px; padding: 6px; }"
+            "QMenu::item { padding: 7px 22px; border-radius: 8px; }"
+            "QMenu::item:selected { background: #f0f2f5; }"
+            "QMenu::item:disabled { color: #a8adb4; }"))
+        # Conversation
+        self._section(menu, "Conversation")
+        menu.addAction("Nouvelle discussion  (Ctrl+N)", self.nouveau)
+        menu.addAction("Montrer la barre", self.montrer)
+        sous_act = menu.addMenu("Actions rapides")
+        arrondir(sous_act)
+        for action_id, _icone, libelle, systeme, demande in ACTIONS:
+            sous_act.addAction(
+                libelle,
+                lambda _=False, aid=action_id, lib=libelle, s=systeme, d=demande:
+                self.action_rapide(aid, lib, s, d))
+        menu.addAction("Joindre une image…", self.joindre_image)
+        menu.addAction("Joindre un document…  (Ctrl+O)", self.joindre_document)
+        sous_skill = menu.addMenu("Skill pour la prochaine question")
+        arrondir(sous_skill)
+        trouvees, problemes = skills.lister()
+        for s in trouvees:
+            action = sous_skill.addAction(s.titre)
+            action.setCheckable(True)
+            action.setChecked(self.skill is not None and self.skill.nom == s.nom)
+            action.triggered.connect(lambda _=False, n=s.nom: self.choisir_skill(n))
+        if not trouvees:
+            sous_skill.addAction("Aucune skill (modèles : skills.exemple/)").setEnabled(False)
+        if problemes:
+            sous_skill.addAction(f"{len(problemes)} fichier(s) illisible(s) : /skill liste").setEnabled(False)
+        sous_skill.addSeparator()
+        sous_skill.addAction("Lister les skills", lambda: self.commande_skill("/skill liste"))
+        sous_skill.addAction("Aucune skill", lambda: self.commande_skill("/skill aucune"))
+        menu.addAction("Capturer une zone de l'écran…  (Ctrl+Maj+S)", self.capturer)
+        menu.addAction("Exporter la conversation…", self.exporter)
+        menu.addAction("Aide et raccourcis clavier…  (?)", self.afficher_raccourcis)
+        menu.addAction("Revoir l'accueil guidé…", self.revoir_accueil)
+        # Mode
+        self._section(menu, "Mode")
+        for m in modes.MODES:
+            action = menu.addAction(modes.LIBELLES[m] + ("  (verrouillé)" if self.verrou("mode") else ""))
+            action.setCheckable(True)
+            action.setChecked(self.mode == m)
+            action.setEnabled(not self.verrou("mode") and self.mode_disponible(m))
+            action.triggered.connect(lambda _=False, x=m: self.changer_mode(x))
+        sous_lecons = menu.addMenu("Leçons (Apprentissage)")
+        arrondir(sous_lecons)
+        sous_lecons.setEnabled(self.mode == "apprentissage")
+        sous_lecons.addAction("Enregistrer la dernière réponse comme leçon…",
+                              lambda: self.commande_lecon("/lecon"))
+        sous_lecons.addAction("Lister les leçons", lambda: self.commande_lecons("/lecons liste"))
+        # Modele
+        self._section(menu, "Modèle")
+        sous = menu.addMenu("Modèle local")
+        arrondir(sous)
+        groupe = QActionGroup(sous)
+        noms = self._modeles
+        self.actualiser_modeles()
+        for nom in noms:
+            action = sous.addAction(nom)
+            action.setCheckable(True)
+            action.setChecked(nom == self.modele)
+            groupe.addAction(action)
+            action.triggered.connect(
+                lambda _=False, n=nom: self.choisir_modele(n))
+        if not noms:
+            sous.addAction("Aucun modèle local trouvé").setEnabled(False)
+        sous_ligne = menu.addMenu("Modèle en ligne")
+        arrondir(sous_ligne)
+        groupe_ligne = QActionGroup(sous_ligne)
+        for mode in en_ligne.MODES:
+            action = sous_ligne.addAction(en_ligne.LIBELLES[mode])
+            action.setCheckable(True)
+            action.setChecked(mode == self.mode_en_ligne)
+            groupe_ligne.addAction(action)
+            action.triggered.connect(
+                lambda _=False, m=mode: self.choisir_en_ligne(m))
+        sous_niveau = menu.addMenu("Contexte en ligne")
+        arrondir(sous_niveau)
+        groupe_niveau = QActionGroup(sous_niveau)
+        descriptions = {"small": "Small : rapide et économe", "medium": "Medium : équilibré",
+                        "high": "High : approfondi"}
+        for cle, texte in descriptions.items():
+            action = sous_niveau.addAction(texte)
+            action.setCheckable(True)
+            action.setChecked(cle == self.niveau_contexte)
+            groupe_niveau.addAction(action)
+            action.triggered.connect(lambda _=False, c=cle: self.choisir_niveau(c))
+        sous_niveau.addSeparator()
+        notes = sous_niveau.addAction("Joindre mes notes pertinentes (Medium et High)")
+        notes.setCheckable(True)
+        notes.setChecked(self.notes_en_ligne)
+        notes.triggered.connect(lambda on: self.basculer_notes_en_ligne(bool(on)))
+        menu.addAction("Mots privés (toujours en local)…", self.configurer_mots_prives)
+        menu.addAction("Réglages…", self.ouvrir_reglages)
+        # Web et outils
+        self._section(menu, "Web et outils")
+        sous_web = menu.addMenu("Recherche web")
+        arrondir(sous_web)
+        groupe_web = QActionGroup(sous_web)
+        for mode, libelle in (("auto", "Automatique"),
+                              ("toujours", "Toujours"),
+                              ("jamais", "Jamais")):
+            action = sous_web.addAction(libelle)
+            action.setCheckable(True)
+            action.setChecked(mode == self.mode_web)
+            groupe_web.addAction(action)
+            action.triggered.connect(
+                lambda _=False, m=mode: self.choisir_web(m))
+        menu.addAction("Appeler un outil MCP…  (/mcp)", self.ouvrir_mcp)
+        # Systeme
+        self._section(menu, "Système")
+        if sys.platform == "win32":
+            action = menu.addAction("Lancer au démarrage de Windows")
+            action.setCheckable(True)
+            action.setChecked(demarrage_actif())
+            action.triggered.connect(regler_demarrage)
+        if self._maj_info:
+            menu.addAction(f"Mettre à jour vers {self._maj_info['version']}…",
+                           lambda: self._proposer_maj(True))
+        else:
+            menu.addAction("Rechercher une mise à jour…", self.verifier_maj)
+        auto = menu.addAction("Vérifier les mises à jour au démarrage")
+        auto.setCheckable(True)
+        auto.setChecked(str(self.reglages.value("maj_auto", True)).lower() in ("true", "1"))
+        auto.triggered.connect(lambda on: self.reglages.setValue("maj_auto", bool(on)))
+        menu.addAction("Quota & statut NVIDIA…", self.afficher_statut_nim)
+        menu.addAction("Configurer la clé API NVIDIA…", self.configurer_cle_nim)
+        menu.addAction("Relancer les tests de démarrage", self.afficher_diagnostics)
+        menu.addSeparator()
+        menu.addAction("Quitter", self.close)
+        return menu
+
+    def _migrer_cle(self):
+        """Passe la cle deja stockee en enveloppe post-quantique (ML-KEM-1024)."""
+        enregistree = str(self.reglages.value("nim_api_key", "") or "")
+        if not enregistree or sys.platform != "win32":
+            return
+        if enregistree.startswith(securite.PREFIXE_PQ):
+            return
+        cle = securite.reveler(enregistree)
+        if cle:
+            self.reglages.setValue("nim_api_key", securite.proteger(cle))
+            self.reglages.sync()
+
+    def cle_nim(self):
+        self._migrer_cle()
+        cle = securite.reveler(str(self.reglages.value("nim_api_key", "") or ""))
+        return routeur_nim.lire_cle_nim(cle)
+
+    def configurer_cle_nim(self):
+        from fenetre_dialogue import DialogueCle
+        self._dialogue_cle = DialogueCle(self)
+        self._dialogue_cle.show()
+        self._dialogue_cle.raise_()
+        self._dialogue_cle.activateWindow()
+
+    def _en_fond_affiche(self, titre, statut, fonction, rediger):
+        """Montre tout de suite un message d'attente, puis le resultat du reseau."""
+        attente = f"### {titre}\n\nVérification en cours…"
+        self.recu, self.sources, self._detail = attente, [], ""
+        self.afficher(attente, statut=statut)
+
+        def revenir(resultat, erreur):
+            # l'utilisateur est peut-etre deja passe a autre chose
+            if self.busy or self.recu != attente or not self.ouvert:
+                return
+            self.recu = (f"### {titre}\n\nÉchec : {erreur}" if erreur else rediger(resultat))
+            self.afficher(self.recu, statut=statut)
+
+        en_fond.lancer(fonction, revenir, self)
+
+    def afficher_statut_nim(self):
+        etat = self.quota_nim.etat()
+        cle = self.cle_nim()
+
+        def rediger(resultat):
+            ok_nim, msg_nim = resultat
+            md = (
+                "### Statut NVIDIA NIM\n\n"
+                f"- Accès API : **{'OK' if ok_nim else 'Indisponible'}** — {msg_nim}\n"
+                f"- Débit : **{etat.rpm_restant}/{etat.rpm_limite}** requêtes restantes cette minute\n"
+                "- Plafond journalier : **illimité**\n"
+                f"- Appels aujourd'hui (heure du Pacifique) : **{etat.rpd_utilise}**\n"
+            )
+            if etat.raison_blocage:
+                md += f"\n> {etat.raison_blocage}"
+            return md
+
+        self._en_fond_affiche("Statut NVIDIA NIM", "NVIDIA",
+                              lambda: routeur_nim.tester_disponibilite_nim(cle), rediger)
+
+    def afficher_diagnostics(self):
+        cle = self.cle_nim()
+
+        def rediger(rapport):
+            self.rapport_demarrage = rapport
+            lignes = [
+                "### Diagnostics de démarrage",
+                "",
+                "| Vérification | État | Détail |",
+                "| :--- | :---: | :--- |",
+            ]
+            for r in rapport:
+                badge = "OK" if r.statut == "ok" else "Échec"
+                lignes.append(f"| {r.titre} | **{badge}** | {r.detail} |")
+            return "\n".join(lignes)
+
+        self._en_fond_affiche(
+            "Diagnostics de démarrage", "Diagnostics",
+            lambda: demarrage.executer_diagnostics(cle, self.quota_nim), rediger)
+
+    def actualiser_modeles(self):
+        """Liste des modeles locaux, gardee en memoire : le menu s'ouvre sans attendre."""
+        en_fond.lancer(modeles_disponibles,
+                       lambda noms, _err: setattr(self, "_modeles", noms or []), self)
+
+    def demarrer_apres_diagnostics(self, rapport):
+        self.rapport_demarrage = rapport
+        self.montrer()
+
+    def choisir_modele(self, nom):
+        self.modele = nom
+        self.reglages.setValue("modele", nom)
+
+    def choisir_en_ligne(self, mode):
+        self.mode_en_ligne = mode
+        self.reglages.setValue("en_ligne", mode)
+
+    def choisir_niveau(self, niveau):
+        self.niveau_contexte = niveau
+        self.reglages.setValue("niveau_contexte", niveau)
+
+    def basculer_notes_en_ligne(self, actif):
+        self.notes_en_ligne = actif
+        self.reglages.setValue("notes_en_ligne", actif)
+
+    def configurer_mots_prives(self):
+        actuels = str(self.reglages.value("mots_prives", "") or "")
+        texte, ok = QInputDialog.getText(
+            self, "Mots privés",
+            "Une question qui contient l'un de ces mots reste sur ta machine "
+            "(sépare-les par des points-virgules) :",
+            QLineEdit.Normal, actuels)
+        if ok:
+            mots = [m.strip() for m in texte.split(";") if m.strip()]
+            self.reglages.setValue("mots_prives", ";".join(mots))
+            filtre_sensible.regler_mots_prives(mots)
+
+    def exporter(self):
+        if not self.historique:
+            self.afficher("Rien à exporter : la conversation est vide.", DOUX,
+                          statut="Export")
+            return
+        chemin, _ = QFileDialog.getSaveFileName(
+            self, "Exporter la conversation", export_md.nom_fichier(),
+            "Markdown (*.md)")
+        if not chemin:
+            return
+        try:
+            Path(chemin).write_text(export_md.rediger(self.historique), encoding="utf-8")
+        except OSError as exc:
+            self.afficher(f"Export impossible : {exc}", statut="Export")
+            return
+        self.afficher(f"Conversation exportée : **{Path(chemin).name}**", DOUX,
+                      statut="Export terminé")
+
+    def choisir_web(self, mode):
+        self.mode_web = mode
+        self.reglages.setValue("web", mode)
+
+    def ouvrir_menu(self):
+        self.menu_actif = self.menu()
+        self.menu_actif.popup(QCursor.pos())
+
+    def contextMenuEvent(self, e):
+        self.ouvrir_menu()
