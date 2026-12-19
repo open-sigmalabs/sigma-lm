@@ -43,7 +43,9 @@ ROUGE = c("#b3261e")
 
 MARGE = 18
 RAYON = 36
-DOSSIER = Path(__file__).resolve().parent
+from chemins import DOSSIER_RESSOURCES
+
+DOSSIER = DOSSIER_RESSOURCES
 POLICE = "Google Sans"
 
 

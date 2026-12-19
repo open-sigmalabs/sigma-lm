@@ -381,7 +381,8 @@ def lire_cle_gemini(cle_reglage: str = "", dossier_env: Path | None = None) -> s
         val = os.environ.get(var, "").strip()
         if val:
             return val
-    env_path = (dossier_env or Path(__file__).resolve().parent) / ".env"
+    from chemins import DOSSIER_APP
+    env_path = (dossier_env or DOSSIER_APP) / ".env"
     if env_path.exists():
         try:
             for ligne in env_path.read_text(encoding="utf-8").splitlines():

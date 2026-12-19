@@ -1,7 +1,7 @@
 """Memoire persistante de Sigma : coffre Obsidian + index SQLite + recherche semantique.
 
 - chaque echange est ajoute a la note du jour (Markdown lisible dans Obsidian) ;
-- l'index garde les mots-cles (avec racines) et les vecteurs (embeddings locaux LM Studio) ;
+- l'index garde les mots-cles (avec racines) et les vecteurs (embeddings locaux, serveur compatible OpenAI) ;
 - la recherche combine les deux : rapide, sans appeler le gros modele ;
 - `consolider()` fait le menage au repos : vecteurs manquants, doublons,
   reponses inutiles, notes trop longues. Tout part dans `.corbeille.md`.
@@ -22,9 +22,11 @@ from pathlib import Path
 
 import numpy as np
 
+from chemins import DOSSIER_APP
+
 # SIGMA_MEMOIRE place le coffre hors du dossier du code (notes a l'abri d'un partage du depot)
 VAULT = (Path(os.environ["SIGMA_MEMOIRE"]).expanduser() if os.environ.get("SIGMA_MEMOIRE")
-         else Path(__file__).resolve().parent / "Memoire")
+         else DOSSIER_APP / "Memoire")
 BASE = VAULT / ".memoire.db"
 CORBEILLE = VAULT / ".corbeille.md"
 EMB_URL = "http://127.0.0.1:1234/v1/embeddings"
@@ -73,7 +75,7 @@ def regler_dossier(chemin=None) -> None:
     elif os.environ.get("SIGMA_MEMOIRE"):
         VAULT = Path(os.environ["SIGMA_MEMOIRE"]).expanduser()
     else:
-        VAULT = Path(__file__).resolve().parent / "Memoire"
+        VAULT = DOSSIER_APP / "Memoire"
     BASE = VAULT / ".memoire.db"
     CORBEILLE = VAULT / ".corbeille.md"
     _CACHE.update({"cle": None, "ids": None, "mat": None})
@@ -158,7 +160,7 @@ def _valeur(corps: str, usages: int) -> float:
 
 # ------------------------------------------------------------------ embeddings
 def _embeddings(textes: list[str], delai: float = 25) -> list[list[float]] | None:
-    """Vecteurs locaux via LM Studio ; None si le service ne repond pas."""
+    """Vecteurs locaux via le serveur d'embeddings ; None si le service ne repond pas."""
     corps = json.dumps(
         {"model": EMB_MODELE, "input": [t[:EMB_MAX_CAR] for t in textes]}
     ).encode("utf-8")

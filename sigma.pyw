@@ -53,6 +53,7 @@ import en_ligne
 import etapes
 import filtre_pii
 import filtre_sensible
+import langue
 import maths_numworks
 import mcp
 import memoire_obsidian
@@ -62,11 +63,14 @@ import routage
 import routeur_gemini
 import routeur_nim
 import securite
+import serveur_local
 import skills
 import verificateur
 import web
 from config import (
     ACTIONS,
+    SYSTEM_EN,
+    actions as actions_config,
     LIMITE_PRESSE_PAPIERS,
     MEMOIRE,
     MEMOIRE_LOCALE,
@@ -74,6 +78,7 @@ from config import (
     NIVEAU_DEFAUT,
     NIVEAUX,
     SYSTEM,
+    systeme as systeme_config,
     URL,
     VERSION,
 )
@@ -239,6 +244,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_QuitOnClose)
         self.setWindowTitle(f"Sigma {VERSION}")
+        self.reglages = QSettings("Sigma", "barre")
+        langue.charger(self.reglages)
 
         self.busy = False
         self.ouvert = False
@@ -351,7 +358,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.minuteur_memoire.timeout.connect(self.consolider_memoire)
         self.minuteur_memoire.start()
 
-        for action_id, icone, libelle, systeme, demande in ACTIONS:
+        for action_id, icone, libelle, systeme, demande in actions_config():
             puce = Bouton(self, icone, libelle, fond=FOND, fond_survol=GRIS)
             puce.setToolTip(
                 f"{libelle} : sélection → presse-papiers récent → saisie → dernier message")
@@ -406,6 +413,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.etat_bouton()
         self.placer()
         self.actualiser_modeles()
+        langue.traduire_interface(self)
 
     # ---------- mise en page ----------
     def ajuster_saisie(self, *_):
@@ -436,7 +444,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
     def _texte_pastille_document(self):
         if self.document is None:
             return ""
-        return self.document.nom + (" · tronqué" if self.document.tronque else "")
+        return self.document.nom + (langue.t(" · tronqué") if self.document.tronque else "")
 
     def _texte_pastille_skill(self):
         return f"Skill : {self.skill.titre}" if self.skill is not None else ""
@@ -540,6 +548,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 self.b_refaire.setGeometry(MARGE + 304, yf, 118, 36)
                 self.b_etapes.setText("Réduire" if self._detail_ouvert else "Étapes")
                 self.b_etapes.setGeometry(MARGE + 428, yf, 112, 36)
+        langue.traduire_interface(self)
         self.update()
 
     def paintEvent(self, e):
@@ -824,7 +833,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         barre = self.reponse.verticalScrollBar()
         position = barre.value()
         en_bas = position >= barre.maximum() - 4
-        self.statut = statut
+        self.statut = langue.t(statut)
+        texte = langue.t_message(texte)
         self.reponse.regler_largeur(LARGEUR - 54)
         self.reponse.rendre(
             texte, couleur, self.sources if self.recu else ())
@@ -973,7 +983,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             return
         self.question = question
         self.coupe = False
-        self.lancer(SYSTEM, question, True)
+        self.lancer(systeme_config(), question, True)
 
     def consolider_memoire(self):
         """Au repos : range la memoire (vecteurs, doublons, dechets) en tache de fond."""
@@ -1616,6 +1626,11 @@ def charger_police(app):
 
 
 if __name__ == "__main__":
+    if "--calcul-serveur" in sys.argv:
+        # utilise par l'executable PyInstaller : processus de calcul separe
+        import calcul
+        calcul._servir()
+        sys.exit(0)
     app = QApplication(sys.argv)
 
     # une seule fenetre : relancer le raccourci la remet au premier plan
@@ -1627,6 +1642,8 @@ if __name__ == "__main__":
     QLocalServer.removeServer(nom)
     serveur = QLocalServer()
     serveur.listen(nom)
+
+    serveur_local.demarrer_en_fond()
 
     charger_police(app)
     app.setWindowIcon(QIcon(str(DOSSIER / "logo.ico")))

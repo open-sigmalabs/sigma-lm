@@ -8,12 +8,14 @@ import filtre_sensible
 import memoire_obsidian
 import pseudonymisation
 import routeur_gemini
+import langue
 import routeur_nim
 from config import (
     NIVEAU_DEFAUT,
     NIVEAUX,
     SYSTEM,
-    SYSTEM_EN_LIGNE,
+    SYSTEM_EN,
+    systeme_en_ligne,
 )
 from interface import (
     DOUX,
@@ -52,8 +54,9 @@ class Cloud:
         l'envoi, tout echange contenant une donnee personnelle ou un mot prive.
         """
         niveau = self._niveau()
-        base = SYSTEM_EN_LIGNE if systeme == SYSTEM else systeme
-        base += "\nDate du jour : " + datetime.date.today().strftime("%d/%m/%Y") + "."
+        base = systeme_en_ligne() if systeme in (SYSTEM, SYSTEM_EN) else systeme
+        jour = "\nDate du jour : " if langue.est_fr() else "\nToday's date: "
+        base += jour + datetime.date.today().strftime("%d/%m/%Y") + "."
         messages = [{"role": "system", "content": base}]
         if avec_historique:
             fil = [dict(m) for m in self.historique if not m.get("prive")]

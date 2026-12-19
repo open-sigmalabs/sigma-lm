@@ -24,6 +24,7 @@ from pathlib import (
     Path,
 )
 
+from chemins import DOSSIER_RESSOURCES
 from theme import (
     c,
 )
@@ -32,7 +33,7 @@ from theme import (
 LIGNES_MAX = 6  # hauteur maximale du champ de saisie
 
 
-DOSSIER = Path(__file__).resolve().parent
+DOSSIER = DOSSIER_RESSOURCES  # images, polices, assets (dossier interne dans l'exe)
 
 
 POLICE = "Google Sans"

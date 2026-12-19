@@ -21,7 +21,13 @@ class Calculateur(QObject):
 
     def __init__(self, parent=None, commande: list[str] | None = None):
         super().__init__(parent)
-        self.commande = commande or [sys.executable, str(SCRIPT)]
+        if commande is not None:
+            self.commande = commande
+        elif getattr(sys, "frozen", False):
+            # executable PyInstaller : le meme exe relance en mode « serveur de calcul »
+            self.commande = [sys.executable, "--calcul-serveur"]
+        else:
+            self.commande = [sys.executable, str(SCRIPT)]
         self._processus: QProcess | None = None
         self._boucle: QEventLoop | None = None
         self._annule = False

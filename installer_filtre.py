@@ -12,7 +12,9 @@ import sys
 import urllib.request
 from pathlib import Path
 
-DOSSIER = Path(__file__).resolve().parent
+from chemins import DOSSIER_APP
+
+DOSSIER = DOSSIER_APP
 DESTINATION = DOSSIER / "modele_pii"
 REVISION = "ebd49972794e00883588ca1b9ebe0387fce5f5da"
 BASE = f"https://huggingface.co/Jwuthrich/piily-small/resolve/{REVISION}/"

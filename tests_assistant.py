@@ -1975,7 +1975,7 @@ class TestErgonomie13(unittest.TestCase):
             self.assertTrue(touche.strip() and effet.strip())
 
     def test_messages_erreur(self):
-        cas = (("Connection refused", "LM Studio"), ("HTTP 401", "clé API"),
+        cas = (("Connection refused", "modèle local"), ("HTTP 401", "clé API"),
                ("timed out", "trop de temps"), ("429 Too Many Requests", "Trop de demandes"),
                ("Limite par minute atteinte (40/40)", "Trop de demandes"),
                ("Erreur NVIDIA HTTP 503 : Overloaded queue max_wait", "très demandé"),
@@ -1989,6 +1989,35 @@ class TestErgonomie13(unittest.TestCase):
             self.assertIn(attendu, phrase, brut)
             self.assertNotIn("Traceback", phrase)
             self.assertNotIn("\n", phrase)
+
+    def test_dialogue_statut_moderne(self):
+        import fenetre_dialogue
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            try:
+                fen.quota_nim.reserver_appel()
+                with mock.patch.object(routeur_nim, "tester_disponibilite_nim",
+                                       return_value=(True, "API NVIDIA joignable et clé validée")):
+                    dlg = fenetre_dialogue.DialogueStatut(fen)
+                    dlg.show()
+                    limite = time.time() + 3
+                    while time.time() < limite and dlg.pastille.text() == "Vérification…":
+                        self.app.processEvents()
+                        time.sleep(0.02)
+                    for _ in range(10):
+                        self.app.processEvents()
+                        time.sleep(0.01)
+                    self.assertEqual(dlg.pastille.text(), "Accès OK")
+                    self.assertIn("joignable", dlg.texte_acces.text())
+                    self.assertEqual(dlg.valeur_minute.text(), "39 / 40")
+                    self.assertEqual(dlg.valeur_jour.text(), "1")
+                    self.assertIn("illimité", dlg.sous_jour.text())
+                    self.assertFalse(dlg.barre_jour.isVisible())
+                    self.assertTrue(dlg.barre_minute.isVisible())
+                    self.assertFalse(dlg.alerte.isVisible())
+                    dlg.close()
+            finally:
+                fen.close()
 
     def test_dialogue_cle_en_carte(self):
         import fenetre_dialogue
@@ -2560,11 +2589,11 @@ class TestAccueilGuide(unittest.TestCase):
                 fen.reglages.setValue("maj_derniere", 123.0)
                 dlg = fen.verifier_accueil()
                 self.assertIsNotNone(dlg)
-                self.assertEqual(dlg.pages.count(), 5)
                 self.assertEqual(list(dlg.ETAPES),
-                                 ["Mode", "Clé API", "Confidentialité", "Notes", "MCP"])
+                                 ["Mode", "Modèle", "Clé API", "Confidentialité", "Notes", "MCP"])
+                self.assertEqual(dlg.pages.count(), len(fen.etapes_accueil_utiles()))
                 self.assertEqual(dlg.bouton_passer.text(), "Passer")
-                self.assertIn("Étape 1 / 5 — Mode", dlg.label_etape.text())
+                self.assertIn(f"Étape 1 / {dlg.pages.count()} — Mode", dlg.label_etape.text())
                 self.assertTrue(dlg.choix_local.isChecked())
                 self.assertEqual(dlg.mode_choisi(), "jamais")
                 from PySide6.QtCore import Qt
@@ -2591,13 +2620,13 @@ class TestAccueilGuide(unittest.TestCase):
                 dlg = fen.revoir_accueil()
                 self.assertEqual(dlg.pages.currentIndex(), 0)
                 self.assertFalse(dlg.bouton_precedent.isEnabled())
-                for attendu in (1, 2, 3, 4):
+                for attendu in (1, 2, 3, 4, 5):
                     dlg.bouton_suivant.click()
                     self.assertEqual(dlg.pages.currentIndex(), attendu)
                     self.assertIn(dlg.ETAPES[attendu], dlg.label_etape.text())
                 self.assertEqual(dlg.bouton_suivant.text(), "Terminer")
                 dlg.bouton_precedent.click()
-                self.assertEqual(dlg.pages.currentIndex(), 3)
+                self.assertEqual(dlg.pages.currentIndex(), 4)
                 # des choix modifies ne doivent pas etre enregistres par « Passer »
                 dlg.choix_auto.setChecked(True)
                 dlg.champ_cle.setText("nvapi-cle-ignoree-0123456789")
@@ -2665,7 +2694,7 @@ class TestAccueilGuide(unittest.TestCase):
                                    side_effect=AssertionError("reseau urllib")):
                     dlg = fen.verifier_accueil()
                     dlg.show()
-                    for _ in range(4):
+                    for _ in range(dlg.pages.count() - 1):
                         dlg.bouton_suivant.click()
                     dlg.terminer()
                     self.app.processEvents()
@@ -2701,13 +2730,15 @@ class TestAccueilGuide(unittest.TestCase):
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp, {
                 "nim_api_key": cle, "filtre_pii": False, "dossier_notes": str(notes)})
             try:
-                self.assertEqual(fen.etapes_accueil_utiles(), ["Mode", "MCP"])
+                import serveur_local
+                attendu = ["Mode"] + ([] if serveur_local.installe() else ["Modèle"]) + ["MCP"]
+                self.assertEqual(fen.etapes_accueil_utiles(), attendu)
                 dlg = fen.revoir_accueil()
-                self.assertEqual(dlg.pages.count(), 5)
+                self.assertEqual(dlg.pages.count(), 6)
                 dlg.close()
                 from fenetre_dialogue import DialogueAccueil
                 dlg = DialogueAccueil(fen, etapes=fen.etapes_accueil_utiles())
-                self.assertEqual(dlg.pages.count(), 2)
+                self.assertEqual(dlg.pages.count(), len(attendu))
                 self.assertFalse(hasattr(dlg, "champ_cle"))
                 self.assertFalse(hasattr(dlg, "case_filtre"))
                 self.assertFalse(hasattr(dlg, "champ_notes"))
@@ -2717,6 +2748,29 @@ class TestAccueilGuide(unittest.TestCase):
                 self.assertEqual(str(fen.reglages.value("nim_api_key")), cle)
                 self.assertEqual(str(fen.reglages.value("filtre_pii")).lower(), "false")
                 self.assertEqual(str(fen.reglages.value("dossier_notes")), str(notes))
+            finally:
+                fen.close()
+
+    def test_etape_modele_local(self):
+        import modeles_locaux
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            try:
+                dlg = fen.revoir_accueil()
+                self.assertEqual(dlg.pages.count(), 6)
+                dlg.bouton_suivant.click()
+                self.assertIn("Modèle", dlg.label_etape.text())
+                self.assertTrue(hasattr(dlg, "btn_telecharger"))
+                self.assertEqual(len(dlg._choix_modeles), 4)
+                choisie = dlg.modele_selectionne()
+                self.assertIsNotNone(choisie)
+                if modeles_locaux.est_present(choisie):
+                    self.assertFalse(dlg.btn_telecharger.isEnabled())
+                    self.assertIn("déjà installé", dlg.label_modele.text())
+                else:
+                    self.assertTrue(dlg.btn_telecharger.isEnabled())
+                    self.assertIn("pas encore téléchargé", dlg.label_modele.text())
+                dlg.passer()
             finally:
                 fen.close()
 
@@ -2730,7 +2784,7 @@ class TestAccueilGuide(unittest.TestCase):
                 "filtre_pii": False, "dossier_notes": str(notes)})
             try:
                 dlg = fen.revoir_accueil()
-                self.assertEqual(dlg.pages.count(), 5)
+                self.assertEqual(dlg.pages.count(), 6)
                 self.assertTrue(dlg.choix_demander.isChecked())
                 self.assertFalse(dlg.choix_local.isChecked())
                 self.assertFalse(dlg.case_filtre.isChecked())
@@ -4779,6 +4833,265 @@ class TestFluxPseudonymise(unittest.TestCase):
             self.assertEqual(categories, ["profond", "generaliste"])
             self.assertIn("secours", fen.recu)
             fen.close()
+
+
+class TestLangue(unittest.TestCase):
+    """Choix de langue : textes francais par defaut, anglais si choisi."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        import langue
+        self._avant = langue.langue()
+
+    def tearDown(self):
+        import langue
+        langue.choisir(self._avant)
+
+    def test_francais_par_defaut(self):
+        import langue
+        langue.choisir("fr")
+        self.assertEqual(langue.t("Nouvelle discussion"), "Nouvelle discussion")
+        self.assertEqual(langue.t("Étape 3 / 6 — Modèle"), "Étape 3 / 6 — Modèle")
+        self.assertEqual(langue.t_message("### Mise à jour\n\nVérification en cours…"),
+                         "### Mise à jour\n\nVérification en cours…")
+
+    def test_anglais_textes_simples_et_dynamiques(self):
+        import langue
+        langue.choisir("en")
+        self.assertEqual(langue.t("Nouvelle discussion"), "New chat")
+        self.assertEqual(langue.t("Fermer"), "Close")
+        self.assertEqual(langue.t("Étape 3 / 6 — Modèle"), "Step 3 / 6 — Model")
+        self.assertIn("GB received",
+                      langue.t("Téléchargement en cours : 45 % (1.2 Go reçus)…"))
+        self.assertEqual(langue.t("3 outil(s) disponible(s)."), "3 tool(s) available.")
+
+    def test_messages_du_modele_non_traduits(self):
+        import langue
+        langue.choisir("en")
+        texte = "La photosynthèse est le processus qui transforme la lumière."
+        self.assertEqual(langue.t_message(texte), texte)
+
+    def test_message_interface_dynamique_traduit(self):
+        import langue
+        langue.choisir("en")
+        msg = ("### Mise à jour\n\nSigma 0.0.2 est à jour "
+               "(dépôt surveillé : `open-sigmalabs/sigma-lm`).")
+        self.assertTrue(langue.t_message(msg).startswith(
+            "### Update\n\nSigma 0.0.2 is up to date"))
+
+    def test_config_consignes_suivent_la_langue(self):
+        import config
+        import langue
+        langue.choisir("fr")
+        self.assertEqual(config.systeme(), config.SYSTEM)
+        self.assertEqual(config.actions()[0][2], "Résumer")
+        langue.choisir("en")
+        self.assertEqual(config.systeme(), config.SYSTEM_EN)
+        self.assertIn("English", config.systeme_en_ligne())
+        self.assertEqual(config.actions()[0][2], "Summarize")
+        self.assertEqual(config.actions()[1][4], "Fix this text:")
+
+    def test_choix_enregistre_dans_les_reglages(self):
+        import langue
+        from PySide6.QtCore import QSettings
+        with tempfile.TemporaryDirectory() as tmp:
+            reglages = QSettings(str(Path(tmp) / "t.ini"), QSettings.IniFormat)
+            langue.choisir("en", reglages)
+            self.assertEqual(reglages.value("langue"), "en")
+            langue.choisir("fr")
+            self.assertEqual(langue.charger(reglages), "en")
+
+    def test_interface_traduite_puis_retour_au_francais(self):
+        from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
+        import langue
+        parent = QWidget()
+        layout = QVBoxLayout(parent)
+        label = QLabel("Nouvelle discussion")
+        bouton = QPushButton("Fermer")
+        layout.addWidget(label)
+        layout.addWidget(bouton)
+        langue.choisir("en")
+        langue.traduire_interface(parent)
+        self.assertEqual(label.text(), "New chat")
+        self.assertEqual(bouton.text(), "Close")
+        label.setText("Étape 3 / 6 — Modèle")
+        langue.traduire_interface(parent)
+        self.assertEqual(label.text(), "Step 3 / 6 — Model")
+        langue.choisir("fr")
+        langue.traduire_interface(parent)
+        self.assertEqual(label.text(), "Étape 3 / 6 — Modèle")
+        self.assertEqual(bouton.text(), "Fermer")
+
+    def test_combos_et_onglets_traduits(self):
+        from PySide6.QtWidgets import QComboBox, QTabWidget, QWidget
+        import langue
+        onglets = QTabWidget()
+        onglets.addTab(QWidget(), "Confidentialité")
+        onglets.addTab(QWidget(), "Système")
+        combo = QComboBox()
+        for libelle in ("Automatique", "Jamais", "Français", "English"):
+            combo.addItem(libelle)
+        langue.choisir("en")
+        langue.traduire_interface(onglets)
+        langue.traduire_interface(combo)
+        self.assertEqual([onglets.tabText(i) for i in range(2)], ["Privacy", "System"])
+        self.assertEqual([combo.itemText(i) for i in range(4)],
+                         ["Automatic", "Never", "Français", "English"])
+
+
+class TestChemins(unittest.TestCase):
+    """Dossiers de Sigma : mode source et mode executable PyInstaller."""
+
+    def test_dossiers_par_defaut(self):
+        import chemins
+        self.assertFalse(chemins.est_fige())
+        self.assertEqual(chemins.DOSSIER_APP, ROOT)
+        self.assertEqual(chemins.DOSSIER_RESSOURCES, ROOT)
+
+    def test_dossiers_en_mode_fige(self):
+        import chemins
+        with mock.patch.object(chemins.sys, "frozen", True, create=True), \
+                mock.patch.object(chemins.sys, "_MEIPASS", r"C:\temp\sigma", create=True), \
+                mock.patch.object(chemins.sys, "executable", r"C:\Sigma\Sigma.exe"):
+            self.assertTrue(chemins.est_fige())
+            self.assertEqual(chemins.dossier_ressources(), Path(r"C:\temp\sigma"))
+            self.assertEqual(chemins.dossier_application(), Path(r"C:\Sigma"))
+
+
+class TestServeurLocal(unittest.TestCase):
+    """Modele local llama.cpp : detection des fichiers, serveur pret, demarrage."""
+
+    def setUp(self):
+        self._force = os.environ.pop("SIGMA_MODELE_GGUF", None)
+
+    def tearDown(self):
+        os.environ.pop("SIGMA_MODELE_GGUF", None)
+        if self._force is not None:
+            os.environ["SIGMA_MODELE_GGUF"] = self._force
+
+    def test_modele_gguf_choisit_gemma(self):
+        import serveur_local
+        with tempfile.TemporaryDirectory() as tmp:
+            dossier = Path(tmp)
+            (dossier / "autre.gguf").write_bytes(b"x")
+            self.assertEqual(serveur_local.modele_gguf(dossier).name, "autre.gguf")
+            (dossier / "gemma-3-1b-it-Q4_K_M.gguf").write_bytes(b"x")
+            self.assertEqual(serveur_local.modele_gguf(dossier).name,
+                             "gemma-3-1b-it-Q4_K_M.gguf")
+            self.assertIsNone(serveur_local.modele_gguf(dossier / "absent"))
+
+    def test_modele_gguf_suit_le_fichier_choisi(self):
+        import serveur_local
+        with tempfile.TemporaryDirectory() as tmp:
+            dossier = Path(tmp)
+            (dossier / "gemma-3-1b-it-Q4_K_M.gguf").write_bytes(b"x")
+            (dossier / "Qwen3-4B-Q4_K_M.gguf").write_bytes(b"x")
+            self.assertEqual(serveur_local.modele_gguf(dossier).name,
+                             "gemma-3-1b-it-Q4_K_M.gguf")
+            (dossier / "choisi.txt").write_text("Qwen3-4B-Q4_K_M.gguf\n", encoding="utf-8")
+            self.assertEqual(serveur_local.modele_gguf(dossier).name, "Qwen3-4B-Q4_K_M.gguf")
+            (dossier / "choisi.txt").write_text("absent.gguf\n", encoding="utf-8")
+            self.assertEqual(serveur_local.modele_gguf(dossier).name,
+                             "gemma-3-1b-it-Q4_K_M.gguf")
+
+    def test_modele_gguf_force_par_environnement(self):
+        import serveur_local
+        with tempfile.TemporaryDirectory() as tmp:
+            force = Path(tmp) / "mon.gguf"
+            force.write_bytes(b"x")
+            os.environ["SIGMA_MODELE_GGUF"] = str(force)
+            self.assertEqual(serveur_local.modele_gguf(Path(tmp) / "vide"), force)
+
+    def test_installe_exige_exe_et_modele(self):
+        import serveur_local
+        with tempfile.TemporaryDirectory() as tmp:
+            dossier = Path(tmp)
+            llama, modeles = dossier / "llama", dossier / "modeles"
+            modeles.mkdir()
+            (modeles / "gemma-3-1b-it-Q4_K_M.gguf").write_bytes(b"x")
+            self.assertFalse(serveur_local.installe(llama, modeles))
+            llama.mkdir()
+            (llama / "llama-server.exe").write_bytes(b"x")
+            self.assertTrue(serveur_local.installe(llama, modeles))
+            self.assertFalse(serveur_local.installe(llama, dossier / "absent"))
+
+    def test_pret_sans_serveur(self):
+        import serveur_local
+        with mock.patch("urllib.request.urlopen", side_effect=OSError("refused")):
+            self.assertFalse(serveur_local.pret(delai=0.1))
+
+    def test_pret_avec_serveur(self):
+        import serveur_local
+        reponse = mock.MagicMock()
+        reponse.__enter__.return_value = reponse
+        reponse.read.return_value = json.dumps({"data": [{"id": "gemma-3-1b-it"}]}).encode()
+        with mock.patch("urllib.request.urlopen", return_value=reponse):
+            self.assertTrue(serveur_local.pret(delai=0.1))
+
+    def test_demarrer_sans_installation(self):
+        import serveur_local
+        with mock.patch.object(serveur_local, "chemin_exe", return_value=Path("absent.exe")), \
+             mock.patch.object(serveur_local, "modele_gguf", return_value=None), \
+             mock.patch.object(serveur_local, "pret", return_value=False):
+            self.assertFalse(serveur_local.demarrer(delai=0.1))
+
+
+class TestModelesLocaux(unittest.TestCase):
+    """Catalogue GGUF et telechargement verifie (etape Modele de l'accueil)."""
+
+    def test_catalogue_quatre_modeles(self):
+        import modeles_locaux
+        self.assertEqual([m.cle for m in modeles_locaux.MODELES],
+                         ["gemma-3-1b-it", "qwen3-1.7b", "gemma-3-4b-it", "qwen3-4b"])
+        self.assertIn("recommandé", modeles_locaux.MODELES[0].note)
+        self.assertEqual(modeles_locaux.par_cle("qwen3-1.7b").fichier,
+                         "Qwen3-1.7B-Q4_K_M.gguf")
+        self.assertIsNone(modeles_locaux.par_cle("zzz"))
+
+    def test_telecharger_verifie_et_note_le_choix(self):
+        import hashlib
+        import modeles_locaux
+        contenu = b"GGUF-factice" * 1000
+        modele = modeles_locaux.Modele(
+            "essai", "Essai", "essai.gguf", "1 Ko",
+            "https://exemple.invalid/essai.gguf", hashlib.sha256(contenu).hexdigest())
+        reponse = mock.MagicMock()
+        reponse.__enter__.return_value = reponse
+        reponse.headers = {"Content-Length": str(len(contenu))}
+        reponse.read.side_effect = [contenu[:5000], contenu[5000:], b""]
+        vus = []
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch("urllib.request.urlopen", return_value=reponse):
+            chemin = modeles_locaux.telecharger(
+                modele, tmp, progres=lambda recu, total: vus.append((recu, total)))
+            self.assertEqual(chemin.read_bytes(), contenu)
+            self.assertEqual(modeles_locaux.lire_choix(tmp), "essai.gguf")
+            self.assertEqual(vus[-1], (len(contenu), len(contenu)))
+            self.assertFalse((Path(tmp) / "essai.gguf.part").exists())
+            with mock.patch("urllib.request.urlopen",
+                            side_effect=AssertionError("reseau")):
+                self.assertEqual(modeles_locaux.telecharger(modele, tmp), chemin)
+
+    def test_telecharger_refuse_un_sha_invalide(self):
+        import modeles_locaux
+        contenu = b"mauvais contenu"
+        modele = modeles_locaux.Modele(
+            "essai", "Essai", "essai.gguf", "1 Ko",
+            "https://exemple.invalid/essai.gguf", "0" * 64)
+        reponse = mock.MagicMock()
+        reponse.__enter__.return_value = reponse
+        reponse.headers = {"Content-Length": str(len(contenu))}
+        reponse.read.side_effect = [contenu, b""]
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch("urllib.request.urlopen", return_value=reponse):
+            with self.assertRaises(ValueError):
+                modeles_locaux.telecharger(modele, tmp)
+            self.assertFalse((Path(tmp) / "essai.gguf").exists())
+            self.assertFalse((Path(tmp) / "essai.gguf.part").exists())
+            self.assertEqual(modeles_locaux.lire_choix(tmp), "")
 
 
 if __name__ == "__main__":

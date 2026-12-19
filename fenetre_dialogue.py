@@ -3,21 +3,25 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
     QPlainTextEdit,
+    QProgressBar,
     QPushButton,
     QSpinBox,
     QStackedWidget,
@@ -26,13 +30,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import en_fond
 import filtre_pii
 import filtre_sensible
+import langue
 import mcp
+import messages_erreur
 import memoire_obsidian
+import modeles_locaux
 import raccourcis
 import routeur_nim
 import securite
+import serveur_local
+from chemins import DOSSIER_APP, est_fige
 from config import NIVEAU_DEFAUT, NIVEAUX, VERSION
 from en_ligne import LIBELLES as LIBELLES_EN_LIGNE, MODES
 from interface import BORD, DOSSIER, FOND, MARGE, RAYON
@@ -78,6 +88,9 @@ _STYLE_ACCUEIL = c(
     "border-radius: 18px; padding: 9px 20px; font-size: 13px; font-weight: 600; }"
     "QPushButton#primaire:hover { background: #1a6fe8; }"
     "QPushButton#primaire:disabled { background: #a8c7fa; }"
+    "QProgressBar { background: #e3e6ea; border: none; border-radius: 5px; "
+    "min-height: 10px; max-height: 10px; }"
+    "QProgressBar::chunk { background: #3186ff; border-radius: 5px; }"
 )
 
 _STYLE_MCP = _STYLE_ACCUEIL + c(
@@ -128,6 +141,26 @@ _STYLE_CLE = _STYLE_REGLAGES + c(
     "padding: 8px 10px; font-size: 13px; }"
 )
 
+_STYLE_STATUT = _STYLE_REGLAGES + c(
+    "QFrame#carte { background: #f7f9fd; border: 1px solid #e3e6ea; border-radius: 16px; }"
+    "QLabel#carte_titre { color: #444746; font-size: 12px; font-weight: 600; }"
+    "QLabel#grand { font-size: 28px; font-weight: 700; color: #1f1f1f; }"
+    "QLabel#sous { color: #747775; font-size: 12px; }"
+    "QLabel#pastille_ok { color: #146c2e; background: #e6f4ea; border-radius: 11px; "
+    "padding: 5px 12px; font-size: 12px; font-weight: 700; }"
+    "QLabel#pastille_ko { color: #b3261e; background: #fce8e6; border-radius: 11px; "
+    "padding: 5px 12px; font-size: 12px; font-weight: 700; }"
+    "QLabel#pastille_attente { color: #8a5a00; background: #fef3d9; border-radius: 11px; "
+    "padding: 5px 12px; font-size: 12px; font-weight: 700; }"
+    "QLabel#alerte { color: #b3261e; background: #fce8e6; border-radius: 12px; "
+    "padding: 10px 12px; font-size: 13px; }"
+    "QProgressBar { background: #e3e6ea; border: none; border-radius: 5px; "
+    "min-height: 10px; max-height: 10px; }"
+    "QProgressBar::chunk { background: #3186ff; border-radius: 5px; }"
+    "QProgressBar#moyen::chunk { background: #f9ab00; }"
+    "QProgressBar#bas::chunk { background: #d93025; }"
+)
+
 
 def _onglet(layout):
     page = QWidget()
@@ -149,6 +182,7 @@ class _DialogueCarte(QDialog):
 
     def showEvent(self, e):
         super().showEvent(e)
+        langue.traduire_interface(self)
         self.raise_()
         self.activateWindow()
 
@@ -439,6 +473,14 @@ class DialogueReglages(_DialogueCarte):
     def _page_systeme(self):
         page = QVBoxLayout()
         form = QFormLayout()
+        self.combo_langue = QComboBox()
+        for code, nom in langue.LANGUES:
+            self.combo_langue.addItem(nom, code)
+        index = self.combo_langue.findData(langue.langue())
+        if index >= 0:
+            self.combo_langue.setCurrentIndex(index)
+        self.combo_langue.currentIndexChanged.connect(self._changer_langue)
+        form.addRow("Langue / Language", self.combo_langue)
         if sys.platform == "win32":
             from fenetre_reglages import demarrage_actif, regler_demarrage
             self.case_demarrage = QCheckBox("Lancer au démarrage de Windows")
@@ -456,9 +498,17 @@ class DialogueReglages(_DialogueCarte):
         self.btn_maj = self._bouton("Rechercher une mise à jour…", "secondaire")
         self.btn_maj.clicked.connect(self._verifier_maj)
         page.addWidget(self.btn_maj, alignment=Qt.AlignLeft)
-        page.addWidget(QLabel(f"Version {VERSION} — dossier : {DOSSIER}"))
+        page.addWidget(QLabel(f"Version {VERSION} — dossier : {DOSSIER_APP}"))
         page.addStretch(1)
         return page
+
+    def _changer_langue(self, _index=None):
+        code = self.combo_langue.currentData()
+        if not code or code == langue.langue():
+            return
+        langue.choisir(code, self.fen.reglages)
+        self.accept()
+        langue.relancer()
 
     def _verifier_maj(self):
         self.accept()
@@ -521,6 +571,7 @@ class DialogueReglages(_DialogueCarte):
         if voulu != self.fen.mode and not self.fen.changer_mode(voulu):
             self.choix_mode.setCurrentIndex(modes.MODES.index(self.fen.mode))
         self.etiquette_mode.setText(modes.DESCRIPTIONS[self.fen.mode])
+        langue.traduire_interface(self)
 
     def _choisir_coding(self):
         dossier = QFileDialog.getExistingDirectory(self, "Dossier de travail du mode coding",
@@ -560,6 +611,7 @@ class DialogueReglages(_DialogueCarte):
         serveurs = mcp.lire_config()
         if not serveurs:
             self.liste_mcp.addItem("Aucun serveur configuré (copie mcp.exemple.json vers mcp.json).")
+            langue.traduire_interface(self)
             return
         for nom, cfg in serveurs.items():
             outils = cfg.get("outils")
@@ -572,6 +624,7 @@ class DialogueReglages(_DialogueCarte):
                 arguments = " ".join(cfg.get("arguments") or [])
                 self.liste_mcp.addItem(
                     f"{nom} — {cfg.get('commande', '?')} {arguments} ({detail})")
+        langue.traduire_interface(self)
 
     def _ouvrir_mcp(self):
         self.accept()
@@ -638,12 +691,180 @@ class DialogueCle(_DialogueCarte):
             self.fen.afficher_statut_nim()
 
 
+class DialogueStatut(_DialogueCarte):
+    """Quota et statut NVIDIA dans une carte moderne : pastille, jauges, modele."""
+
+    def __init__(self, fen):
+        super().__init__(fen)
+        self.fen = fen
+        self._etat = None
+        self.setWindowTitle(f"Sigma {VERSION} — Quota et statut NVIDIA")
+        self.setStyleSheet(_STYLE_STATUT)
+        self.resize(580, 478)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(12)
+        self._entete(racine, "Quota & statut NVIDIA")
+
+        # Acces API
+        acces = QFrame()
+        acces.setObjectName("carte")
+        la = QVBoxLayout(acces)
+        la.setContentsMargins(16, 14, 16, 14)
+        la.setSpacing(6)
+        ligne = QHBoxLayout()
+        titre = QLabel("Accès API NVIDIA")
+        titre.setObjectName("carte_titre")
+        ligne.addWidget(titre)
+        ligne.addStretch(1)
+        self.pastille = QLabel("Vérification…")
+        self.pastille.setObjectName("pastille_attente")
+        ligne.addWidget(self.pastille)
+        la.addLayout(ligne)
+        self.texte_acces = QLabel("Test de la clé API et de l'accès NVIDIA en cours…")
+        self.texte_acces.setWordWrap(True)
+        la.addWidget(self.texte_acces)
+        racine.addWidget(acces)
+
+        # Jauges de quota
+        grille = QHBoxLayout()
+        grille.setSpacing(12)
+        carte_minute, self.valeur_minute, self.sous_minute, self.barre_minute = \
+            self._carte_quota("Débit par minute", "requêtes restantes")
+        carte_jour, self.valeur_jour, self.sous_jour, self.barre_jour = \
+            self._carte_quota("Aujourd'hui (heure du Pacifique)", "appels effectués")
+        grille.addWidget(carte_minute, 1)
+        grille.addWidget(carte_jour, 1)
+        racine.addLayout(grille)
+
+        self.alerte = QLabel()
+        self.alerte.setObjectName("alerte")
+        self.alerte.setWordWrap(True)
+        self.alerte.hide()
+        racine.addWidget(self.alerte)
+
+        # Modeles en ligne
+        modeles = QFrame()
+        modeles.setObjectName("carte")
+        lm = QVBoxLayout(modeles)
+        lm.setContentsMargins(16, 12, 16, 12)
+        lm.setSpacing(4)
+        titre_modeles = QLabel("Modèles en ligne")
+        titre_modeles.setObjectName("carte_titre")
+        lm.addWidget(titre_modeles)
+        for categorie in ("profond", "generaliste", "rapide"):
+            nom = routeur_nim.NOMS_COURTS.get(categorie, categorie)
+            identifiant = routeur_nim.modele_pour(categorie)
+            ligne_modele = QLabel(f"{nom}  ·  {identifiant}")
+            ligne_modele.setObjectName("sous")
+            ligne_modele.setWordWrap(True)
+            lm.addWidget(ligne_modele)
+        racine.addWidget(modeles)
+        racine.addStretch(1)
+
+        pied = QHBoxLayout()
+        pied.addStretch(1)
+        self.btn_actualiser = self._bouton("Actualiser", "secondaire")
+        self.btn_actualiser.clicked.connect(self._charger)
+        self.btn_fermer = self._bouton("Fermer", "primaire")
+        self.btn_fermer.clicked.connect(self.accept)
+        pied.addWidget(self.btn_actualiser)
+        pied.addWidget(self.btn_fermer)
+        racine.addLayout(pied)
+
+    def _carte_quota(self, titre, sous_texte):
+        carte = QFrame()
+        carte.setObjectName("carte")
+        page = QVBoxLayout(carte)
+        page.setContentsMargins(16, 14, 16, 14)
+        page.setSpacing(4)
+        label_titre = QLabel(titre)
+        label_titre.setObjectName("carte_titre")
+        page.addWidget(label_titre)
+        valeur = QLabel("—")
+        valeur.setObjectName("grand")
+        page.addWidget(valeur)
+        sous = QLabel(sous_texte)
+        sous.setObjectName("sous")
+        page.addWidget(sous)
+        barre = QProgressBar()
+        barre.setTextVisible(False)
+        barre.setRange(0, 100)
+        barre.setValue(0)
+        page.addWidget(barre)
+        return carte, valeur, sous, barre
+
+    @staticmethod
+    def _appliquer(widget, nom):
+        widget.setObjectName(nom)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+        widget.update()
+
+    @staticmethod
+    def _regler_barre(barre, restant, limite):
+        if limite >= 10**8:
+            barre.hide()
+            return
+        barre.setRange(0, max(1, int(limite)))
+        barre.setValue(max(0, min(int(limite), int(restant))))
+        part = restant / limite if limite else 0
+        nom = "bas" if restant <= 0 else ("moyen" if part <= 0.25 else "")
+        DialogueStatut._appliquer(barre, nom)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self._charger()
+
+    def _charger(self):
+        etat = self.fen.quota_nim.etat()
+        self._etat = etat
+        self._afficher_etat(etat)
+        self._appliquer(self.pastille, "pastille_attente")
+        self.pastille.setText("Vérification…")
+        self.texte_acces.setText("Test de la clé API et de l'accès NVIDIA en cours…")
+        cle = self.fen.cle_nim()
+
+        def fini(resultat, erreur):
+            if erreur is not None:
+                self._afficher_acces(False, messages_erreur.lisible(erreur))
+            else:
+                ok, message = resultat
+                self._afficher_acces(bool(ok), str(message))
+
+        en_fond.lancer(lambda: routeur_nim.tester_disponibilite_nim(cle), fini, self)
+
+    def _afficher_etat(self, etat):
+        self.valeur_minute.setText(f"{etat.rpm_restant} / {etat.rpm_limite}")
+        self._regler_barre(self.barre_minute, etat.rpm_restant, etat.rpm_limite)
+        if etat.rpd_limite >= 10**8:
+            self.valeur_jour.setText(str(etat.rpd_utilise))
+            self.sous_jour.setText("appels effectués · plafond journalier illimité")
+        else:
+            self.valeur_jour.setText(f"{etat.rpd_restant} / {etat.rpd_limite}")
+            self.sous_jour.setText("appels restants aujourd'hui")
+        self._regler_barre(self.barre_jour, etat.rpd_restant, etat.rpd_limite)
+        if etat.raison_blocage:
+            self.alerte.setText(etat.raison_blocage)
+            self.alerte.show()
+        else:
+            self.alerte.hide()
+        langue.traduire_interface(self)
+
+    def _afficher_acces(self, ok, message):
+        self._appliquer(self.pastille, "pastille_ok" if ok else "pastille_ko")
+        self.pastille.setText("Accès OK" if ok else "Indisponible")
+        self.texte_acces.setText(message)
+        langue.traduire_interface(self)
+
+
 class DialogueAccueil(_DialogueCarte):
     """Accueil guidé au premier lancement, dans le style de la barre flottante."""
 
-    ETAPES = ("Mode", "Clé API", "Confidentialité", "Notes", "MCP")
+    ETAPES = ("Mode", "Modèle", "Clé API", "Confidentialité", "Notes", "MCP")
     _PAGES = {
         "Mode": "_page_mode",
+        "Modèle": "_page_modele_local",
         "Clé API": "_page_cle",
         "Confidentialité": "_page_filtre",
         "Notes": "_page_notes",
@@ -658,7 +879,12 @@ class DialogueAccueil(_DialogueCarte):
             self.etapes = list(self.ETAPES)
         self.setWindowTitle(f"Sigma {VERSION} — Accueil")
         self.setStyleSheet(_STYLE_ACCUEIL)
-        self.resize(620, 500)
+        self.resize(620, 570)
+        self._dl = None
+        self._arret_dl = None
+        self._timer_dl = QTimer(self)
+        self._timer_dl.setInterval(150)
+        self._timer_dl.timeout.connect(self._suivre_telechargement)
         racine = QVBoxLayout(self)
         racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
         racine.setSpacing(10)
@@ -693,6 +919,18 @@ class DialogueAccueil(_DialogueCarte):
     def _page_mode(self):
         page = QVBoxLayout()
         page.setSpacing(8)
+        ligne_langue = QHBoxLayout()
+        ligne_langue.addWidget(QLabel("Langue / Language"))
+        self.combo_langue = QComboBox()
+        for code, nom in langue.LANGUES:
+            self.combo_langue.addItem(nom, code)
+        index = self.combo_langue.findData(langue.langue())
+        if index >= 0:
+            self.combo_langue.setCurrentIndex(index)
+        self.combo_langue.currentIndexChanged.connect(self._changer_langue)
+        ligne_langue.addWidget(self.combo_langue)
+        ligne_langue.addStretch(1)
+        page.addLayout(ligne_langue)
         intro = QLabel(
             "Comment Sigma doit-il répondre ? Tu pourras changer ce choix dans "
             "le menu → Modèle en ligne.")
@@ -718,6 +956,172 @@ class DialogueAccueil(_DialogueCarte):
         page.addWidget(aide)
         page.addStretch(1)
         return page
+
+    def _page_modele_local(self):
+        page = QVBoxLayout()
+        page.setSpacing(8)
+        intro = QLabel(
+            "Modèle local. Choisis le modèle à télécharger : Sigma tourne avec "
+            "llama.cpp, sur ta machine. Tu pourras changer plus tard en relançant "
+            "l'installateur.")
+        intro.setWordWrap(True)
+        page.addWidget(intro)
+        choisi = modeles_locaux.lire_choix()
+        self._groupe_modeles = QButtonGroup(self)
+        self._groupe_modeles.setExclusive(True)
+        self._choix_modeles = []
+        for modele in modeles_locaux.MODELES:
+            texte = f"{modele.nom} · {modele.taille}"
+            if modele.note:
+                texte += f" · {modele.note}"
+            if modeles_locaux.est_present(modele):
+                texte += " · installé"
+            bouton = self._bouton_choix(texte)
+            self._groupe_modeles.addButton(bouton)
+            self._choix_modeles.append((bouton, modele))
+            bouton.toggled.connect(lambda _actif: self._maj_modele())
+            page.addWidget(bouton)
+        if not any(b.isChecked() for b, _m in self._choix_modeles):
+            for bouton, modele in self._choix_modeles:
+                if modele.fichier == choisi:
+                    bouton.setChecked(True)
+                    break
+            else:
+                self._choix_modeles[0][0].setChecked(True)
+        self.label_modele = QLabel("")
+        self.label_modele.setWordWrap(True)
+        page.addWidget(self.label_modele)
+        self.barre_modele = QProgressBar()
+        self.barre_modele.setTextVisible(False)
+        self.barre_modele.setRange(0, 100)
+        self.barre_modele.setValue(0)
+        self.barre_modele.hide()
+        page.addWidget(self.barre_modele)
+        self.btn_telecharger = self._bouton("Télécharger ce modèle", "secondaire")
+        self.btn_telecharger.clicked.connect(self._telecharger_modele)
+        page.addWidget(self.btn_telecharger, alignment=Qt.AlignLeft)
+        page.addStretch(1)
+        self._maj_modele()
+        return page
+
+    def _changer_langue(self, _index=None):
+        if self._dl is not None:
+            index = self.combo_langue.findData(langue.langue())
+            if index >= 0:
+                self.combo_langue.blockSignals(True)
+                self.combo_langue.setCurrentIndex(index)
+                self.combo_langue.blockSignals(False)
+            return
+        code = self.combo_langue.currentData()
+        if not code or code == langue.langue():
+            return
+        langue.choisir(code, self.fen.reglages)
+        self.reject()
+        langue.relancer()
+
+    def modele_selectionne(self):
+        for bouton, modele in getattr(self, "_choix_modeles", []):
+            if bouton.isChecked():
+                return modele
+        return None
+
+    def _maj_modele(self):
+        if not hasattr(self, "label_modele"):
+            return
+        modele = self.modele_selectionne()
+        en_cours = self._dl is not None
+        if modele is None:
+            self.label_modele.setText("Choisis un modèle local.")
+            self.btn_telecharger.setEnabled(False)
+        elif modeles_locaux.est_present(modele):
+            self.label_modele.setText(f"{modele.nom} est déjà installé et prêt.")
+            self.btn_telecharger.setEnabled(False)
+        else:
+            self.label_modele.setText(
+                f"{modele.nom} n'est pas encore téléchargé ({modele.taille}). "
+                "Clique sur Télécharger : le fichier sera vérifié avant d'être utilisé.")
+            self.btn_telecharger.setEnabled(not en_cours)
+        if en_cours:
+            self.btn_telecharger.setEnabled(False)
+        langue.traduire_interface(self)
+
+    def _bloquer_navigation(self, bloque):
+        self.bouton_suivant.setEnabled(not bloque)
+        self.bouton_passer.setEnabled(not bloque)
+        self.bouton_precedent.setEnabled(not bloque and self.pages.currentIndex() > 0)
+
+    def _telecharger_modele(self):
+        modele = self.modele_selectionne()
+        if modele is None or self._dl is not None:
+            return
+        if modeles_locaux.est_present(modele):
+            self._maj_modele()
+            return
+        etat = {"recu": 0, "total": 0, "fini": False, "ok": False, "erreur": ""}
+        self._dl = etat
+        self._arret_dl = threading.Event()
+        arret = self._arret_dl
+        self.barre_modele.setRange(0, 100)
+        self.barre_modele.setValue(0)
+        self.barre_modele.show()
+        self.label_modele.setText(f"Téléchargement de {modele.nom} en cours…")
+        self.btn_telecharger.setEnabled(False)
+        self._bloquer_navigation(True)
+
+        def progres(recu, total):
+            etat["recu"], etat["total"] = recu, total
+
+        def travail():
+            try:
+                modeles_locaux.telecharger(modele, progres=progres, arret=arret)
+                etat["ok"] = True
+            except Exception as exc:
+                etat["erreur"] = str(exc) or "Téléchargement impossible."
+            finally:
+                etat["fini"] = True
+
+        threading.Thread(target=travail, daemon=True).start()
+        self._timer_dl.start()
+
+    def _suivre_telechargement(self):
+        etat = self._dl
+        if etat is None:
+            self._timer_dl.stop()
+            return
+        total = etat["total"]
+        if total > 0 and not etat["fini"]:
+            pourcentage = int(100 * etat["recu"] / total)
+            self.barre_modele.setValue(max(0, min(100, pourcentage)))
+            self.label_modele.setText(
+                f"Téléchargement en cours : {pourcentage} % "
+                f"({etat['recu'] / (1024 ** 3):.1f} Go reçus)…")
+        if not etat["fini"]:
+            langue.traduire_interface(self)
+            return
+        self._timer_dl.stop()
+        self._dl = None
+        self._arret_dl = None
+        self._bloquer_navigation(False)
+        if etat["ok"]:
+            self.barre_modele.setValue(100)
+            self.label_modele.setText(
+                "Téléchargement terminé : le modèle est vérifié et prêt.")
+            self.btn_telecharger.setEnabled(False)
+            modele = self.modele_selectionne()
+            if modele is not None:
+                texte = f"{modele.nom} · {modele.taille}"
+                if modele.note:
+                    texte += f" · {modele.note}"
+                texte += " · installé"
+                for bouton, choix in self._choix_modeles:
+                    if choix is modele:
+                        bouton.setText(texte)
+        else:
+            self.barre_modele.hide()
+            self.label_modele.setText(
+                f"Échec du téléchargement : {etat['erreur']}")
+            self.btn_telecharger.setEnabled(True)
+        langue.traduire_interface(self)
 
     def _page_cle(self):
         page = QVBoxLayout()
@@ -775,7 +1179,7 @@ class DialogueAccueil(_DialogueCarte):
         intro.setWordWrap(True)
         page.addWidget(intro)
         self.champ_notes = QLineEdit(str(self.fen.reglages.value("dossier_notes", "") or ""))
-        self.champ_notes.setPlaceholderText(str(DOSSIER / "Memoire"))
+        self.champ_notes.setPlaceholderText(str(DOSSIER_APP / "Memoire"))
         page.addWidget(self.champ_notes)
         self.btn_choisir_notes = self._bouton("Choisir un dossier…", "secondaire")
         self.btn_choisir_notes.clicked.connect(self._choisir_dossier_notes)
@@ -784,7 +1188,7 @@ class DialogueAccueil(_DialogueCarte):
         return page
 
     def _choisir_dossier_notes(self):
-        depart = self.champ_notes.text().strip() or str(DOSSIER)
+        depart = self.champ_notes.text().strip() or str(DOSSIER_APP)
         chemin = QFileDialog.getExistingDirectory(self, "Dossier de notes", depart)
         if chemin:
             self.champ_notes.setText(chemin)
@@ -818,13 +1222,18 @@ class DialogueAccueil(_DialogueCarte):
         self.label_etape.setText(f"Étape {index + 1} / {total} — {self.etapes[index]}")
         self.bouton_precedent.setEnabled(index > 0)
         self.bouton_suivant.setText("Terminer" if index == total - 1 else "Suivant")
+        langue.traduire_interface(self)
 
     def _precedent(self):
+        if self._dl is not None:
+            return
         if self.pages.currentIndex() > 0:
             self.pages.setCurrentIndex(self.pages.currentIndex() - 1)
             self._afficher_etape()
 
     def _suivant(self):
+        if self._dl is not None:
+            return
         if self.pages.currentIndex() < self.pages.count() - 1:
             self.pages.setCurrentIndex(self.pages.currentIndex() + 1)
             self._afficher_etape()
@@ -843,6 +1252,8 @@ class DialogueAccueil(_DialogueCarte):
 
     def passer(self):
         """« Passer » : ferme l'accueil sans changer les réglages."""
+        if self._dl is not None:
+            return
         self._marquer_vu()
         self.accept()
 
@@ -874,6 +1285,13 @@ class DialogueAccueil(_DialogueCarte):
             elif existant:
                 self.fen.reglages.remove("dossier_notes")
                 memoire_obsidian.regler_dossier(None)
+        modele = self.modele_selectionne() if hasattr(self, "modele_selectionne") else None
+        if modele is not None and modeles_locaux.est_present(modele):
+            try:
+                modeles_locaux.ecrire_choix(modele.fichier)
+            except OSError:
+                pass
+            threading.Thread(target=serveur_local.appliquer_choix, daemon=True).start()
         self._marquer_vu()
         if hasattr(self, "case_ouvrir_mcp") and self.case_ouvrir_mcp.isChecked():
             QTimer.singleShot(0, self.fen.ouvrir_mcp)
@@ -881,6 +1299,11 @@ class DialogueAccueil(_DialogueCarte):
 
     def reject(self):
         # Fermer la fenêtre (croix ou Échap) vaut « Passer ».
+        if self._arret_dl is not None:
+            self._arret_dl.set()
+        if self._timer_dl.isActive():
+            self._timer_dl.stop()
+        self._dl = None
         self._marquer_vu()
         super().reject()
 
@@ -957,6 +1380,7 @@ class DialogueMcp(_DialogueCarte):
         self.label_etat.setText(
             f"{len(self.outils)} outil(s) disponible(s)." if self.outils
             else "Ce serveur ne propose aucun outil autorisé.")
+        langue.traduire_interface(self)
 
     def _proposer(self):
         serveur = self.combo_serveur.currentText()

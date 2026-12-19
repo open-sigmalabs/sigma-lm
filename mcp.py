@@ -25,9 +25,10 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from chemins import DOSSIER_APP, est_fige
 from config import VERSION
 
-DOSSIER = Path(__file__).resolve().parent
+DOSSIER = DOSSIER_APP
 CONFIG = DOSSIER / "mcp.json"
 CHEMIN_JOURNAL = DOSSIER / "mcp_journal.jsonl"
 DELAI = 10.0
@@ -188,7 +189,7 @@ class _Session:
         env = os.environ.copy()
         env.update(self.cfg.get("env") or {})
         commande = self.cfg["commande"]
-        if commande.lower() in ("python", "python3", "py"):
+        if not est_fige() and commande.lower() in ("python", "python3", "py"):
             commande = sys.executable
         try:
             self.proc = subprocess.Popen(

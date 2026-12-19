@@ -21,15 +21,18 @@ import en_fond
 import en_ligne
 import export_md
 import filtre_sensible
+import langue
 import mcp
 import modes
 import memoire_obsidian
 import messages_erreur
 import routeur_nim
 import securite
+import serveur_local
 import skills
 from config import (
     ACTIONS,
+    actions as actions_config,
     URL,
 )
 from interface import (
@@ -55,6 +58,8 @@ def modeles_disponibles():
 
 
 def commande_demarrage():
+    if getattr(sys, "frozen", False):
+        return '"%s"' % sys.executable
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     return '"%s" "%s"' % (pythonw, DOSSIER / "sigma.pyw")
 
@@ -128,6 +133,8 @@ class Reglages:
         etapes = []
         if not reg.contains("en_ligne"):
             etapes.append("Mode")
+        if not serveur_local.installe():
+            etapes.append("Modèle")
         if not securite.reveler(str(reg.value("nim_api_key", "") or "")):
             etapes.append("Clé API")
         if not reg.contains("filtre_pii"):
@@ -247,7 +254,7 @@ class Reglages:
         menu.addAction("Montrer la barre", self.montrer)
         sous_act = menu.addMenu("Actions rapides")
         arrondir(sous_act)
-        for action_id, _icone, libelle, systeme, demande in ACTIONS:
+        for action_id, _icone, libelle, systeme, demande in actions_config():
             sous_act.addAction(
                 libelle,
                 lambda _=False, aid=action_id, lib=libelle, s=systeme, d=demande:
@@ -367,6 +374,7 @@ class Reglages:
         menu.addAction("Relancer les tests de démarrage", self.afficher_diagnostics)
         menu.addSeparator()
         menu.addAction("Quitter", self.close)
+        langue.traduire_interface(menu)
         return menu
 
     def _migrer_cle(self):
@@ -409,24 +417,11 @@ class Reglages:
         en_fond.lancer(fonction, revenir, self)
 
     def afficher_statut_nim(self):
-        etat = self.quota_nim.etat()
-        cle = self.cle_nim()
-
-        def rediger(resultat):
-            ok_nim, msg_nim = resultat
-            md = (
-                "### Statut NVIDIA NIM\n\n"
-                f"- Accès API : **{'OK' if ok_nim else 'Indisponible'}** — {msg_nim}\n"
-                f"- Débit : **{etat.rpm_restant}/{etat.rpm_limite}** requêtes restantes cette minute\n"
-                "- Plafond journalier : **illimité**\n"
-                f"- Appels aujourd'hui (heure du Pacifique) : **{etat.rpd_utilise}**\n"
-            )
-            if etat.raison_blocage:
-                md += f"\n> {etat.raison_blocage}"
-            return md
-
-        self._en_fond_affiche("Statut NVIDIA NIM", "NVIDIA",
-                              lambda: routeur_nim.tester_disponibilite_nim(cle), rediger)
+        from fenetre_dialogue import DialogueStatut
+        self._dialogue_statut = DialogueStatut(self)
+        self._dialogue_statut.show()
+        self._dialogue_statut.raise_()
+        self._dialogue_statut.activateWindow()
 
     def afficher_diagnostics(self):
         cle = self.cle_nim()

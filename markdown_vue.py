@@ -1130,7 +1130,8 @@ def _charger_leaflet_local() -> tuple[str, str]:
     global _LEAFLET_CACHE
     if _LEAFLET_CACHE is not None:
         return _LEAFLET_CACHE
-    dossier = Path(__file__).resolve().parent / "assets"
+    from chemins import DOSSIER_RESSOURCES
+    dossier = DOSSIER_RESSOURCES / "assets"
     css_f, js_f = dossier / "leaflet.css", dossier / "leaflet.js"
     if css_f.exists() and js_f.exists():
         _LEAFLET_CACHE = (css_f.read_text(encoding="utf-8"), js_f.read_text(encoding="utf-8"))

@@ -3,7 +3,7 @@ import re
 
 _CAS = (
     (r"refused|refus|WinError 10061|Errno 111|Errno 61",
-     "Le serveur local ne répond pas. Lance LM Studio et démarre le serveur."),
+     "Le modèle local ne répond pas. Redémarre Sigma pour relancer llama.cpp."),
     (r"timed out|timeout|délai dépassé|delai depasse",
      "La réponse a pris trop de temps. Réessaie dans un instant."),
     (r"401|403|API key|API_KEY|UNAUTHENTICATED|PERMISSION_DENIED|Autorisation",
@@ -33,8 +33,9 @@ _CAS = (
 
 def lisible(erreur) -> str:
     """Phrase courte pour l'utilisateur ; la trace (fichiers, lignes) n'y figure pas."""
+    import langue
     texte = str(erreur or "").strip()
     for motif, phrase in _CAS:
         if re.search(motif, texte, re.I):
-            return phrase
-    return "Une erreur est survenue. Réessaie dans un instant."
+            return langue.t(phrase)
+    return langue.t("Une erreur est survenue. Réessaie dans un instant.")

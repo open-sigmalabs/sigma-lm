@@ -52,7 +52,22 @@ SYSTEM_EN_LIGNE = (
 )
 
 
+
 LIMITE_PRESSE_PAPIERS = 6000  # caracteres envoyes au petit modele
+
+
+SYSTEM_EN = (
+    "You are Sigma, a helpful assistant. You always answer in English. "
+    "You write short, simple sentences. You can use Markdown."
+)
+
+
+SYSTEM_EN_LIGNE_EN = (
+    "You are Sigma, a precise, helpful and warm assistant. You answer in English, "
+    "unless the request is written in another language. You can use Markdown "
+    "(lists, tables, code blocks). Be complete without filler, and say clearly "
+    "when you are not sure."
+)
 
 
 # actions rapides sur texte cible : (id, icone, libelle, consigne systeme, demande)
@@ -68,3 +83,35 @@ ACTIONS = (
      "anglais ; sinon, traduis-le en français. Réponds uniquement avec la traduction.",
      "Traduis ce texte :"),
 )
+
+
+ACTIONS_EN = (
+    ("resumer", "resumer", "Summarize", SYSTEM_EN,
+     "Summarize this text in a few clear points:"),
+    ("corriger", "ok", "Fix",
+     "You fix spelling and grammar without changing the language or the "
+     "meaning. You answer only with the fixed text.",
+     "Fix this text:"),
+    ("traduire", "traduire", "Translate",
+     "You are a precise translator. If the text is in English, translate it to "
+     "French; otherwise translate it to English. Answer only with the translation.",
+     "Translate this text:"),
+)
+
+
+def systeme():
+    """Consigne systeme du modele local, dans la langue de l'interface."""
+    import langue
+    return SYSTEM if langue.est_fr() else SYSTEM_EN
+
+
+def systeme_en_ligne():
+    """Consigne systeme des grands modeles, dans la langue de l'interface."""
+    import langue
+    return SYSTEM_EN_LIGNE if langue.est_fr() else SYSTEM_EN_LIGNE_EN
+
+
+def actions():
+    """Actions rapides (libelles et consignes) dans la langue de l'interface."""
+    import langue
+    return ACTIONS if langue.est_fr() else ACTIONS_EN

@@ -62,7 +62,7 @@ Please do not publish details until a fix or a mitigated version is available. T
 
 - The quality or accuracy of model answers, unless they cause a security problem.
 - Local access that already assumes an open Windows session or administrator rights.
-- Flaws in third-party services (LM Studio, NVIDIA, DuckDuckGo, Wikipedia) and dependencies. Report these to their vendors.
+- Flaws in third-party services and software (llama.cpp, LM Studio, NVIDIA, DuckDuckGo, Wikipedia) and dependencies. Report these to their vendors.
 - Data that the user chooses to send to an online model after confirmation.
 
 ## Expected Behavior

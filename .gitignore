@@ -33,6 +33,10 @@ modele_pii/
 mcp.json
 mcp_journal.jsonl
 
+# Modele local llama.cpp (gros binaires, installes par installer.ps1)
+/llama/
+/modeles/
+
 # Journaux et fichiers temporaires
 *.log
 lancement.err

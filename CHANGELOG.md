@@ -5,6 +5,46 @@ All notable changes to Sigma.
 The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 [`archive/CHANGELOG-Gemma.md`](archive/CHANGELOG-Gemma.md).
 
+## [Unreleased]
+
+### Added
+
+- Local model without LM Studio: `installer.ps1` downloads llama.cpp (`llama-server.exe`, CPU
+  build, pinned release `b13523`, SHA-256 verified) into `llama\` and the chosen GGUF model
+  (SHA-256 verified) into `modeles\`.
+- Model choice at install: the installer proposes `gemma-3-1b-it` Q4_K_M (about 800 MB,
+  recommended), `Qwen3-1.7B` Q4_K_M (about 1.1 GB), `gemma-3-4b-it` Q4_K_M (about 2.5 GB) and
+  `Qwen3-4B` Q4_K_M (about 2.5 GB). The default is the model already chosen, or
+  `gemma-3-1b-it`. The choice is saved in `modeles\choisi.txt`. New installer option
+  `-Model <number or name>` to choose without the prompt, and `-SkipModel` to skip the
+  downloads.
+- `serveur_local.py`: starts `llama-server.exe` at Sigma launch (in the background) and does
+  not stop it when Sigma exits, so it stays ready for the next launch. If a local server
+  already answers at `http://127.0.0.1:1234`, Sigma uses it and starts nothing.
+  `python ia.py "question"` uses the same helper. The server alias is the GGUF file name.
+  llama-server runs with a 4096-token context and the thinking mode off
+  (`--reasoning-budget 0`), so Qwen3 models answer directly.
+
+- Interface language setting: French (default) or English, in Réglages → Système and on the first guided setup page (stored in QSettings key `langue`). `langue.py` translates the main window, menus, dialogs, guided setup, status/error messages and model instructions (`config.systeme()`, `config.systeme_en_ligne()`, `config.actions()`). Changing the language restarts Sigma.
+- Single-file executable for Windows: `build_exe.ps1` runs PyInstaller and writes `dist\Sigma.exe` (about 270 MB), with Python, PySide6 and the dependencies inside. Users do not need Python installed. `chemins.py` separates bundled resources (`_MEIPASS`) from writable data next to the exe (`Memoire\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`, logs). In frozen mode: calculations use `Sigma.exe --calcul-serveur` as a child process, launch-at-startup points to the exe, and automatic update installation is replaced by a message to download the new exe.
+- Guided setup: new "Modèle" step, shown only when no local model is installed. It lists the four models (gemma-3-1b-it recommended), shows the installed state, downloads the chosen model with a progress bar and SHA-256 check, saves it in `modeles/choisi.txt`, and restarts Sigma's own llama-server when the model changes. Navigation is blocked during the download; closing the window cancels it. `modeles_locaux.py` holds the catalogue and the download.
+- Modern "Quota & statut NVIDIA" card (`DialogueStatut`): status pill (Accès OK / Indisponible / Vérification), API message, two gauge cards (requests left this minute with a progress bar, calls today with the unlimited daily cap), an alert banner when quota blocks, the online model names, and an Actualiser button. The old markdown summary in the bar is replaced by this card. Light and dark themes supported.
+
+### Changed
+
+- The installer no longer tells the user to start LM Studio. If llama.cpp or the model
+  cannot be downloaded, the installation still completes and Sigma falls back to a local
+  server already running at `http://127.0.0.1:1234`.
+- The "local server does not answer" error message now mentions llama.cpp.
+- `llama/` and `modeles/` are git-ignored.
+
+### Limits
+
+- Notes vector search still needs an embedding model served at `/v1/embeddings`; without
+  it, notes search uses keywords.
+- The auto-start of llama-server was tested with the CPU build. The alternative model
+  downloads use the same verified mechanism; only `gemma-3-1b-it` was run in tests.
+
 ## [0.0.2] — 2026-12-19
 
 Three-way routing and local pseudonymisation before any online send. This is the work

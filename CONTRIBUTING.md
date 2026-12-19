@@ -20,7 +20,7 @@ Open an issue and include:
 
 - the Sigma version (shown in the window title and in `config.py`);
 - the Windows version and the Python version;
-- the model and the LM Studio version, if the problem is with the local model;
+- the local model files (`llama/`, `modeles/`) and the llama.cpp version, if the problem is with the local model;
 - the steps to reproduce the problem;
 - the expected result and the actual result;
 - a screenshot or the error message, if possible.
@@ -40,8 +40,9 @@ Small typo fixes can go directly in a pull request without an issue.
 
 ## Development setup
 
-Requirements: Windows 10 or 11, Python 3.12, Git, and LM Studio with the
-`gemma-3-1b-it` model.
+Requirements: Windows 10 or 11, Python 3.12, and Git. The installer asks which
+GGUF model to download (`gemma-3-1b-it` is recommended by default) and downloads
+llama.cpp, so no separate app is needed.
 
 Option A, automatic:
 
@@ -49,8 +50,8 @@ Option A, automatic:
 powershell -ExecutionPolicy Bypass -File .\installer.ps1
 ```
 
-It creates `.venv`, installs the dependencies, checks the imports, and puts a
-**Sigma** shortcut on the Desktop.
+It creates `.venv`, installs the dependencies, checks the imports, downloads
+llama.cpp and the local model, and puts a **Sigma** shortcut on the Desktop.
 
 Option B, manual:
 
@@ -66,7 +67,16 @@ The optional personal data filter model is installed with:
 .venv\Scripts\python.exe installer_filtre.py
 ```
 
-The tests do not need LM Studio or an API key.
+The tests do not need the local model or an API key.
+
+To build the single-file executable (Python inside, no install needed):
+
+```powershell
+.\build_exe.ps1
+```
+
+It writes `dist\Sigma.exe` (about 270 MB). Data (`Memoire\`, `modeles\`, `llama\`,
+`.env`, `mcp.json`) stays next to the exe.
 
 ## Run the checks
 

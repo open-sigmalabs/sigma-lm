@@ -15,7 +15,9 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-DOSSIER = Path(__file__).resolve().parent / "skills"
+from chemins import DOSSIER_APP
+
+DOSSIER = DOSSIER_APP / "skills"
 FICHIER_MAX = 20_000     # octets lus au plus
 CONSIGNE_MAX = 2_000     # caracteres : une skill est une fiche, pas un document
 _NOM_FICHIER = re.compile(r"^[\w\-]{1,40}\.md$", re.UNICODE)

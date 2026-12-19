@@ -13,7 +13,9 @@ import os
 import threading
 from pathlib import Path
 
-DOSSIER = Path(__file__).resolve().parent
+from chemins import DOSSIER_APP
+
+DOSSIER = DOSSIER_APP
 DOSSIER_MODELE = DOSSIER / "modele_pii"
 FICHIER_ONNX = "onnx/model_int8.onnx"
 FICHIERS_REQUIS = ("config.json", "tokenizer.json", FICHIER_ONNX)

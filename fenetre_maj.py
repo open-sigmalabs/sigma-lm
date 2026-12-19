@@ -4,6 +4,7 @@ import time
 import en_fond
 import mise_a_jour
 import securite
+from chemins import est_fige
 from config import DEPOT_GITHUB, VERSION
 from interface import DOSSIER, DOUX
 
@@ -19,6 +20,13 @@ class MiseAJour:
             self.verifier_maj(manuel=False)
 
     def verifier_maj(self, manuel=True):
+        if est_fige():
+            if manuel and not self.busy:
+                self.afficher(
+                    "### Mise à jour\n\nLa mise à jour ne s'installe pas toute seule "
+                    "pour la version `.exe`. Télécharge la nouvelle version sur le "
+                    "dépôt GitHub.", DOUX, statut="Mise à jour")
+            return
         if manuel and self.busy:
             return
         if manuel:

@@ -2,7 +2,8 @@ import json
 import sys
 import urllib.request
 
-from config import MODEL, URL
+import serveur_local
+from config import MODEL, URL, systeme as systeme_config
 
 SYSTEM = (
     "Tu reponds toujours en francais, meme si le message est en anglais. "
@@ -14,7 +15,7 @@ def ask(question):
     body = json.dumps({
         "model": MODEL,
         "messages": [
-            {"role": "system", "content": SYSTEM},
+            {"role": "system", "content": systeme_config()},
             {"role": "user", "content": question},
         ],
         "max_tokens": 500,
@@ -32,11 +33,14 @@ def main():
     if not question:
         print('Usage : ia "ta question"')
         sys.exit(2)
+    if not serveur_local.demarrer():
+        print("Erreur : le modele local ne repond pas (%s)." % URL)
+        print("Relance installer.ps1 pour installer llama.cpp et le modele %s." % MODEL)
+        sys.exit(1)
     try:
         print(ask(question))
     except Exception as e:
         print("Erreur : le serveur local ne repond pas (%s)." % URL)
-        print("Lance LM Studio avec le modele %s, ou : lms server start" % MODEL)
         print("Detail :", e)
         sys.exit(1)
 

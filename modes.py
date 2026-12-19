@@ -34,7 +34,9 @@ ETAPES_DEFAUT = 5
 ETAPES_MIN, ETAPES_MAX = 1, 10
 DELAI_AGENT = 120.0  # secondes, pour toute la boucle
 
-CHEMIN_JOURNAL = Path(__file__).resolve().parent / "mode_journal.jsonl"
+from chemins import DOSSIER_APP
+
+CHEMIN_JOURNAL = DOSSIER_APP / "mode_journal.jsonl"
 
 
 def valider(valeur) -> str:

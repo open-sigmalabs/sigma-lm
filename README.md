@@ -5,7 +5,7 @@
 <h1 align="center">Sigma</h1>
 
 <p align="center">
-<b>A local-first personal AI assistant for Windows, powered by LM Studio, with exact symbolic math via SymPy.</b>
+<b>A local-first personal AI assistant for Windows, powered by llama.cpp, with exact symbolic math via SymPy.</b>
 <br><br>
 <a href="https://github.com/open-sigmalabs/sigma-lm/releases/latest"><img src="assets/badges/version.svg" alt="Latest release: v0.0.2"></a>
 <a href="https://github.com/open-sigmalabs/sigma-lm/actions/workflows/ci.yml"><img src="assets/badges/ci.svg" alt="CI: passing"></a>
@@ -50,7 +50,7 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 | Area | Summary |
 |---|---|
 | **Interface** | Floating bar toggled with `Ctrl+Alt+G`, system tray icon, single instance. |
-| **Local model** | `gemma-3-1b-it` served by LM Studio at `http://127.0.0.1:1234`. |
+| **Local model** | GGUF model of your choice, served by llama.cpp (`llama-server.exe`). `gemma-3-1b-it` (Q4_K_M) is recommended. Sigma starts the server itself at `http://127.0.0.1:1234` and keeps it running. |
 | **Online models** | NVIDIA Nemotron Ultra 550B for online text (pseudonymised first), Nemotron VL for images. Optional, consent-gated. |
 | **Mathematics** | Exact results computed by SymPy in a separate process (15 s timeout). |
 | **Privacy** | Sensitive values are replaced by tokens on your machine before any online send; the real values come back locally. Hybrid PII filter (regex + optional local ONNX model). |
@@ -59,7 +59,7 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 
 ## Features
 
-- **Local inference.** Greetings, simple requests, offline use, *Never* mode, `/local`, and any request that is too sensitive to mask are answered on-device.
+- **Local inference.** Greetings, simple requests, offline use, *Never* mode, `/local`, and any request that is too sensitive to mask are answered on-device by llama.cpp.
 - **Local pseudonymisation.** Before an online send, names, emails, phones, IBANs, addresses, dates, paths, secrets and amounts tied to a person become tokens such as `[PERSONNE_1]`. The model answers with tokens; Sigma puts the real values back on screen. The token table exists only in memory and is wiped after each answer.
 - **Exact math.** Arithmetic, factorization, algebra, matrices, statistics, integrals, derivatives, limits, sequences, and equation systems are solved by SymPy. Results are never guessed by a model.
 - **Answer verification.** Every equality `a op b = c` cited in a free-form answer is recomputed, and errors are flagged and corrected on screen.
@@ -72,7 +72,7 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 - **Coding mode.** Read and write files inside a user-selected folder, with diffs, confirmation, and backups in `.sauvegarde_coding/`. No command execution, no deletion.
 - **Learning mode.** `/lecon` proposes a lesson that is saved only after your validation, in `Memoire/apprentissage/`.
 - **Web search.** DuckDuckGo with Wikipedia fallback. Results are dated, sourced, and treated as untrusted data. Context levels (Small, Medium, High) control how many results and pages are used.
-- **Local notes and memory.** Markdown notes, vector search, and context recovery at startup.
+- **Local notes and memory.** Markdown notes, keyword search, optional vector search when a local embedding server runs, and context recovery at startup.
 - **Secure key storage.** The NVIDIA API key is wrapped with a post-quantum envelope: ML-KEM-1024 (FIPS 203), HKDF-SHA256, and AES-256-GCM, with the ML-KEM key sealed by DPAPI.
 - **Enterprise policy (optional).** `C:\ProgramData\Sigma\entreprise.json` (template: `entreprise.exemple.json`) can enforce the mode, disable online calls, fix the coding folder, restrict MCP, and lock options.
 
@@ -94,7 +94,7 @@ To report a vulnerability, **do not open a public issue**. Use the private advis
 
 - Windows 10 or 11
 - Python 3.12 (tested with 3.12.10)
-- [LM Studio](https://lmstudio.ai/) with the `gemma-3-1b-it` model, local server running at `http://127.0.0.1:1234`
+- The installer downloads llama.cpp (`llama-server.exe`, CPU build, SHA-256 verified) and the GGUF model you choose (SHA-256 verified). No separate application is needed.
 - *(Optional)* An NVIDIA API key for remote models and vision
 
 ## Installation
@@ -107,11 +107,34 @@ Open **PowerShell** (Start menu, type `PowerShell`), paste this command, and pre
 irm https://raw.githubusercontent.com/open-sigmalabs/sigma-lm/main/installer.ps1 | iex
 ```
 
-The command downloads the repository into `%LOCALAPPDATA%\Sigma`, runs `installer.ps1`, checks Python 3.12, creates a `.venv` environment (and recreates it if it uses another Python version), installs the dependencies, checks the imports, places a **Sigma** shortcut on the Desktop, and writes `installation.log`. At the end, it offers to open Sigma.
+The command downloads the repository into `%LOCALAPPDATA%\Sigma`, runs `installer.ps1`, checks Python 3.12, creates a `.venv` environment (and recreates it if it uses another Python version), installs the dependencies, checks the imports, asks which local model to download, downloads llama.cpp into `llama\` and the chosen model into `modeles\`, places a **Sigma** shortcut on the Desktop, and writes `installation.log`. At the end, it offers to open Sigma. Sigma starts the local model at launch and keeps it running after exit.
+
+The installer proposes four models. Enter a number or press Enter for the default (the model already chosen, or `gemma-3-1b-it`):
+
+| # | Model | Size | Notes |
+|---|---|---|---|
+| 1 | `gemma-3-1b-it` Q4_K_M | about 800 MB | Recommended, fast on CPU |
+| 2 | `Qwen3-1.7B` Q4_K_M | about 1.1 GB | Better answers, still light |
+| 3 | `gemma-3-4b-it` Q4_K_M | about 2.5 GB | Stronger, needs more RAM |
+| 4 | `Qwen3-4B` Q4_K_M | about 2.5 GB | Stronger, needs more RAM |
+
+The choice is saved in `modeles\choisi.txt`. To choose without the prompt, pass `-Model 2` or `-Model qwen3-1.7b`.
 
 You can also run `installer.ps1` inside a local clone: it then installs in the clone folder.
 
-> `installer.ps1` assumes that Python 3.12 and LM Studio are already installed.
+> `installer.ps1` assumes that Python 3.12 is already installed. If llama.cpp or the model cannot be downloaded, the installation still completes: Sigma then uses a local server already running at `http://127.0.0.1:1234` (for example LM Studio). Use `-SkipModel` to skip both downloads.
+
+### Executable (no Python needed)
+
+```powershell
+.\build_exe.ps1
+```
+
+This builds `dist\Sigma.exe` with PyInstaller: one Windows executable with Python, PySide6 and the dependencies inside (about 270 MB). Users do not need Python, Git, or a `.venv`.
+
+Data stays next to `Sigma.exe`: `Memoire\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. llama.cpp and the GGUF model are not inside the exe: the guided setup downloads the model, and `llama\llama-server.exe` comes from `installer.ps1` or from the llama.cpp release.
+
+The executable does not install automatic updates itself: when a new version is out, download the new exe from GitHub.
 
 ### Manual
 
@@ -144,7 +167,7 @@ pythonw sigma.pyw
 - Only one instance runs at a time. Launching again brings the existing window to the foreground.
 - To start with Windows, go to **Menu → System → "Launch at Windows startup"**.
 - Settings: **Menu → Settings…**, or type `?` in an empty input field to show shortcut help.
-- On first launch, a five-step guided setup helps you choose local or online mode, the NVIDIA key (optional), the filter, the notes folder, and MCP. Existing settings are never requested again. Use **"Review guided setup…"** to reopen it.
+- On first launch, a guided setup helps you choose local or online mode, the local model to download (when no model is installed yet: the same four choices as the installer, with a progress bar and SHA-256 check), the NVIDIA key (optional), the filter, the notes folder, and MCP. Existing settings are never requested again. Use **"Review guided setup…"** to reopen it. When the chosen model changes, Sigma restarts its own llama-server with the new model; another server (LM Studio) is left alone.
 
 ## Usage
 
@@ -208,6 +231,9 @@ Requests are routed in the following order:
 | `entreprise.py`, `entreprise.exemple.json` | Enterprise policy loading and validation |
 | `securite.py` | Post-quantum key envelope and block neutralization |
 | `memoire_obsidian.py` | Markdown notes, vectors, context recovery |
+| `serveur_local.py`, `modeles_locaux.py` | Local model management: starts `llama-server.exe` (`llama/`, `modeles/`, `modeles/choisi.txt`), keeps it running after Sigma exits, downloads a model from the guided setup (SHA-256 verified) |
+| `chemins.py`, `build_exe.ps1` | Resource and data folders (source and frozen exe); PyInstaller build of `dist\Sigma.exe` |
+| `langue.py` | Interface language: French (default) or English. Setting in Réglages → Système or in the first setup page; the value is stored in QSettings key `langue`; changing it restarts Sigma. Translates widgets, menus, dialogs, status messages and model instructions |
 | `web.py`, `cartes.py`, `outils.py`, `apps_controle.py`, `problemes_texte.py` | Web search and deterministic local tools |
 | `formules.py`, `markdown_vue.py`, `racines.py` | Formula rendering (QPainter), Markdown rendering, n-th root display |
 | `demarrage.py`, `verif_windows.py` | Startup splash and Windows checks |
@@ -225,7 +251,7 @@ py -3.12 -m unittest tests_assistant
 
 The suite contains 281 tests (4 skipped outside Windows). It covers solvers, n-th roots, security, the PII filter (regex and simulated or real model), local and simulated remote MCP, guided setup, document extraction and limits, skills and lessons, modes, coding path confinement, the bounded agent, enterprise policy, routing, quota, vision, web search, context levels, history, startup, offscreen rendering, and updates.
 
-The `.github/workflows/ci.yml` workflow compiles all files and runs the suite on `windows-latest` on every push to `main` and on every pull request.
+The `.github/workflows/ci.yml` workflow compiles all files and runs the suite on `windows-latest` on every push to `main` and on every pull request. The file `sigma.pyw` runs as a script, and `build_exe.ps1` builds the single-file executable in `dist\Sigma.exe`.
 
 `tests_corpus.tsv` lists sample sentences and the expected tool. When a sentence is misrouted, add it to the corpus before fixing the routing.
 
@@ -249,7 +275,9 @@ To publish a release, create a tag (for example `v0.0.2`) higher than `VERSION`,
 - The id of the 550B model comes from the NVIDIA API reference and was not checked against `/v1/models`; it can be changed with `SIGMA_MODELE_550B`. The 550B model and real NVIDIA calls are not covered by the test suite.
 - The local model (1 billion parameters) has limited general knowledge. It is best suited to math, code, and well-scoped tasks.
 - Vision requires NVIDIA and is unavailable offline, because the local model does not process images.
-- Documents: only text is extracted. There is no OCR, so scanned PDFs are rejected as empty. Images, formatting, and Word footnotes are ignored. Only one attachment (document or image) can be sent at a time. The local model may not read a full 20,000-character text depending on the context size set in LM Studio.
+- Documents: only text is extracted. There is no OCR, so scanned PDFs are rejected as empty. Images, formatting, and Word footnotes are ignored. Only one attachment (document or image) can be sent at a time. The local model may not read a full 20,000-character text: `llama-server` runs with a 4096-token context.
+- Vector search in notes needs an embedding model served at `http://127.0.0.1:1234/v1/embeddings` (for example LM Studio with `text-embedding-nomic-embed-text-v1.5`). Without it, notes search uses keywords only.
+- The bundled llama-server runs with a 4096-token context and with the thinking mode off (`--reasoning-budget 0`), so models such as Qwen3 answer directly and fit Sigma's display. Larger models need more RAM and are slower on CPU.
 - Skills: one active skill at a time, applied to the next question only. They guide style and are not tools.
 - Modes: the agent uses the small local model, which follows tool formats poorly. It may answer without a tool or use the wrong format. The loop remains bounded. Coding mode writes only the last code block of a response, one file at a time.
 - The enterprise file's permission check relies on `icacls` and has not been tested on a real Windows machine in the test suite.
@@ -290,6 +318,7 @@ Third-party components:
 - `fonts/`: bundled font under its own OFL license (see `OFL.txt`). The OFL applies to the font, not to the code.
 - `assets/leaflet.*`: Leaflet, BSD-2-Clause.
 - `piily_onnx.py`: module for the `Jwuthrich/piily-small` model, Apache-2.0 (see [LICENSE-PIILY.txt](LICENSE-PIILY.txt)). The model is not versioned in this repository.
+- `llama.cpp` (`llama-server.exe`, MIT) and the `gemma-3-1b-it` GGUF model (Gemma Terms of Use) are downloaded by `installer.ps1`. They are not versioned in this repository.
 - Dependencies: PySide6 (LGPL), SymPy (BSD), cryptography (Apache-2.0 / BSD), numpy (BSD), psutil (BSD), Pygments (BSD), ddgs (MIT), onnxruntime (MIT), tokenizers (Apache-2.0).
 
 ## Disclaimer
