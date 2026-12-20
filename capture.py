@@ -29,7 +29,7 @@ class Selection(QWidget):
         p.fillRect(self.rect(), QColor(0, 0, 0, 110))
         if not self.zone.isEmpty():
             p.drawPixmap(self.zone, self.image, self._en_pixels(self.zone))
-            p.setPen(QPen(QColor("#3186ff"), 2))
+            p.setPen(QPen(QColor("#3a6fd8"), 2))
             p.drawRect(self.zone)
         p.setPen(QColor("white"))
         p.drawText(self.rect().adjusted(0, 24, 0, 0), Qt.AlignHCenter | Qt.AlignTop,

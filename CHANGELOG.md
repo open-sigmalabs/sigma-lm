@@ -5,7 +5,7 @@ All notable changes to Sigma.
 The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 [`archive/CHANGELOG-Gemma.md`](archive/CHANGELOG-Gemma.md).
 
-## [0.0.4-beta] — 2026-12-20
+## [0.0.4] — 2026-12-20
 
 ### Added
 
@@ -21,7 +21,7 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 - System prompts (local and online, French and English): Sigma now states its name explicitly and says it must never claim to be Gemma, Google or another model.
 - Guided setup: the Privacy step now offers installing the small PII model (piily-small, about 107 MB) with the animated Google-style progress bar, progress in MB, cancellation on close and SHA-256 check (`installer_filtre.installer` takes `progres` and `arret`).
 - Model download on demand in the guided setup: Sigma bundles no AI model. The user chooses the model, then clicks "Install this model"; the file is downloaded and checked (SHA-256). The download uses a new Google-style animated bar (`barre_telechargement.py`): rounded card, four-color spinner, gradient bar with moving highlight and percentage.
-- Ergonomics: shortcuts `Ctrl+.` (stop) and `Ctrl+Shift+R` (try again), buttons "Copy" (was "Copy the answer") and "Try again" with tooltips, clear translated message with a download link when no local model is installed.
+- Ergonomics: shortcuts `Ctrl+.` (stop) and `Ctrl+Shift+R` (try again), buttons "Copy the answer" and "Try again" with tooltips, clear translated message with a download link when no local model is installed.
 
 ### Changed
 
@@ -30,6 +30,8 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 - The installer no longer downloads a local model. It installs llama.cpp only; at first launch Sigma asks which model the user wants and downloads it. `-Model` still downloads a chosen model during installation.
 
 - Lighter `Sigma.exe` and faster start (about 270 MB to 98 MB): the map block uses a lightweight static image instead of QtWebEngine. `carte_statique.py` looks up the place on OpenStreetMap Nominatim, downloads Esri tiles and assembles them into a native PNG card (`bloc_carte.py`) with markers, an itinerary line and a Plan/Satellite switch; a click opens Google Maps in the browser. No web engine is bundled. `build_exe.ps1` excludes QtWebEngine and the other unused PySide6 modules, and `build_hooks\` keeps only the English and French Qt translations. The unused Leaflet files are removed from `assets/`.
+- Cleaner design: Segoe UI everywhere (Google Sans is no longer loaded; `fonts/GoogleSans*.ttf` are now unused), one soft-blue accent (`#3a6fd8`), near-white page, white cards with a thin border, outline buttons with one filled primary, visible keyboard focus rings, tooltips, accessible names, uniform quick-action chips and a Réglages sidebar with simple line icons (`icones.py`). Light and dark themes share the same palette map. Behaviour is unchanged.
+- Tests: `TestDesign` and `TestThemesEnFenetre` (font, contrast, single accent, chip sizes, sidebar, FR/EN × light/dark rendering). Two existing tests now release their map widgets explicitly to avoid a Qt crash in the full run; no test was removed or weakened.
 - Default interface language is now English. French stays available in Réglages → Système and on the first guided setup page; an already saved choice is kept.
 - README: the top of the file presents the two install ways, the standalone `Sigma.exe` executable or the command-line installer.
 

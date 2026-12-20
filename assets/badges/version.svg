@@ -6,5 +6,5 @@
     <circle cx="6.5" cy="6.5" r="1.1" fill="#a8c7fa" stroke="none" />
   </g>
   <text x="32" y="20.2" font-family="ui-sans-serif, &#39;Google Sans&#39;, Roboto, &#39;Segoe UI&#39;, sans-serif" font-size="10.5" font-weight="600" letter-spacing="0.06em" fill="#9aa0a6">VERSION</text>
-  <text x="95" y="20.5" font-family="ui-sans-serif, &#39;Google Sans&#39;, Roboto, &#39;Segoe UI&#39;, sans-serif" font-size="12" font-weight="600" fill="#e8eaed">v0.0.4-beta</text>
+  <text x="95" y="20.5" font-family="ui-sans-serif, &#39;Google Sans&#39;, Roboto, &#39;Segoe UI&#39;, sans-serif" font-size="12" font-weight="600" fill="#e8eaed">v0.0.4</text>
 </svg>

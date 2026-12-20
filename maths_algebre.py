@@ -318,7 +318,7 @@ def _resoudre_equation(question: str) -> str | None:
         # Trace si 2 variables x et y
         if set(vars_triees) == {_SYM_X, _SYM_Y} and len(eqs) == 2:
             courbes = []
-            couleurs = ("#3186ff", "#ff6d00")
+            couleurs = ("#3a6fd8", "#ff6d00")
             for idx, eq in enumerate(eqs):
                 try:
                     ys = sp.solve(eq, _SYM_Y)
@@ -510,7 +510,7 @@ def _resoudre_equation(question: str) -> str | None:
     pts = [{"x": r, "y": 0.0, "label": _fmt_num(r, 2)} for r in reelles[:8]]
     spec = _spec_courbes(
         f"f({var}) = {_fmt_sympy(diff)} = 0",
-        [(f"f({var})", diff, "#3186ff", False)],
+        [(f"f({var})", diff, "#3a6fd8", False)],
         xmin,
         xmax,
         points_remarquables=pts,

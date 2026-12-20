@@ -15,7 +15,7 @@ import re
 import unittest
 from unittest.mock import patch
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QEvent, QTimer
 from pathlib import Path
 from unittest import mock
 
@@ -900,6 +900,12 @@ class TestDemarrageEtUI(unittest.TestCase):
             self.assertEqual(appels[-1][1], True)
             self.assertFalse(carte_w.grab().isNull())
             self.assertNotIn("QtWebEngine", " ".join(sorted(sys.modules)))
+            # le widget est detruit ici, pas plus tard par le ramasse-miettes pendant une autre
+            # boucle d'evenements (sinon un evenement poste vise un objet deja libere)
+            carte_w.hide()
+            carte_w.deleteLater()
+            app.sendPostedEvents(None, QEvent.DeferredDelete)
+            app.processEvents()
 
         # Image native reelle (geocodage et tuiles simules, aucun reseau).
         with mock.patch.object(carte_statique, "geocoder", return_value=(48.8566, 2.3522)), \
@@ -1070,6 +1076,11 @@ class TestRendu(unittest.TestCase):
             self.assertIn("injoignable", carte.erreur)
             self.assertTrue(carte.image.isNull())
             self.assertFalse(carte.grab().isNull())
+            # detruit ici, pas pendant une autre boucle d'evenements (voir l'autre test de carte)
+            carte.hide()
+            carte.deleteLater()
+            app.sendPostedEvents(None, QEvent.DeferredDelete)
+            app.processEvents()
 
 
 class TestCorrectifs(unittest.TestCase):

@@ -946,6 +946,8 @@ _EN.update({
     "Copier la réponse": "Copy the answer",
     "Copier la réponse  (Ctrl+Maj+C)": "Copy the answer  (Ctrl+Shift+C)",
     "Copier  (Ctrl+Maj+C)": "Copy  (Ctrl+Shift+C)",
+    "Copier la réponse": "Copy the answer",
+    "Copier la réponse  (Ctrl+Maj+C)": "Copy the answer  (Ctrl+Shift+C)",
     "Installer ce modèle": "Install this model",
     "Téléchargement en cours : réception des données…":
         "Download in progress: receiving data…",

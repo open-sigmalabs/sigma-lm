@@ -15,7 +15,7 @@ import en_fond
 from theme import c
 
 TEXTE = c("#1f1f1f")
-DOUX = c("#747775")
+DOUX = c("#686b6e")
 CODE_ENTETE = c("#e9effb")
 CODE_CORPS = c("#f3f7fd")
 CODE_BORD = c("#dfe6f5")

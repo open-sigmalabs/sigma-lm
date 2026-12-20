@@ -38,11 +38,13 @@ _NUIT = {
     "#f3f7fd": "#18191b", "#e9effb": "#282a2d", "#dfe6f5": "#3a3d40",
     "#dde3ee": "#45484c", "#f7f9fd": "#303235", "#eef2fa": "#3a3d40",
     "#f1f4f9": "#303236", "#d5d9de": "#4a4d51", "#b9bfc6": "#5f6368",
-    "#c9d4e6": "#4a4d51", "#d3e3fd": "#1f4272",
+    "#c9d4e6": "#4a4d51", "#e4ecfb": "#1f4272",
+    # fond de page quasi blanc, accent bleu doux unique (clair -> sombre)
+    "#f8f9fb": "#17181a", "#3a6fd8": "#7aa7f2", "#2f5fc0": "#9dbcf5", "#a9bfe9": "#34496f",
     # textes
-    "#1f1f1f": "#e8eaed", "#747775": "#9aa0a6", "#3c4043": "#e3e3e3",
+    "#1f1f1f": "#e8eaed", "#686b6e": "#9aa0a6", "#3c4043": "#e3e3e3",
     "#444746": "#c4c7c5", "#a8adb4": "#6f7378", "#b3261e": "#f2b8b5",
-    "#0b57d0": "#8ab4f8",
+    "#1f4fb4": "#8ab4f8",
     # pastilles d'etat
     "#146c2e": "#81c995", "#e6f4ea": "#1f3a26",
     "#8a5a00": "#fdd663", "#fef3d9": "#443a1f",

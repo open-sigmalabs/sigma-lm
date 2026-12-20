@@ -22,7 +22,8 @@ def lancer(fonction, rappel, parent: QObject | None = None) -> QTimer:
     def verifier():
         if boite:
             guetteur.stop()
-            guetteur.deleteLater()
+            # Pas de deleteLater : si le parent est detruit avant le traitement
+            # de l'evenement differe, Qt plante au prochain event loop.
             rappel(*boite[0])
 
     guetteur.timeout.connect(verifier)

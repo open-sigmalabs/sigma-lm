@@ -7,7 +7,7 @@
 <p align="center">
 <b>A local-first personal AI assistant for Windows, powered by llama.cpp, with exact symbolic math via SymPy.</b>
 <br><br>
-<a href="https://github.com/open-sigmalabs/sigma-lm/releases/latest"><img src="assets/badges/version.svg" alt="Latest release: v0.0.4-beta"></a>
+<a href="https://github.com/open-sigmalabs/sigma-lm/releases/latest"><img src="assets/badges/version.svg" alt="Latest release: v0.0.4"></a>
 <a href="https://github.com/open-sigmalabs/sigma-lm/actions/workflows/ci.yml"><img src="assets/badges/ci.svg" alt="CI: passing"></a>
 <img src="assets/badges/windows.svg" alt="Windows 10 and 11">
 <img src="assets/badges/python.svg" alt="Python 3.12">

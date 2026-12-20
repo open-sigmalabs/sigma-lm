@@ -283,6 +283,9 @@ class TestRepliAuDemarrage(unittest.TestCase):
             fen.verifier_donnees()
             self.assertIn("mode", fen.reglages.allKeys())
             fen.close()
+            # detruit ici : un evenement poste ne doit pas viser la fenetre pendant un autre test
+            fen.deleteLater()
+            self.app.sendPostedEvents(None, 16)   # QEvent.DeferredDelete
 
 
 class TestMigration(unittest.TestCase):
@@ -468,7 +471,7 @@ class TestErgonomie004(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fen = self.fenetre(tmp)
             try:
-                self.assertEqual(fen.b_copier.text(), "Copier")
+                self.assertEqual(fen.b_copier.text(), "Copier la réponse")
                 self.assertEqual(fen.b_refaire.text(), "Réessayer")
             finally:
                 fen.close()
@@ -496,6 +499,207 @@ class TestErgonomie004(unittest.TestCase):
                 self.assertEqual(str(fen.reglages.value("theme", "systeme")), "systeme")
             finally:
                 fen.close()
+
+
+def _luminance(hexa):
+    r, g, b = (int(hexa.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    f = lambda v: v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+
+def _contraste(a, b):
+    la, lb = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+class TestDesign(unittest.TestCase):
+    """Design epure (0.0.4) : police, couleurs lisibles, barre laterale, puces, noms accessibles."""
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        from tests_assistant import charger_sigma_module
+        cls.app = QApplication.instance() or QApplication([])
+        cls.sigma_mod = charger_sigma_module()
+
+    def tearDown(self):
+        langue.choisir("fr")
+
+    def test_police_segoe_ui_et_rien_de_google(self):
+        import demarrage
+        import interface
+        self.assertEqual(interface.POLICE, "Segoe UI")
+        self.assertEqual(demarrage.POLICE, "Segoe UI")
+        for fichier in ("interface.py", "demarrage.py", "fenetre_dialogue.py", "markdown_vue.py"):
+            self.assertNotIn("Google Sans", (_ICI / fichier).read_text(encoding="utf-8"), fichier)
+
+    def test_contrastes_au_moins_4_5_clair_et_sombre(self):
+        import theme
+        paires_claires = [("#3a6fd8", "#ffffff"), ("#1f4fb4", "#e4ecfb"), ("#1f4fb4", "#ffffff"),
+                          ("#686b6e", "#ffffff"), ("#686b6e", "#f8f9fb"), ("#1f1f1f", "#f8f9fb"),
+                          ("#444746", "#ffffff")]
+        for texte, fond in paires_claires:
+            self.assertGreaterEqual(_contraste(texte, fond), 4.5, (texte, fond))
+        for texte, fond in paires_claires:   # memes paires, theme sombre
+            clair = theme._NUIT.get(texte, texte)
+            sombre = theme._NUIT.get(fond, fond)
+            if texte == "#3a6fd8":           # bouton plein : texte « blanc » = fond sombre
+                clair, sombre = theme._NUIT["#ffffff"], theme._NUIT["#3a6fd8"]
+            self.assertGreaterEqual(_contraste(clair, sombre), 4.5, (texte, fond, clair, sombre))
+
+    def test_un_seul_accent_bleu(self):
+        import interface
+        import theme
+        attendu = theme._NUIT["#3a6fd8"] if theme.SOMBRE else "#3a6fd8"
+        self.assertEqual(interface.BLEU.lower(), attendu)
+        for fichier in ("interface.py", "fenetre_dialogue.py", "demarrage.py", "sigma.pyw"):
+            texte = (_ICI / fichier).read_text(encoding="utf-8").lower()
+            for ancien in ("#3186ff", "#1a6fe8", "#0b57d0", "#a8c7fa"):
+                self.assertNotIn(ancien, texte, (fichier, ancien))
+
+    def test_barre_laterale_icones_texte_et_page_active(self):
+        import fenetre_dialogue
+        from tests_assistant import _Isole
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            dlg = fenetre_dialogue.DialogueReglages(fen)
+            try:
+                dlg.show()
+                barre = dlg.barre_laterale
+                self.assertEqual(barre.count(), dlg.onglets.count())
+                self.assertFalse(dlg.onglets.tabBar().isVisible())
+                for i in range(barre.count()):
+                    self.assertEqual(barre.item(i).text(), dlg.onglets.tabText(i))
+                    self.assertFalse(barre.item(i).icon().isNull())
+                    self.assertTrue(barre.item(i).toolTip())
+                barre.setCurrentRow(2)
+                self.assertEqual(dlg.onglets.currentIndex(), 2)
+                self.assertTrue(barre.accessibleName())
+            finally:
+                dlg.close()
+                fen.close()
+
+    def test_barre_laterale_traduite(self):
+        import fenetre_dialogue
+        from tests_assistant import _Isole
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            langue.choisir("en")
+            dlg = fenetre_dialogue.DialogueReglages(fen)
+            try:
+                dlg.show()
+                self.assertEqual([dlg.barre_laterale.item(i).text() for i in range(5)],
+                                 ["Model and sending", "Privacy", "System", "MCP", "Mode"])
+            finally:
+                dlg.close()
+                fen.close()
+
+    def test_icones_nettes_et_colorees(self):
+        import icones
+        for nom in icones.NOMS:
+            image = icones.icone(nom, "#3a6fd8", 20).pixmap(20, 20).toImage()
+            self.assertFalse(image.isNull(), nom)
+            opaques = sum(1 for x in range(image.width()) for y in range(image.height())
+                          if image.pixelColor(x, y).alpha() > 60)
+            self.assertGreater(opaques, 20, nom)
+
+    def test_puces_de_meme_largeur_sans_depasser_la_barre(self):
+        import interface
+        from tests_assistant import _Isole
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            try:
+                for code in ("fr", "en"):
+                    langue.choisir(code)
+                    langue.traduire_interface(fen)
+                    fen.placer()
+                    avec_texte = [p for p in fen.puces if p.text()]
+                    self.assertGreater(len(avec_texte), 2)
+                    self.assertEqual(len({p.width() for p in avec_texte}), 1, code)
+                    dernier = max(fen.puces, key=lambda p: p.x())
+                    self.assertLessEqual(dernier.x() + dernier.width(),
+                                         interface.MARGE + interface.LARGEUR, code)
+            finally:
+                fen.close()
+
+    def test_boutons_sous_la_reponse_tiennent_et_ne_se_chevauchent_pas(self):
+        from PySide6.QtGui import QFont, QFontDatabase, QFontMetrics
+        import interface
+        from tests_assistant import _Isole
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            try:
+                fen.recu, fen.demande, fen.ouvert, fen.busy = "Réponse.", ("", "q", True), True, False
+                # en mode offscreen sans police systeme (CI Windows), la mesure du texte
+                # utilise une police de repli trop large : on ne verifie que la geometrie
+                mesurable = bool(QFontDatabase.families())
+                for code in ("fr", "en"):
+                    langue.choisir(code)
+                    fen.placer()
+                    boutons = sorted((fen.b_copier, fen.b_nouveau, fen.b_refaire, fen.b_etapes),
+                                     key=lambda b: b.x())
+                    for i, b in enumerate(boutons):
+                        if mesurable:
+                            police = QFont(interface.POLICE)
+                            police.setPixelSize(13)
+                            police.setBold(True)
+                            self.assertLessEqual(QFontMetrics(police).horizontalAdvance(b.text()) + 42,
+                                                 b.width() + 6, (code, b.text()))
+                        if i:
+                            self.assertLess(boutons[i - 1].x() + boutons[i - 1].width(), b.x())
+                    self.assertLessEqual(boutons[-1].x() + boutons[-1].width(),
+                                         interface.MARGE + interface.LARGEUR - 12)
+            finally:
+                fen.close()
+
+    def test_noms_accessibles_des_boutons(self):
+        from tests_assistant import _Isole
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            try:
+                for bouton in (fen.b_copier, fen.b_nouveau, fen.b_refaire, fen.b_envoi,
+                               fen.b_fermer, *fen.puces):
+                    self.assertTrue(bouton.accessibleName().strip(), bouton.icone)
+                    self.assertTrue(bouton.toolTip().strip() or bouton.text(), bouton.icone)
+            finally:
+                fen.close()
+
+    def test_style_des_dialogues_coherent(self):
+        import fenetre_dialogue as fd
+        for nom in ("_STYLE", "_STYLE_ACCUEIL", "_STYLE_MCP", "_STYLE_REGLAGES", "_STYLE_AIDE",
+                    "_STYLE_CLE", "_STYLE_STATUT"):
+            feuille = getattr(fd, nom).lower()
+            self.assertIn("qpushbutton:focus", feuille, nom)     # focus clavier visible
+            self.assertIn("border-radius", feuille, nom)
+            self.assertNotIn("text-transform", feuille, nom)     # pas de majuscules forcees
+        self.assertIn("#primaire", fd._STYLE_ACCUEIL)
+
+
+class TestThemesEnFenetre(unittest.TestCase):
+    def rendu(self, theme_choisi, code):
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=tempfile.mkdtemp(),
+                   SIGMA_THEME=theme_choisi)
+        script = (
+            "import sys, tempfile; sys.path.insert(0, %r)\n"
+            "from PySide6.QtWidgets import QApplication\n"
+            "app = QApplication([])\n"
+            "import tests_assistant as T, langue, theme, fenetre_dialogue as FD\n"
+            "m = T.charger_sigma_module(); m.charger_police(app); langue.choisir(%r)\n"
+            "fen, _ = T._Isole.fenetre(m, tempfile.mkdtemp(), {'langue': %r})\n"
+            "d = FD.DialogueReglages(fen); d.show(); app.processEvents()\n"
+            "for w in (fen, d):\n"
+            "    im = w.grab().toImage(); assert not im.isNull()\n"
+            "    px = im.pixelColor(im.width() // 2, im.height() // 2).lightness()\n"
+            "print('SOMBRE', theme.SOMBRE, 'ok')\n" % (str(_ICI), code, code))
+        proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
+                              timeout=120, env=env, cwd=str(_ICI))
+        self.assertEqual(proc.returncode, 0, proc.stderr[-400:])
+        return proc.stdout
+
+    def test_quatre_combinaisons_se_dessinent(self):
+        for theme_choisi, sombre in (("clair", "False"), ("sombre", "True")):
+            for code in ("fr", "en"):
+                self.assertIn(f"SOMBRE {sombre} ok", self.rendu(theme_choisi, code))
 
 
 if __name__ == "__main__":

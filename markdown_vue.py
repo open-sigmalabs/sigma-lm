@@ -35,7 +35,7 @@ import racines
 from theme import SOMBRE, c
 
 TEXTE = c("#1f1f1f")
-DOUX = c("#747775")
+DOUX = c("#686b6e")
 BORD = c("#e3e6ea")
 GRIS_ENTETE = c("#f0f2f5")
 SEPARATEUR = c("#eceff3")
@@ -399,9 +399,9 @@ class BlocTexte(QTextBrowser):
         self.document().setDocumentMargin(2)
         pal = self.palette()
         pal.setColor(QPalette.Base, QColor(0, 0, 0, 0))
-        pal.setColor(QPalette.Highlight, QColor(c("#d3e3fd")))
+        pal.setColor(QPalette.Highlight, QColor(c("#e4ecfb")))
         pal.setColor(QPalette.HighlightedText, QColor(TEXTE))
-        pal.setColor(QPalette.Link, QColor(c("#0b57d0")))
+        pal.setColor(QPalette.Link, QColor(c("#1f4fb4")))
         self.setPalette(pal)
         self.setStyleSheet(c("QTextBrowser { background: transparent; }"))
 
@@ -723,7 +723,7 @@ class Pastille(QAbstractButton):
         p.setFont(self.police)
         if self.icone.isNull():  # pas d'icone : initiale dans un rond
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(c("#d3e3fd")))
+            p.setBrush(QColor(c("#e4ecfb")))
             p.drawEllipse(case)
             p.setPen(QColor(TEXTE))
             p.drawText(case, Qt.AlignCenter, self.nom[:1].upper())
@@ -954,7 +954,7 @@ class BlocGraphique(QWidget):
                     for px_v, py_v in pts:
                         poly.append(QPointF(tx(px_v), ty(py_v)))
                     poly.append(QPointF(tx(pts[-1][0]), y_base))
-                    col = QColor(aire.get("couleur", "#3186ff"))
+                    col = QColor(aire.get("couleur", "#3a6fd8"))
                     col.setAlpha(55)
                     p.setPen(Qt.NoPen)
                     p.setBrush(col)
@@ -969,7 +969,7 @@ class BlocGraphique(QWidget):
 
         # Courbes
         for c_spec in courbes:
-            col = QColor(c_spec.get("couleur", "#3186ff"))
+            col = QColor(c_spec.get("couleur", "#3a6fd8"))
             style = Qt.DashLine if c_spec.get("pointille") else Qt.SolidLine
             p.setPen(QPen(col, 2.2, style, Qt.RoundCap, Qt.RoundJoin))
             p.setBrush(Qt.NoBrush)
@@ -1027,7 +1027,7 @@ class BlocGraphique(QWidget):
             p.setPen(QColor(TEXTE))
             p.drawText(QRectF(lx + 12, r.top(), w - 12, entete_h), Qt.AlignVCenter, lbl)
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(c_spec.get("couleur", "#3186ff")))
+            p.setBrush(QColor(c_spec.get("couleur", "#3a6fd8")))
             p.drawEllipse(QPointF(lx + 5, r.top() + entete_h / 2), 4, 4)
             lx -= 8
 
@@ -1055,7 +1055,7 @@ class BlocGraphique(QWidget):
         ymin -= span * 0.12
         ymax += span * 0.15
         tx, ty = self._cadre_axes(p, zone, xmin, xmax, ymin, ymax)
-        col = QColor(self.spec.get("couleur", "#3186ff"))
+        col = QColor(self.spec.get("couleur", "#3a6fd8"))
         y0 = ty(0.0)
         p.save()
         p.setClipRect(zone)
@@ -1094,7 +1094,7 @@ class BlocGraphique(QWidget):
             cx = zone.left() + (i + 0.5) * largeur_tot
             yv = ty(v)
             rect_b = QRectF(cx - bw / 2, min(y0, yv), bw, max(2.0, abs(y0 - yv)))
-            col = QColor("#ff6d00" if b.get("actif") else "#3186ff")
+            col = QColor("#ff6d00" if b.get("actif") else "#3a6fd8")
             p.setPen(Qt.NoPen)
             p.setBrush(col)
             p.drawRoundedRect(rect_b, 3, 3)
@@ -1113,7 +1113,7 @@ class BlocGraphique(QWidget):
         f_lbl.setBold(True)
         p.setFont(f_lbl)
         for v in vecs:
-            col = QColor(v.get("couleur", "#3186ff"))
+            col = QColor(v.get("couleur", "#3a6fd8"))
             vx, vy = tx(float(v["x"])), ty(float(v["y"]))
             p.setPen(QPen(col, 2.2, Qt.SolidLine, Qt.RoundCap))
             p.drawLine(QPointF(ox, oy), QPointF(vx, vy))

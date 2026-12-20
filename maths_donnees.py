@@ -192,7 +192,7 @@ def _calculer_matrice(question: str) -> str | None:
                 "vecteurs": [
                     {"label": "î = (1,0)", "x": 1.0, "y": 0.0, "couleur": "#9aa0a6"},
                     {"label": "ĵ = (0,1)", "x": 0.0, "y": 1.0, "couleur": "#9aa0a6"},
-                    {"label": f"A·î = ({_fmt_num(c1[0], 1)}, {_fmt_num(c1[1], 1)})", "x": c1[0], "y": c1[1], "couleur": "#3186ff"},
+                    {"label": f"A·î = ({_fmt_num(c1[0], 1)}, {_fmt_num(c1[1], 1)})", "x": c1[0], "y": c1[1], "couleur": "#3a6fd8"},
                     {"label": f"A·ĵ = ({_fmt_num(c2[0], 1)}, {_fmt_num(c2[1], 1)})", "x": c2[0], "y": c2[1], "couleur": "#ff6d00"},
                 ],
             }
@@ -325,10 +325,10 @@ def _calculer_stats_proba(question: str) -> str | None:
             )
 
         gauss = (1.0 / (sigma * sp.sqrt(2 * sp.pi))) * sp.exp(-((_SYM_X - mu) ** 2) / (2 * sigma**2))
-        aires = [{"courbe": 0, "a": a_zone, "b": b_zone, "couleur": "#3186ff"}] if a_zone is not None and b_zone is not None else None
+        aires = [{"courbe": 0, "a": a_zone, "b": b_zone, "couleur": "#3a6fd8"}] if a_zone is not None and b_zone is not None else None
         spec = _spec_courbes(
             f"Densité N({_fmt_num(mu)}, {_fmt_num(sigma)})",
-            [("f(x)", gauss, "#3186ff", False)],
+            [("f(x)", gauss, "#3a6fd8", False)],
             mu - 4 * sigma,
             mu + 4 * sigma,
             aires=aires,

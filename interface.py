@@ -36,10 +36,13 @@ LIGNES_MAX = 6  # hauteur maximale du champ de saisie
 DOSSIER = DOSSIER_RESSOURCES  # images, polices, assets (dossier interne dans l'exe)
 
 
-POLICE = "Google Sans"
+POLICE = "Segoe UI"
 
 
-FOND = c("#ffffff")
+FOND = c("#ffffff")          # surfaces (cartes, champs)
+
+
+FOND_PAGE = c("#f8f9fb")     # fond des fenetres : quasi blanc
 
 
 BORD = c("#e3e6ea")
@@ -48,16 +51,16 @@ BORD = c("#e3e6ea")
 TEXTE = c("#1f1f1f")
 
 
-DOUX = c("#747775")
+DOUX = c("#686b6e")
 
 
 GRIS = c("#f0f2f5")
 
 
-BLEU = c("#3186ff")
+BLEU = c("#3a6fd8")
 
 
-BLEU_PALE = c("#d3e3fd")
+BLEU_PALE = c("#e4ecfb")
 
 
 ROUGE = c("#b3261e")
@@ -115,6 +118,16 @@ class Bouton(QAbstractButton):
         self.setFocusPolicy(Qt.NoFocus)
         self.anim = QVariantAnimation(self, duration=140)
         self.anim.valueChanged.connect(self.avancer)
+
+    def setText(self, texte):
+        super().setText(texte)
+        if texte:
+            self.setAccessibleName(texte)   # lecteur d'ecran : le texte du bouton
+
+    def setToolTip(self, texte):
+        super().setToolTip(texte)
+        if not self.text():                 # bouton a icone seule : l'infobulle sert de nom
+            self.setAccessibleName(texte.split("  (")[0])
 
     def avancer(self, v):
         self.survol = v

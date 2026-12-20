@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QListWidgetItem,
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
@@ -33,6 +34,7 @@ from PySide6.QtWidgets import (
 from barre_telechargement import BarreGoogle
 import en_fond
 import filtre_pii
+import icones
 import installer_filtre
 import filtre_sensible
 import langue
@@ -47,22 +49,49 @@ import serveur_local
 from chemins import DOSSIER_APP, est_fige
 from config import NIVEAU_DEFAUT, NIVEAUX, VERSION
 from en_ligne import LIBELLES as LIBELLES_EN_LIGNE, MODES
-from interface import BORD, DOSSIER, FOND, MARGE, RAYON
+from interface import BORD, DOSSIER, FOND_PAGE, MARGE, RAYON
 import theme
 from theme import c
 
-_STYLE = c(
-    "QDialog { background: #ffffff; color: #1f1f1f; }"
-    "QLabel { color: #1f1f1f; }"
-    "QTabWidget::pane { border: 1px solid #e3e6ea; border-radius: 8px; }"
-    "QTabBar::tab { padding: 7px 14px; }"
-    "QTabBar::tab:selected { color: #0b57d0; }"
+# Jetons de style (clair -> sombre par c()) : fond de page #f8f9fb, surfaces blanches,
+# texte gris fonce, un seul accent bleu doux (#3a6fd8). Bouton plein = action principale ;
+# les autres sont des boutons a contour ou du texte seul. Focus clavier : contour accent.
+_BOUTONS = (
+    "QPushButton { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
+    "border-radius: 16px; padding: 7px 16px; font-size: 13px; font-weight: 600; }"
+    "QPushButton:hover { background: #f1f4f9; }"
+    "QPushButton:pressed { background: #e2e6ec; }"
+    "QPushButton:focus { border: 2px solid #3a6fd8; padding: 6px 15px; }"
+    "QPushButton:disabled { color: #a8adb4; background: #f8f9fb; border-color: #e3e6ea; }"
+    "QPushButton#primaire { background: #3a6fd8; color: #ffffff; border: 1px solid #3a6fd8; "
+    "border-radius: 18px; padding: 8px 20px; }"
+    "QPushButton#primaire:hover { background: #2f5fc0; border-color: #2f5fc0; }"
+    "QPushButton#primaire:focus { border: 2px solid #1f4fb4; padding: 7px 19px; }"
+    "QPushButton#primaire:disabled { background: #a9bfe9; border-color: #a9bfe9; color: #ffffff; }"
+    "QPushButton#secondaire { border-radius: 18px; padding: 8px 18px; }"
+    "QPushButton#texte { background: transparent; color: #1f4fb4; border: 1px solid transparent; }"
+    "QPushButton#texte:hover { background: #e4ecfb; }"
+)
+
+_CHAMPS = (
     "QLineEdit, QPlainTextEdit, QListWidget, QComboBox { background: #ffffff; "
-    "color: #1f1f1f; border: 1px solid #d5d9de; border-radius: 8px; padding: 5px; }"
-    "QPushButton { background: #f0f2f5; color: #1f1f1f; border: 1px solid #e3e6ea; "
-    "border-radius: 8px; padding: 7px 14px; }"
-    "QPushButton:hover { background: #e2e6ec; }"
-    "QPushButton:disabled { color: #a8adb4; }"
+    "color: #1f1f1f; border: 1px solid #d5d9de; border-radius: 12px; padding: 6px 10px; "
+    "font-size: 13px; selection-background-color: #e4ecfb; selection-color: #1f1f1f; }"
+    "QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QListWidget:focus "
+    "{ border: 2px solid #3a6fd8; }"
+    "QLineEdit:disabled { color: #a8adb4; background: #f8f9fb; }"
+    "QComboBox::drop-down { border: none; width: 24px; }"
+    "QComboBox QAbstractItemView { background: #ffffff; color: #1f1f1f; "
+    "selection-background-color: #e4ecfb; selection-color: #1f4fb4; "
+    "border: 1px solid #e3e6ea; outline: 0; }"
+    "QCheckBox { color: #1f1f1f; font-size: 13px; spacing: 8px; }"
+    "QCheckBox:focus { color: #1f4fb4; }"
+)
+
+_STYLE = c(
+    "QDialog { background: #f8f9fb; color: #1f1f1f; }"
+    "QLabel { color: #1f1f1f; }"
+    + _BOUTONS + _CHAMPS
 )
 
 _STYLE_ACCUEIL = c(
@@ -70,71 +99,49 @@ _STYLE_ACCUEIL = c(
     "QStackedWidget { background: transparent; }"
     "QWidget#page { background: transparent; }"
     "QLabel { color: #1f1f1f; background: transparent; font-size: 13px; }"
-    "QLabel#titre { font-size: 20px; font-weight: 700; }"
-    "QLabel#sous_titre { color: #747775; font-size: 13px; }"
-    "QLabel#etape { color: #747775; font-size: 12px; }"
-    "QLineEdit { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
-    "border-radius: 16px; padding: 9px 14px; font-size: 13px; }"
-    "QLineEdit:focus { border: 1px solid #3186ff; }"
-    "QPushButton[choix=\"true\"] { background: #f0f2f5; color: #1f1f1f; "
-    "border: 1px solid #e3e6ea; border-radius: 16px; padding: 11px 16px; "
-    "text-align: left; font-size: 13px; }"
-    "QPushButton[choix=\"true\"]:hover { background: #e2e6ec; }"
-    "QPushButton[choix=\"true\"]:checked { background: #d3e3fd; color: #0b57d0; "
-    "border: 1px solid #3186ff; font-weight: 600; }"
-    "QPushButton#secondaire { background: #f0f2f5; color: #1f1f1f; "
-    "border: 1px solid #e3e6ea; border-radius: 18px; padding: 8px 18px; "
-    "font-size: 13px; font-weight: 600; }"
-    "QPushButton#secondaire:hover { background: #e2e6ec; }"
-    "QPushButton#secondaire:disabled { color: #a8adb4; }"
-    "QPushButton#primaire { background: #3186ff; color: white; border: none; "
-    "border-radius: 18px; padding: 9px 20px; font-size: 13px; font-weight: 600; }"
-    "QPushButton#primaire:hover { background: #1a6fe8; }"
-    "QPushButton#primaire:disabled { background: #a8c7fa; }"
+    "QLabel#titre { font-size: 20px; font-weight: 600; }"
+    "QLabel#sous_titre { color: #686b6e; font-size: 13px; }"
+    "QLabel#etape { color: #686b6e; font-size: 12px; }"
+    + _CHAMPS + _BOUTONS +
+    "QLineEdit { border-radius: 16px; padding: 9px 14px; }"
+    "QPushButton[choix=\"true\"] { text-align: left; border-radius: 16px; padding: 11px 16px; "
+    "font-weight: 400; }"
+    "QPushButton[choix=\"true\"]:checked { background: #e4ecfb; color: #1f4fb4; "
+    "border: 1px solid #3a6fd8; font-weight: 600; }"
     "QProgressBar { background: #e3e6ea; border: none; border-radius: 5px; "
     "min-height: 10px; max-height: 10px; }"
-    "QProgressBar::chunk { background: #3186ff; border-radius: 5px; }"
+    "QProgressBar::chunk { background: #3a6fd8; border-radius: 5px; }"
 )
 
 _STYLE_MCP = _STYLE_ACCUEIL + c(
-    "QListWidget { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
-    "border-radius: 16px; padding: 6px; font-size: 13px; outline: 0; }"
+    "QListWidget { border-radius: 16px; padding: 6px; outline: 0; }"
     "QListWidget::item { padding: 8px 10px; border-radius: 10px; }"
-    "QListWidget::item:hover { background: #f0f2f5; }"
-    "QListWidget::item:selected { background: #d3e3fd; color: #0b57d0; }"
-    "QPlainTextEdit { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
-    "border-radius: 14px; padding: 8px 10px; font-size: 13px; }"
-    "QComboBox { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
-    "border-radius: 16px; padding: 8px 14px; font-size: 13px; }"
-    "QComboBox::drop-down { border: none; width: 24px; }"
-    "QComboBox QAbstractItemView { background: #ffffff; color: #1f1f1f; "
-    "selection-background-color: #d3e3fd; selection-color: #0b57d0; "
-    "border: 1px solid #e3e6ea; }"
+    "QListWidget::item:hover { background: #f1f4f9; }"
+    "QListWidget::item:selected { background: #e4ecfb; color: #1f4fb4; }"
+    "QPlainTextEdit { border-radius: 14px; padding: 8px 10px; }"
+    "QComboBox { border-radius: 16px; padding: 8px 14px; }"
 )
 
 _STYLE_REGLAGES = _STYLE_MCP + c(
     "QTabWidget { background: transparent; }"
-    "QTabWidget::pane { border: none; background: transparent; top: -1px; }"
-    "QTabBar { background: transparent; }"
-    "QTabBar::tab { background: transparent; color: #444746; padding: 8px 14px; "
-    "margin-right: 4px; border-radius: 16px; font-size: 13px; }"
-    "QTabBar::tab:hover { background: #f0f2f5; }"
-    "QTabBar::tab:selected { background: #d3e3fd; color: #0b57d0; font-weight: 600; }"
-    "QCheckBox { color: #1f1f1f; font-size: 13px; spacing: 8px; }"
-    "QLineEdit:focus { border: 1px solid #3186ff; }"
-    "QPushButton { background: #f0f2f5; color: #1f1f1f; border: 1px solid #e3e6ea; "
-    "border-radius: 16px; padding: 8px 16px; font-size: 13px; }"
-    "QPushButton:hover { background: #e2e6ec; }"
-    "QPushButton:disabled { color: #a8adb4; }"
+    "QTabWidget::pane { border: none; background: transparent; }"
+    # barre laterale : icone + texte, element actif visible (fond pale, texte accent)
+    "QListWidget#barre_laterale { background: transparent; border: none; padding: 0; "
+    "outline: 0; font-size: 13px; }"
+    "QListWidget#barre_laterale:focus { border: none; }"
+    "QListWidget#barre_laterale::item { color: #444746; padding: 10px 12px; "
+    "margin: 2px 0; border-radius: 12px; }"
+    "QListWidget#barre_laterale::item:hover { background: #f1f4f9; }"
+    "QListWidget#barre_laterale::item:selected { background: #e4ecfb; color: #1f4fb4; "
+    "font-weight: 600; }"
+    "QListWidget#barre_laterale::item:selected:!active { background: #e4ecfb; color: #1f4fb4; }"
 )
 
 _STYLE_AIDE = _STYLE_REGLAGES + c(
     "QListWidget { padding: 8px; }"
     "QListWidget::item { padding: 0px; border-radius: 12px; }"
-    "QListWidget::item:hover { background: #f0f2f5; }"
-    "QListWidget::item:selected { background: #d3e3fd; color: #0b57d0; }"
     "QWidget#ligne { background: transparent; }"
-    "QLabel#touche { background: #f0f2f5; color: #1f1f1f; border: 1px solid #e3e6ea; "
+    "QLabel#touche { background: #f1f4f9; color: #1f1f1f; border: 1px solid #e3e6ea; "
     "border-radius: 10px; padding: 4px 10px; font-family: Consolas, monospace; "
     "font-size: 12px; font-weight: 600; }"
 )
@@ -145,21 +152,22 @@ _STYLE_CLE = _STYLE_REGLAGES + c(
 )
 
 _STYLE_STATUT = _STYLE_REGLAGES + c(
-    "QFrame#carte { background: #f7f9fd; border: 1px solid #e3e6ea; border-radius: 16px; }"
+    # cartes blanches, bordure fine : legere elevation sans ombre portee
+    "QFrame#carte { background: #ffffff; border: 1px solid #e3e6ea; border-radius: 16px; }"
     "QLabel#carte_titre { color: #444746; font-size: 12px; font-weight: 600; }"
-    "QLabel#grand { font-size: 28px; font-weight: 700; color: #1f1f1f; }"
-    "QLabel#sous { color: #747775; font-size: 12px; }"
+    "QLabel#grand { font-size: 28px; font-weight: 600; color: #1f1f1f; }"
+    "QLabel#sous { color: #686b6e; font-size: 12px; }"
     "QLabel#pastille_ok { color: #146c2e; background: #e6f4ea; border-radius: 11px; "
-    "padding: 5px 12px; font-size: 12px; font-weight: 700; }"
+    "padding: 5px 12px; font-size: 12px; font-weight: 600; }"
     "QLabel#pastille_ko { color: #b3261e; background: #fce8e6; border-radius: 11px; "
-    "padding: 5px 12px; font-size: 12px; font-weight: 700; }"
+    "padding: 5px 12px; font-size: 12px; font-weight: 600; }"
     "QLabel#pastille_attente { color: #8a5a00; background: #fef3d9; border-radius: 11px; "
-    "padding: 5px 12px; font-size: 12px; font-weight: 700; }"
+    "padding: 5px 12px; font-size: 12px; font-weight: 600; }"
     "QLabel#alerte { color: #b3261e; background: #fce8e6; border-radius: 12px; "
     "padding: 10px 12px; font-size: 13px; }"
     "QProgressBar { background: #e3e6ea; border: none; border-radius: 5px; "
     "min-height: 10px; max-height: 10px; }"
-    "QProgressBar::chunk { background: #3186ff; border-radius: 5px; }"
+    "QProgressBar::chunk { background: #3a6fd8; border-radius: 5px; }"
     "QProgressBar#moyen::chunk { background: #f9ab00; }"
     "QProgressBar#bas::chunk { background: #d93025; }"
 )
@@ -236,7 +244,7 @@ class _DialogueCarte(QDialog):
         for i in range(12, 0, -1):
             p.setBrush(QColor(20, 30, 60, 3))
             p.drawRoundedRect(r.adjusted(-i, -i + 4, i, i + 4), RAYON + i, RAYON + i)
-        p.setBrush(QColor(FOND))
+        p.setBrush(QColor(FOND_PAGE))
         p.setPen(QPen(QColor(BORD), 1))
         p.drawRoundedRect(r, RAYON, RAYON)
 
@@ -320,7 +328,7 @@ class DialogueReglages(_DialogueCarte):
         self.fen = fen
         self.setWindowTitle(f"Sigma {VERSION} — Réglages")
         self.setStyleSheet(_STYLE_REGLAGES)
-        self.resize(620, 540)
+        self.resize(800, 580)
         racine = QVBoxLayout(self)
         racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
         racine.setSpacing(10)
@@ -332,13 +340,58 @@ class DialogueReglages(_DialogueCarte):
         onglets.addTab(_onglet(self._page_systeme()), "Système")
         onglets.addTab(_onglet(self._page_mcp()), "MCP")
         onglets.addTab(_onglet(self._page_mode()), "Mode")
-        racine.addWidget(onglets, 1)
+        onglets.tabBar().hide()   # la navigation est la barre laterale (icones + texte)
+        corps = QHBoxLayout()
+        corps.setSpacing(14)
+        corps.addWidget(self._construire_barre_laterale())
+        corps.addWidget(onglets, 1)
+        racine.addLayout(corps, 1)
         ligne = QHBoxLayout()
         ligne.addStretch(1)
         bouton = self._bouton("Fermer", "secondaire")
         bouton.clicked.connect(self.accept)
         ligne.addWidget(bouton)
         racine.addLayout(ligne)
+
+    def _construire_barre_laterale(self):
+        """Liste verticale : une icone et un texte par page, la page active est surlignee."""
+        barre = QListWidget()
+        barre.setObjectName("barre_laterale")
+        barre.setFixedWidth(176)
+        barre.setIconSize(QSize(20, 20))
+        barre.setFocusPolicy(Qt.StrongFocus)
+        barre.setAccessibleName("Pages des réglages")
+        barre.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        for nom in icones.NOMS[: self.onglets.count()]:
+            barre.addItem(QListWidgetItem())
+        self.barre_laterale = barre
+        barre.setCurrentRow(0)
+        barre.currentRowChanged.connect(self._page_choisie)
+        self.onglets.currentChanged.connect(barre.setCurrentRow)
+        barre.currentRowChanged.connect(lambda _i: self._synchroniser_barre())
+        self._synchroniser_barre()
+        return barre
+
+    def _page_choisie(self, i):
+        if i >= 0:
+            self.onglets.setCurrentIndex(i)
+
+    def _synchroniser_barre(self):
+        """Textes (traduits) et icones de la barre laterale, d'apres les onglets."""
+        for i in range(self.onglets.count()):
+            item = self.barre_laterale.item(i)
+            item.setText(self.onglets.tabText(i))
+            item.setIcon(icones.icone(icones.NOMS[i], c("#1f4fb4") if i == self.onglets.currentIndex()
+                                      else c("#686b6e")))
+            item.setToolTip(self.onglets.tabText(i))
+            item.setSizeHint(QSize(150, 42))
+        self.barre_laterale.setAccessibleDescription(
+            f"{self.onglets.count()} pages : " + ", ".join(
+                self.onglets.tabText(i) for i in range(self.onglets.count())))
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self._synchroniser_barre()   # apres la traduction de l'interface
 
     # ---------- onglet 1 ----------
     def _page_modele(self):

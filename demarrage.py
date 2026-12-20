@@ -34,10 +34,10 @@ from theme import c
 FOND = c("#ffffff")
 BORD = c("#e3e6ea")
 TEXTE = c("#1f1f1f")
-DOUX = c("#747775")
+DOUX = c("#686b6e")
 GRIS = c("#f0f2f5")
 GRIS_SURVOL = c("#e2e6ec")
-BLEU = c("#3186ff")
+BLEU = c("#3a6fd8")
 VERT = c("#137333")
 ROUGE = c("#b3261e")
 
@@ -46,7 +46,7 @@ RAYON = 36
 from chemins import DOSSIER_RESSOURCES
 
 DOSSIER = DOSSIER_RESSOURCES
-POLICE = "Google Sans"
+POLICE = "Segoe UI"
 
 
 @dataclass
@@ -281,15 +281,18 @@ class EcranDemarrage(QWidget):
         self.b_cle = QPushButton("Clé NVIDIA…", self)
         self.b_continuer = QPushButton("Mode local", self)
 
-        style_btn = (
-            f"QPushButton {{ background: {GRIS}; color: {TEXTE}; border: none; "
-            f"border-radius: 18px; padding: 8px 15px; font-size: 13px; font-weight: 600; }}"
-            f"QPushButton:hover {{ background: {GRIS_SURVOL}; }}"
+        # bouton a contour (secondaire) et bouton plein (principal), focus clavier visible
+        style_btn = c(
+            "QPushButton { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
+            "border-radius: 18px; padding: 8px 16px; font-size: 13px; font-weight: 600; }"
+            "QPushButton:hover { background: #f1f4f9; }"
+            "QPushButton:focus { border: 2px solid #3a6fd8; padding: 7px 15px; }"
         )
-        style_pri = (
-            f"QPushButton {{ background: {BLEU}; color: white; border: none; "
-            "border-radius: 18px; padding: 8px 16px; font-size: 13px; font-weight: 600; }}"
-            "QPushButton:hover { background: #1a6fe8; }"
+        style_pri = c(
+            "QPushButton { background: #3a6fd8; color: #ffffff; border: 1px solid #3a6fd8; "
+            "border-radius: 18px; padding: 8px 16px; font-size: 13px; font-weight: 600; }"
+            "QPushButton:hover { background: #2f5fc0; border-color: #2f5fc0; }"
+            "QPushButton:focus { border: 2px solid #1f4fb4; padding: 7px 15px; }"
         )
         self.b_reessayer.setStyleSheet(style_btn)
         self.b_cle.setStyleSheet(style_btn)

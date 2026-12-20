@@ -1,8 +1,8 @@
 ; Inno Setup script for the Sigma setup wizard.
 ; Build with build_setup.ps1, which passes the version and the numeric version:
-;   ISCC.exe /DMyAppVersion=0.0.4-beta /DMyAppVersionNumeric=0.0.4.0 setup_sigma.iss
+;   ISCC.exe /DMyAppVersion=0.0.4 /DMyAppVersionNumeric=0.0.4.0 setup_sigma.iss
 #ifndef MyAppVersion
-  #define MyAppVersion "0.0.4-beta"
+  #define MyAppVersion "0.0.4"
 #endif
 #ifndef MyAppVersionNumeric
   #define MyAppVersionNumeric "0.0.4.0"

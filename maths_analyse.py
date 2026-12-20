@@ -135,7 +135,7 @@ def _calculer_derivee(question: str) -> str | None:
     ]
 
     courbes: list[tuple[str, sp.Expr, str, bool]] = [
-        (f"f({var})", f, "#3186ff", False),
+        (f"f({var})", f, "#3a6fd8", False),
         (f"f'({var})", df, "#ff6d00", True),
     ]
     pts: list[dict[str, Any]] = []
@@ -300,14 +300,14 @@ def _calculer_integrale(question: str) -> str | None:
         marge = max(2.0, (hi - lo) * 0.6)
         spec = _spec_courbes(
             f"Aire sous f({var}) sur [{_fmt_num(lo, 2)}; {_fmt_num(hi, 2)}]",
-            [(f"f({var})", f, "#3186ff", False)],
+            [(f"f({var})", f, "#3a6fd8", False)],
             lo - marge,
             hi + marge,
-            aires=[{"courbe": 0, "a": lo, "b": hi, "couleur": "#3186ff"}],
+            aires=[{"courbe": 0, "a": lo, "b": hi, "couleur": "#3a6fd8"}],
             var=var,
         )
     else:
-        courbes = [(f"f({var})", f, "#3186ff", False)]
+        courbes = [(f"f({var})", f, "#3a6fd8", False)]
         if not prim.has(sp.Integral):
             courbes.append((f"F({var})", prim, "#0f9d58", True))
         spec = _spec_courbes(f"f({var}) et sa primitive F({var})", courbes, -6.0, 6.0, var=var)
@@ -428,7 +428,7 @@ def _calculer_limite(question: str) -> str | None:
 
     spec = _spec_courbes(
         f"Comportement de f({var}) vers {_fmt_sympy(cible)}",
-        [(f"f({var})", f, "#3186ff", False)],
+        [(f"f({var})", f, "#3a6fd8", False)],
         xmin,
         xmax,
         points_remarquables=pts,
@@ -541,7 +541,7 @@ def _etudier_suite(question: str) -> str | None:
             "type": "suite",
             "titre": "Termes de la suite récurrente (u_n)",
             "points": [[i, v] for i, v in enumerate(valeurs)],
-            "couleur": "#3186ff",
+            "couleur": "#3a6fd8",
         }
         lignes.extend(["", _bloc_graphique(spec)])
         return "\n".join(lignes)
@@ -602,7 +602,7 @@ def _etudier_suite(question: str) -> str | None:
         "type": "suite",
         "titre": f"Suite u_n = {_fmt_sympy(u_expr)}",
         "points": [[i, v] for i, v in valeurs],
-        "couleur": "#3186ff",
+        "couleur": "#3a6fd8",
     }
     lignes.extend(["", _bloc_graphique(spec)])
     return "\n".join(lignes)
@@ -790,7 +790,7 @@ def _etudier_fonction(question: str) -> str | None:
 
     spec = _spec_courbes(
         f"Courbe de f({var}) = {_fmt_sympy(f)}",
-        [(f"f({var})", f, "#3186ff", False), (f"f'({var})", df, "#ff6d00", True)],
+        [(f"f({var})", f, "#3a6fd8", False), (f"f'({var})", df, "#ff6d00", True)],
         xmin,
         xmax,
         points_remarquables=pts[:10],

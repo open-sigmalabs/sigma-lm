@@ -25,7 +25,6 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QColor,
     QFont,
-    QFontDatabase,
     QFontMetrics,
     QIcon,
     QKeySequence,
@@ -335,8 +334,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
 
         self.reponse = Reponse(self)
         self.reponse.taille_changee.connect(self._adapter_hauteur_reponse)
-        self.b_copier = Bouton(self, "copier", "Copier")
-        self.b_copier.setToolTip("Copier  (Ctrl+Maj+C)")
+        self.b_copier = Bouton(self, "copier", "Copier la réponse")
+        self.b_copier.setToolTip("Copier la réponse  (Ctrl+Maj+C)")
         self.b_copier.clicked.connect(self.copier)
         self.b_nouveau = Bouton(self, "nouveau", "Nouvelle discussion")
         self.b_nouveau.clicked.connect(self.nouveau)
@@ -359,7 +358,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
 
         self.b_confirmer = Bouton(
             self, "ok", "Utiliser NVIDIA",
-            fond=BLEU, fond_survol=c("#1a6fe8"), encre="white", encre_survol="white")
+            fond=BLEU, fond_survol=c("#2f5fc0"), encre=c("#ffffff"), encre_survol=c("#ffffff"))
         self.b_confirmer.clicked.connect(self.accepter_confirmation)
         self.b_annuler = Bouton(self, "fermer", "Mode standard")
         self.b_annuler.clicked.connect(self.refuser_confirmation)
@@ -523,11 +522,13 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         police_puce.setPixelSize(13)
         police_puce.setBold(True)
         mesures_puce = QFontMetrics(police_puce)
+        # puces de meme largeur (la plus longue, au moins 96 px), sans depasser la barre
+        textes = [p for p in self.puces if p.text()]
+        voulue = max([96] + [mesures_puce.horizontalAdvance(p.text()) + 52 for p in textes])
+        libre = LARGEUR - 28 - 8 * (len(self.puces) - 1) - 40 * (len(self.puces) - len(textes))
+        uniforme = min(voulue, libre // max(1, len(textes)))
         for puce in self.puces:
-            if puce.text():
-                large = max(96, mesures_puce.horizontalAdvance(puce.text()) + 52)
-            else:
-                large = 40
+            large = uniforme if puce.text() else 40
             puce.setVisible(puces)
             puce.setGeometry(x, MARGE, large, 40)
             x += large + 8
@@ -573,11 +574,11 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                                         else "Voir l'envoi")
                     self.b_voir.setGeometry(MARGE + 352, yf, 170, 36)
             else:
-                self.b_copier.setGeometry(MARGE + 16, yf, 96, 36)
-                self.b_nouveau.setGeometry(MARGE + 118, yf, 180, 36)
-                self.b_refaire.setGeometry(MARGE + 304, yf, 118, 36)
+                self.b_copier.setGeometry(MARGE + 16, yf, 174, 36)
+                self.b_nouveau.setGeometry(MARGE + 196, yf, 176, 36)
+                self.b_refaire.setGeometry(MARGE + 378, yf, 116, 36)
                 self.b_etapes.setText("Réduire" if self._detail_ouvert else "Étapes")
-                self.b_etapes.setGeometry(MARGE + 428, yf, 112, 36)
+                self.b_etapes.setGeometry(MARGE + 500, yf, 96, 36)
         langue.traduire_interface(self)
         self.update()
 
@@ -708,7 +709,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             actif = bool(self.champ.text().strip()) or self.document is not None
             self.b_envoi.icone = "envoyer"
             self.b_envoi.couleurs = (
-                (BLEU, c("#1a6fe8"), "white", "white") if actif
+                (BLEU, c("#2f5fc0"), c("#ffffff"), c("#ffffff")) if actif
                 else (GRIS, GRIS, c("#a8adb4"), c("#a8adb4")))
             aide = "Envoyer (Entrée)"
         self.b_envoi.setEnabled(actif)
@@ -1656,11 +1657,15 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
 
 
 def charger_police(app):
-    for fichier in sorted((DOSSIER / "fonts").glob("*.ttf")):
-        QFontDatabase.addApplicationFont(str(fichier))
     police = QFont(POLICE)
+    # Segoe UI sur Windows ; sur les autres systemes (tests, captures), une police sans empattement
+    police.setFamilies([POLICE, "Inter", "Noto Sans", "DejaVu Sans", "Arial"])
     police.setPixelSize(15)
     app.setFont(police)
+    # infobulles : meme style que les cartes (fond de surface, contour fin)
+    app.setStyleSheet(c(
+        "QToolTip { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
+        "padding: 5px 8px; font-size: 12px; }"))
 
 
 if __name__ == "__main__":
