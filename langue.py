@@ -120,6 +120,7 @@ _EN = {
     "Revoir l'accueil guidé…": "See the guided setup again…",
     "Bienvenue — quelques réglages de départ": "Welcome — a few starting settings",
     "Mode": "Mode",
+    "Choisir le mode": "Choose the mode",
     "Standard": "Standard",
     "Coding": "Coding",
     "Apprentissage": "Learning",

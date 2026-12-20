@@ -247,10 +247,12 @@ class Reglages:
         arrondir(menu)
         menu.setStyleSheet(c(
             "QMenu { background: #ffffff; color: #1f1f1f; "
-            "border: 1px solid #e3e6ea; border-radius: 12px; padding: 6px; }"
-            "QMenu::item { padding: 7px 22px; border-radius: 8px; }"
-            "QMenu::item:selected { background: #f0f2f5; }"
-            "QMenu::item:disabled { color: #a8adb4; }"))
+            "font-family: 'Google Sans'; font-size: 13px; "
+            "border: 1px solid #e3e6ea; border-radius: 14px; padding: 6px; }"
+            "QMenu::item { padding: 4px 16px; border-radius: 8px; }"
+            "QMenu::item:selected { background: #f0f2f5; color: #1f1f1f; }"
+            "QMenu::item:disabled { color: #a8adb4; }"
+            "QMenu::separator { height: 1px; background: #e3e6ea; margin: 4px 10px; }"))
         # Conversation
         self._section(menu, "Conversation")
         menu.addAction("Nouvelle discussion  (Ctrl+N)", self.nouveau)
@@ -285,8 +287,10 @@ class Reglages:
         menu.addAction("Revoir l'accueil guidé…", self.revoir_accueil)
         # Mode
         self._section(menu, "Mode")
+        sous_mode = menu.addMenu("Choisir le mode")
+        arrondir(sous_mode)
         for m in modes.MODES:
-            action = menu.addAction(modes.LIBELLES[m] + ("  (verrouillé)" if self.verrou("mode") else ""))
+            action = sous_mode.addAction(modes.LIBELLES[m] + ("  (verrouillé)" if self.verrou("mode") else ""))
             action.setCheckable(True)
             action.setChecked(self.mode == m)
             action.setEnabled(not self.verrou("mode") and self.mode_disponible(m))
@@ -357,24 +361,25 @@ class Reglages:
                 lambda _=False, m=mode: self.choisir_web(m))
         menu.addAction("Appeler un outil MCP…  (/mcp)", self.ouvrir_mcp)
         # Systeme
-        self._section(menu, "Système")
+        sous_systeme = menu.addMenu("Système")
+        arrondir(sous_systeme)
         if sys.platform == "win32":
-            action = menu.addAction("Lancer au démarrage de Windows")
+            action = sous_systeme.addAction("Lancer au démarrage de Windows")
             action.setCheckable(True)
             action.setChecked(demarrage_actif())
             action.triggered.connect(regler_demarrage)
         if self._maj_info:
-            menu.addAction(f"Mettre à jour vers {self._maj_info['version']}…",
-                           lambda: self._proposer_maj(True))
+            sous_systeme.addAction(f"Mettre à jour vers {self._maj_info['version']}…",
+                                   lambda: self._proposer_maj(True))
         else:
-            menu.addAction("Rechercher une mise à jour…", self.verifier_maj)
-        auto = menu.addAction("Vérifier les mises à jour au démarrage")
+            sous_systeme.addAction("Rechercher une mise à jour…", self.verifier_maj)
+        auto = sous_systeme.addAction("Vérifier les mises à jour au démarrage")
         auto.setCheckable(True)
         auto.setChecked(str(self.reglages.value("maj_auto", True)).lower() in ("true", "1"))
         auto.triggered.connect(lambda on: self.reglages.setValue("maj_auto", bool(on)))
-        menu.addAction("Quota et statut NVIDIA…", self.afficher_statut_nim)
-        menu.addAction("Configurer la clé API NVIDIA…", self.configurer_cle_nim)
-        menu.addAction("Relancer les tests de démarrage", self.afficher_diagnostics)
+        sous_systeme.addAction("Quota et statut NVIDIA…", self.afficher_statut_nim)
+        sous_systeme.addAction("Configurer la clé API NVIDIA…", self.configurer_cle_nim)
+        sous_systeme.addAction("Relancer les tests de démarrage", self.afficher_diagnostics)
         menu.addSeparator()
         menu.addAction("Quitter", self.close)
         langue.traduire_interface(menu)
