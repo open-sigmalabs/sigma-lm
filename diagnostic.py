@@ -286,7 +286,21 @@ def _afficher(texte: str) -> None:
         except OSError:
             pass
         return
-    print(texte)
+    # Console en cp1252 (exe sans console, sortie redirigee) : ne pas planter sur « → ».
+    try:
+        sys.stdout.reconfigure(errors="replace")
+    except Exception:
+        pass
+    try:
+        print(texte)
+    except UnicodeEncodeError:
+        data = (texte + "\n").encode(sys.stdout.encoding or "utf-8", errors="replace")
+        tampon = getattr(sys.stdout, "buffer", None)
+        if tampon is not None:
+            tampon.write(data)
+            tampon.flush()
+        else:
+            sys.stdout.write(data.decode("ascii", errors="replace"))
 
 
 def main(argv=None) -> int:

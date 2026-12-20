@@ -295,6 +295,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self._maj_info = None
         self._cloud_utilise = False
         self._reessai_cloud = False
+        self._profond_secours = False
         self._note_routage = ""
         self._note_memoire = ""
         self._note_reprise = ""
@@ -334,8 +335,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
 
         self.reponse = Reponse(self)
         self.reponse.taille_changee.connect(self._adapter_hauteur_reponse)
-        self.b_copier = Bouton(self, "copier", "Copier la réponse")
-        self.b_copier.setToolTip("Copier la réponse  (Ctrl+Maj+C)")
+        self.b_copier = Bouton(self, "copier", "Copier")
+        self.b_copier.setToolTip("Copier  (Ctrl+Maj+C)")
         self.b_copier.clicked.connect(self.copier)
         self.b_nouveau = Bouton(self, "nouveau", "Nouvelle discussion")
         self.b_nouveau.clicked.connect(self.nouveau)
@@ -1470,7 +1471,11 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 sans_notes = self._preparer_envoi(messages)
                 choix = None if self.modele_nim in ("", "auto") else self.modele_nim
                 image = routeur_nim._a_image(sans_notes)
-                categorie = None if image else "profond"   # 5.8 : le 550B, sauf vision
+                # 5.8 : le 550B, sauf vision ; repli generaliste garde pour la session
+                if image:
+                    categorie = None
+                else:
+                    categorie = "generaliste" if getattr(self, "_profond_secours", False) else "profond"
                 rein = pseudonymisation.Reinjecteur(table) if table is not None else None
                 for essai in range(3):
                     texte_recu = False
@@ -1486,10 +1491,14 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                                 file.put(("texte", reste))
                         break
                     except Exception as exc:
+                        texte_exc = str(exc)
+                        refus = bool(re.search(
+                            r"HTTP (401|403)|Autorisation NVIDIA|API key", texte_exc))
                         if (essai < 2 and not texte_recu and not stop.is_set()
                                 and categorie == "profond" and not choix
-                                and "HTTP 404" in str(exc)):
-                            categorie = "generaliste"   # id du 550B inconnu : modele de secours
+                                and not refus):
+                            categorie = "generaliste"   # 550B degrade, absent ou en erreur
+                            self._profond_secours = True
                             continue
                         if (essai == 0 and not texte_recu and not stop.is_set()
                                 and erreur_passagere(exc)):

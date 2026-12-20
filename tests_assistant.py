@@ -535,6 +535,22 @@ class TestGoogleMaps(unittest.TestCase):
         blocs = markdown_vue.decouper(md)
         self.assertTrue(any(b[0] == "map" for b in blocs))
 
+    def test_demandes_polies_de_carte(self):
+        for q in ("Peux-tu me montrer une carte de Paris ?",
+                  "Génère une carte image de Paris",
+                  "Peux-tu générer ou afficher une carte de Paris ?",
+                  "Je voudrais voir la carte de Paris",
+                  "Donne-moi un plan de Paris",
+                  "Tu peux afficher une carte de Paris s'il te plaît"):
+            spec = cartes.analyser_demande(q)
+            self.assertIsNotNone(spec, q)
+            self.assertEqual(spec["type"], "lieu", q)
+            self.assertEqual(spec["lieu"], "Paris", q)
+        for q in ("Traduis la carte de visite",
+                  "Fais-moi un plan de dissertation",
+                  "Explique-moi la carte de visite"):
+            self.assertIsNone(cartes.analyser_demande(q), q)
+
 
 class TestAppsControle(unittest.TestCase):
     def test_analyse_et_securite(self):
@@ -835,38 +851,64 @@ class TestDemarrageEtUI(unittest.TestCase):
             self.assertFalse(pix.isNull())
             ecran.close()
 
-    def test_bloc_carte_iframe_sans_boutons(self):
+    def test_bloc_carte_statique_sans_moteur_web(self):
+        import carte_statique
+        from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+        from PySide6.QtGui import QColor, QImage
         md = cartes.repondre("carte de Paris")
         self.assertTrue(md.startswith("Voici votre carte de **Paris** :"))
         self.assertNotIn("Ouvrir dans Google Maps", md)
-        blocs = markdown_vue.decouper(md)
-        map_spec = [b for b in blocs if b[0] == "map"][0]
+        map_spec = [b for b in markdown_vue.decouper(md) if b[0] == "map"][0]
+        app = QApplication.instance() or QApplication([])
         carte_w = markdown_vue.BlocCarte()
+        self.assertFalse(hasattr(carte_w, "vue_web"))
+        self.assertFalse(hasattr(carte_w, "_assurer_web"))
         self.assertFalse(hasattr(carte_w, "b_ouvrir"))
         self.assertFalse(hasattr(carte_w, "b_toggle"))
-        captured = {}
-        fake_web = mock.MagicMock()
-        fake_web.setHtml.side_effect = lambda html_doc, base_url: captured.update({"html": html_doc, "base": base_url.toString()})
-        carte_w.vue_web = fake_web
+        self.assertFalse(hasattr(carte_w, "b_toggle"))
+        source = QImage(64, 64, QImage.Format_ARGB32)
+        source.fill(QColor("#dfe6f5"))
+        tampon = QBuffer()
+        tampon.open(QIODevice.WriteOnly)
+        source.save(tampon, "PNG")
+        png = bytes(tampon.data())
+        appels = []
 
-        # 1. Mode carte moderne par defaut (Leaflet local + Esri Plan/Satellite, zero Carto API key)
-        carte_w.maj(map_spec)
-        html_mod = captured.get("html", "")
-        self.assertNotIn("cartocdn", html_mod)
-        self.assertNotIn("unpkg.com", html_mod)
-        self.assertIn("World_Street_Map", html_mod)
-        self.assertIn("World_Imagery", html_mod)
-        self.assertIn("definirCouche", html_mod)
-        self.assertTrue(hasattr(carte_w, "b_couche"))
-        self.assertEqual(carte_w.b_couche.text(), "Satellite")
-        carte_w.basculer_couche()
-        self.assertEqual(carte_w.b_couche.text(), "Plan")
+        def faux_charger(spec, largeur, hauteur, satellite=False, pause=None):
+            appels.append((spec.get("titre"), satellite, largeur, hauteur))
+            return png
 
-        # 2. Mode Google Maps Embed API v1 si cle Maps presente
-        map_spec_v1 = ("map", {**map_spec[1], "embed_v1_url": "https://www.google.com/maps/embed/v1/place?key=TEST&q=Paris"})
-        carte_w.maj(map_spec_v1)
-        self.assertIn("<iframe ", captured.get("html", ""))
-        self.assertIn("maps/embed/v1/place", captured.get("html", ""))
+        with mock.patch("carte_statique.charger_image", side_effect=faux_charger):
+            carte_w.resize(540, 326)
+            carte_w.maj(map_spec)
+            for _ in range(100):
+                app.processEvents()
+                if not carte_w.en_chargement:
+                    break
+                time.sleep(0.01)
+            self.assertEqual(carte_w.erreur, "")
+            self.assertFalse(carte_w.image.isNull())
+            self.assertTrue(hasattr(carte_w, "b_couche"))
+            self.assertEqual(carte_w.b_couche.text(), "Satellite")
+            carte_w.basculer_couche()
+            for _ in range(100):
+                app.processEvents()
+                if not carte_w.en_chargement:
+                    break
+                time.sleep(0.01)
+            self.assertEqual(carte_w.b_couche.text(), "Plan")
+            self.assertEqual(appels[-1][1], True)
+            self.assertFalse(carte_w.grab().isNull())
+            self.assertNotIn("QtWebEngine", " ".join(sorted(sys.modules)))
+
+        # Image native reelle (geocodage et tuiles simules, aucun reseau).
+        with mock.patch.object(carte_statique, "geocoder", return_value=(48.8566, 2.3522)), \
+                mock.patch.object(carte_statique, "tuile", return_value=png):
+            octets = carte_statique.charger_image(cartes.analyser_demande("carte de Paris"), 320, 200)
+            self.assertTrue(octets.startswith(b"\x89PNG"))
+            octets_sat = carte_statique.charger_image(
+                cartes.analyser_demande("carte de Paris"), 320, 200, satellite=True)
+            self.assertTrue(octets_sat.startswith(b"\x89PNG"))
 
 
 
@@ -1011,11 +1053,23 @@ class TestRendu(unittest.TestCase):
             bloc.hauteur(300)
 
     def test_carte_sans_reseau(self):
+        import carte_statique
         app = QApplication.instance() or QApplication([])
-        carte = markdown_vue.BlocCarte()
-        carte._assurer_web = lambda: False
-        carte.maj(markdown_vue.decouper(cartes.repondre("itinéraire de Nantes à Paris"))[-1])
-        self.assertTrue(carte.erreur)
+        with mock.patch("carte_statique.charger_image",
+                        side_effect=carte_statique.ErreurCarte(
+                            "Fond de carte injoignable : vérifiez la connexion.")):
+            carte = markdown_vue.BlocCarte()
+            carte.resize(540, 300)
+            carte.maj(markdown_vue.decouper(cartes.repondre("itinéraire de Nantes à Paris"))[-1])
+            for _ in range(100):
+                app.processEvents()
+                if not carte.en_chargement:
+                    break
+                time.sleep(0.01)
+            self.assertTrue(carte.erreur)
+            self.assertIn("injoignable", carte.erreur)
+            self.assertTrue(carte.image.isNull())
+            self.assertFalse(carte.grab().isNull())
 
 
 class TestCorrectifs(unittest.TestCase):

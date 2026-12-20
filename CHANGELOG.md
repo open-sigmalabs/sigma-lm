@@ -17,10 +17,18 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 - Hardened sensitive-data filter: fullwidth forms, invisible characters, Cyrillic homoglyphs and English cues (`my password`, `my address`...).
 - `--sans-reseau` (or `SIGMA_SANS_RESEAU=1`): blocks all external connections, including child processes; local addresses stay allowed. Online routing and web search fall back to local.
 - Theme setting in Settings → System: System (default), Light or Dark; changing it restarts Sigma.
-- Ergonomics: shortcuts `Ctrl+.` (stop) and `Ctrl+Shift+R` (try again), buttons "Copy the answer" and "Try again" with tooltips, clear translated message with a download link when no local model is installed.
+- System prompts (local and online, French and English): Sigma now states its name explicitly and says it must never claim to be Gemma, Google or another model.
+- Guided setup: the Privacy step now offers installing the small PII model (piily-small, about 107 MB) with the animated Google-style progress bar, progress in MB, cancellation on close and SHA-256 check (`installer_filtre.installer` takes `progres` and `arret`).
+- Model download on demand in the guided setup: Sigma bundles no AI model. The user chooses the model, then clicks "Install this model"; the file is downloaded and checked (SHA-256). The download uses a new Google-style animated bar (`barre_telechargement.py`): rounded card, four-color spinner, gradient bar with moving highlight and percentage.
+- Ergonomics: shortcuts `Ctrl+.` (stop) and `Ctrl+Shift+R` (try again), buttons "Copy" (was "Copy the answer") and "Try again" with tooltips, clear translated message with a download link when no local model is installed.
 
 ### Changed
 
+- Map requests with a polite prefix or a request verb are now detected: "Peux-tu me montrer une carte de Paris ?", "Génère une carte image de Paris", "Peux-tu générer ou afficher une carte de Paris ?", "Je voudrais voir la carte de Paris", "Donne-moi un plan de Paris". These show the map block instead of a text answer from the model.
+- Online fallback when the primary NVIDIA model (Nemotron Ultra 550B) is degraded or unavailable: Sigma now switches to the generalist model on any refusal or HTTP 400/404 (not only 404) when no text was received yet, keeps that fallback for the session, and still retries local as a last resort.
+- The installer no longer downloads a local model. It installs llama.cpp only; at first launch Sigma asks which model the user wants and downloads it. `-Model` still downloads a chosen model during installation.
+
+- Lighter `Sigma.exe` and faster start (about 270 MB to 98 MB): the map block uses a lightweight static image instead of QtWebEngine. `carte_statique.py` looks up the place on OpenStreetMap Nominatim, downloads Esri tiles and assembles them into a native PNG card (`bloc_carte.py`) with markers, an itinerary line and a Plan/Satellite switch; a click opens Google Maps in the browser. No web engine is bundled. `build_exe.ps1` excludes QtWebEngine and the other unused PySide6 modules, and `build_hooks\` keeps only the English and French Qt translations. The unused Leaflet files are removed from `assets/`.
 - Default interface language is now English. French stays available in Réglages → Système and on the first guided setup page; an already saved choice is kept.
 - README: the top of the file presents the two install ways, the standalone `Sigma.exe` executable or the command-line installer.
 

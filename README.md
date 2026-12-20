@@ -110,12 +110,12 @@ Two ways: the standalone executable (no Python) or the command-line installer (P
 
 ### Executable (no Python needed)
 
-1. Open the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and download `Sigma.exe` (about 266 MB).
+1. Open the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and download `Sigma.exe` (about 98 MB).
 2. Put it in a folder, for example `C:\Sigma`.
 3. For the local model, either copy `llama\llama-server.exe` from the llama.cpp `b13523` CPU build into `C:\Sigma\llama\` (or run `installer.ps1` once in a folder with Python), then let the guided setup download the model into `C:\Sigma\modeles\`. Without a local model, Sigma still works with an NVIDIA API key or a local server already listening at `http://127.0.0.1:1234`.
 4. Double-click `Sigma.exe`. The guided setup opens on first launch.
 
-Data stays next to `Sigma.exe`: `Memoire\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. The executable does not install automatic updates itself: when a new version is out, download the new exe from the releases page. The release notes give the SHA-256 and Ed25519 signature of `Sigma.exe` (`Sigma.exe SHA256:` and `Sigma.exe SIGNATURE:` lines) so you can verify the download.
+Data stays next to `Sigma.exe`: `Memoire\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. The executable does not contain any AI model: at first launch Sigma asks which model you want and downloads it next to the executable. The executable does not install automatic updates itself: when a new version is out, download the new exe from the releases page. The release notes give the SHA-256 and Ed25519 signature of `Sigma.exe` (`Sigma.exe SHA256:` and `Sigma.exe SIGNATURE:` lines) so you can verify the download.
 
 #### Build the executable yourself
 
@@ -123,7 +123,7 @@ Data stays next to `Sigma.exe`: `Memoire\`, `modeles\`, `llama\`, `.env`, `mcp.j
 .\build_exe.ps1
 ```
 
-This builds `dist\Sigma.exe` with PyInstaller: one Windows executable with Python, PySide6 and the dependencies inside (about 266 MB). Users do not need Python, Git, or a `.venv`.
+This builds `dist\Sigma.exe` with PyInstaller: one Windows executable with Python, PySide6 and the dependencies inside (about 98 MB). Users do not need Python, Git, or a `.venv`. `build_exe.ps1` excludes the PySide6 modules that Sigma does not use, including QtWebEngine: the map block uses a lightweight static image (`carte_statique.py`, Nominatim place lookup and Esri tiles assembled into a native PNG card; a click opens Google Maps). `build_hooks\` keeps only the English and French Qt translations.
 
 ### Command line install (Python 3.12)
 
@@ -133,9 +133,9 @@ Open **PowerShell** (Start menu, type `PowerShell`), paste this command, and pre
 irm https://raw.githubusercontent.com/open-sigmalabs/sigma-lm/main/installer.ps1 | iex
 ```
 
-The command downloads the repository into `%LOCALAPPDATA%\Sigma`, runs `installer.ps1`, checks Python 3.12, creates a `.venv` environment (and recreates it if it uses another Python version), installs the dependencies, checks the imports, asks which local model to download, downloads llama.cpp into `llama\` and the chosen model into `modeles\`, places a **Sigma** shortcut on the Desktop, and writes `installation.log`. At the end, it offers to open Sigma. Sigma starts the local model at launch and keeps it running after exit.
+The command downloads the repository into `%LOCALAPPDATA%\Sigma`, runs `installer.ps1`, checks Python 3.12, creates a `.venv` environment (and recreates it if it uses another Python version), installs the dependencies, checks the imports, downloads llama.cpp into `llama\`, places a **Sigma** shortcut on the Desktop, and writes `installation.log`. At the end, it offers to open Sigma. Sigma starts the local model at launch and keeps it running after exit.
 
-The installer proposes four models. Enter a number or press Enter for the default (the model already chosen, or `gemma-3-1b-it`):
+The installer does not download a local model. At first launch, Sigma asks which model you want and downloads it into `modeles\` with a progress animation and a SHA-256 check. The choices are:
 
 | # | Model | Size | Notes |
 |---|---|---|---|
@@ -144,11 +144,11 @@ The installer proposes four models. Enter a number or press Enter for the defaul
 | 3 | `gemma-3-4b-it` Q4_K_M | about 2.5 GB | Stronger, needs more RAM |
 | 4 | `Qwen3-4B` Q4_K_M | about 2.5 GB | Stronger, needs more RAM |
 
-The choice is saved in `modeles\choisi.txt`. To choose without the prompt, pass `-Model 2` or `-Model qwen3-1.7b`.
+The choice is saved in `modeles\choisi.txt`. To download a model during installation without the prompt, pass `-Model 2` or `-Model qwen3-1.7b`.
 
 You can also run `installer.ps1` inside a local clone: it then installs in the clone folder.
 
-> `installer.ps1` assumes that Python 3.12 is already installed. If llama.cpp or the model cannot be downloaded, the installation still completes: Sigma then uses a local server already running at `http://127.0.0.1:1234` (for example LM Studio). Use `-SkipModel` to skip both downloads.
+> `installer.ps1` assumes that Python 3.12 is already installed. If llama.cpp cannot be downloaded, the installation still completes: Sigma then uses a local server already running at `http://127.0.0.1:1234` (for example LM Studio). Use `-SkipModel` to skip the llama.cpp download (and the `-Model` download).
 
 #### Manual
 
@@ -164,7 +164,7 @@ Core dependencies: `PySide6`, `pygments`, `ddgs`, `sympy`, `numpy`, `psutil`, `c
 python installer_filtre.py
 ```
 
-This downloads the `Jwuthrich/piily-small` model (about 73 MB, pinned revision, SHA-256 verified) into `modele_pii/`, which is git-ignored. Without it, only the regex layer is active.
+This downloads the `Jwuthrich/piily-small` model (about 107 MB, pinned revision, SHA-256 verified) into `modele_pii/`, which is git-ignored. Without it, only the regex layer is active. The guided setup also offers to install it from the Privacy step, with the animated progress bar.
 
 ## Quick Start
 
@@ -181,7 +181,7 @@ pythonw sigma.pyw
 - Only one instance runs at a time. Launching again brings the existing window to the foreground.
 - To start with Windows, go to **Menu → System → "Launch at Windows startup"**.
 - Settings: **Menu → Settings…**, or type `?` in an empty input field to show shortcut help.
-- On first launch, a guided setup helps you choose local or online mode, the local model to download (when no model is installed yet: the same four choices as the installer, with a progress bar and SHA-256 check), the NVIDIA key (optional), the filter, the notes folder, and MCP. Existing settings are never requested again. Use **"Review guided setup…"** to reopen it. When the chosen model changes, Sigma restarts its own llama-server with the new model; another server (LM Studio) is left alone.
+- On first launch, a guided setup helps you choose local or online mode, the local model to install (when no model is installed yet: the same four choices as the installer, downloaded on demand with an animated Google-style progress bar and a SHA-256 check), the NVIDIA key (optional), the filter, the notes folder, and MCP. Existing settings are never requested again. Use **"Review guided setup…"** to reopen it. When the chosen model changes, Sigma restarts its own llama-server with the new model; another server (LM Studio) is left alone.
 
 ## Usage
 

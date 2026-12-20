@@ -468,7 +468,7 @@ class TestErgonomie004(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fen = self.fenetre(tmp)
             try:
-                self.assertEqual(fen.b_copier.text(), "Copier la réponse")
+                self.assertEqual(fen.b_copier.text(), "Copier")
                 self.assertEqual(fen.b_refaire.text(), "Réessayer")
             finally:
                 fen.close()

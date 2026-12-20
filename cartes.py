@@ -185,9 +185,20 @@ def _construire_spec_ou_itineraire(q: str, force: bool = False) -> dict[str, Any
     # 5. Lieu explicite sur carte / Google Maps
     # La demande doit porter sur la carte elle-meme : « traduis la carte de visite »
     # ou « fais-moi un plan de dissertation » n'en sont pas.
+    # Prefixes polis ou verbes de demande : « peux-tu me montrer », « génère », etc.
+    prefixe = (
+        r"(?:(?:ou\s+)?(?:est-ce\s+que\s+)?"
+        r"(?:tu\s+peux|peux[- ]tu|pourrais[- ]tu|"
+        r"je\s+(?:veux|voudrais|souhaite|aimerais)|j'aimerais|me|nous|"
+        r"(?:affiche(?:r)?|montre(?:r)?|ouvre(?:r)?|ouvrir|trouve(?:r)?|localise(?:r)?|"
+        r"cherche(?:r)?|donne(?:r)?|g[ée]n[éeè]re(?:r)?|cr[ée]e(?:r)?|dessine(?:r)?|"
+        r"fais|faire|voir)(?:-moi|-nous)?|s'il\s+te\s+pla[iî]t|stp)\s+)*"
+    )
     m_lieu = re.search(
-        r"(?i)^(?:(?:affiche|montre|ouvre|trouve|localise|cherche|voir)(?:-moi)?\s+)?"
-        r"(?:sur\s+)?(?:(?:la\s+|une\s+)?carte|(?:le\s+|un\s+)?plan|google\s*maps|maps)\s+"
+        r"(?i)^" + prefixe +
+        r"(?:sur\s+)?(?:(?:la\s+|une\s+|l'|ta\s+|ma\s+)?carte"
+        r"(?:\s+(?:image|interactive|google))?|(?:le\s+|un\s+)?plan|"
+        r"google\s*maps|maps)\s+"
         r"(?:de\s+la\s+|de\s+l'|des\s+|du\s+|de\s+|d'|pour\s+)?(.+)$",
         propre,
     )
@@ -197,6 +208,18 @@ def _construire_spec_ou_itineraire(q: str, force: bool = False) -> dict[str, Any
             r"(?:visite|voeux|credit|memoire|fidelite|vitale|grise|semaine|dissertation|"
             r"travail|cours|revision|table|bataille|action|marketing)\b", _sans_accents(lieu or ""))
         if lieu and len(lieu) >= 2 and not pas_un_lieu:
+            return _spec_lieu(lieu)
+
+    # 5 bis. Lieu avant la carte : « Montre-moi Paris sur une carte »
+    m_lieu_avant = re.search(
+        r"(?i)^" + prefixe +
+        r"(?P<lieu>[A-ZÀ-Ý][^,]{1,60}?)\s+(?:sur|dans)\s+"
+        r"(?:une\s+|la\s+|ta\s+|ma\s+|google\s+)?(?:carte|plan|google\s*maps|maps)\s*$",
+        propre,
+    )
+    if m_lieu_avant:
+        lieu = _nettoyer_lieu(m_lieu_avant.group("lieu"))
+        if lieu and len(lieu) >= 2:
             return _spec_lieu(lieu)
 
     # 6. "ou est X", "ou se trouve X", "c'est ou X", "situe X"

@@ -407,6 +407,11 @@ _EN = {
     "Regex seule (modèle local absent ou désactivé)": "Regex only (local model missing or off)",
     "regex seule (modèle local absent ou désactivé)": "regex only (local model missing or off)",
     "Le modèle local est installé.": "The local model is installed.",
+    "Installer le petit modèle PII": "Install the small PII model",
+    "Le modèle local n'est pas installé : la regex reste active. Tu peux l'installer maintenant (petit modèle PII, environ 107 Mo).":
+        "The local model is not installed: the regex stays active. You can install it now (small PII model, about 107 MB).",
+    "Téléchargement du petit modèle PII en cours…": "Downloading the small PII model…",
+    " Mo reçus)…": " MB received)…",
     "Le modèle local n'est pas installé : la regex reste active. Installe-le plus tard avec `python installer_filtre.py`.":
         "The local model is not installed: the regex stays active. Install it later with `python installer_filtre.py`.",
     "Une question qui contient l'un de ces mots reste sur ta machine (sépare-les par des points-virgules) :":
@@ -940,6 +945,17 @@ _EN.update({
     "abîmé": "damaged",
     "Copier la réponse": "Copy the answer",
     "Copier la réponse  (Ctrl+Maj+C)": "Copy the answer  (Ctrl+Shift+C)",
+    "Copier  (Ctrl+Maj+C)": "Copy  (Ctrl+Shift+C)",
+    "Installer ce modèle": "Install this model",
+    "Téléchargement en cours : réception des données…":
+        "Download in progress: receiving data…",
+    "Modèle local. Aucun modèle n'est installé : Sigma ne contient pas d'IA. "
+    "Choisis le modèle que tu veux, puis clique sur Installer : Sigma le "
+    "télécharge et vérifie le fichier. Tu pourras changer plus tard en "
+    "relançant l'installateur.":
+        "Local model. No model is installed: Sigma does not include an AI model. "
+        "Choose the model you want, then click Install: Sigma downloads it and "
+        "checks the file. You can change it later by running the installer again.",
     "Réessayer : poser la question à nouveau": "Try again: ask the question again",
     "Arrêter la réponse en cours": "Stop the current answer",
     "Ctrl+Maj+R": "Ctrl+Shift+R",

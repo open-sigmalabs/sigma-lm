@@ -8,6 +8,7 @@ SHA-256 puis les ecrit dans `modele_pii/`. Aucun autre acces reseau.
 from __future__ import annotations
 
 import hashlib
+import os
 import sys
 import urllib.request
 from pathlib import Path
@@ -18,6 +19,7 @@ DOSSIER = DOSSIER_APP
 DESTINATION = DOSSIER / "modele_pii"
 REVISION = "ebd49972794e00883588ca1b9ebe0387fce5f5da"
 BASE = f"https://huggingface.co/Jwuthrich/piily-small/resolve/{REVISION}/"
+TAILLE_TOTALE = 107_500_000  # ordre de grandeur : tokenizer + modele ONNX
 FICHIERS = {
     "config.json": "78fd7cad9501c324f6278316592934dc57522a6430cbe4c9a7fec9a515c5efb9",
     "tokenizer.json": "609d8f4c067cd3950f88594c5a802616cea245823836ef5848ee4fc40aab5b6f",
@@ -33,29 +35,80 @@ def _sha256(chemin: Path) -> str:
     return h.hexdigest()
 
 
-def installer(destination: Path | None = None, journal=print) -> bool:
+def installer(destination: Path | None = None, journal=print, progres=None, arret=None) -> bool:
+    """Telecharge les fichiers du modele dans `destination`.
+
+    `progres(recu, total)` est appele pendant le transfert. `arret` est un
+    threading.Event qui interrompt le transfert. Renvoie True si tout est installe.
+    """
     dest = Path(destination) if destination else DESTINATION
     ok = True
+    recu_total = 0
+    total_estime = 0
     for rel, attendu in FICHIERS.items():
         cible = dest.joinpath(*rel.split("/"))
         if cible.exists() and _sha256(cible) == attendu:
             journal(f"déjà présent : {rel}")
+            try:
+                taille = cible.stat().st_size
+            except OSError:
+                taille = 0
+            recu_total += taille
+            total_estime += taille
+            if progres is not None:
+                progres(recu_total, max(total_estime, TAILLE_TOTALE))
             continue
         cible.parent.mkdir(parents=True, exist_ok=True)
         journal(f"téléchargement : {rel}")
+        partiel = cible.with_name(cible.name + ".part")
+        empreinte = hashlib.sha256()
+        recu = 0
         try:
+            if arret is not None and arret.is_set():
+                raise InterruptedError("Téléchargement annulé.")
             req = urllib.request.Request(BASE + rel, headers={"User-Agent": "Sigma-Filtre/1.0"})
-            with urllib.request.urlopen(req, timeout=120) as r:
-                donnees = r.read()
-            if hashlib.sha256(donnees).hexdigest() != attendu:
+            with urllib.request.urlopen(req, timeout=120) as r, partiel.open("wb") as sortie:
+                longueur = int(r.headers.get("Content-Length") or 0)
+                if longueur > 0:
+                    total_estime += longueur
+                while True:
+                    if arret is not None and arret.is_set():
+                        raise InterruptedError("Téléchargement annulé.")
+                    bloc = r.read(256 * 1024)
+                    if not bloc:
+                        break
+                    sortie.write(bloc)
+                    empreinte.update(bloc)
+                    recu += len(bloc)
+                    if progres is not None:
+                        progres(recu_total + recu,
+                                max(total_estime, TAILLE_TOTALE, recu_total + recu))
+            if empreinte.hexdigest() != attendu:
                 journal(f"ERREUR : empreinte SHA-256 inattendue pour {rel}")
+                try:
+                    partiel.unlink()
+                except OSError:
+                    pass
                 ok = False
                 continue
-            cible.write_bytes(donnees)
+            os.replace(partiel, cible)
+            recu_total += recu
+        except InterruptedError:
+            try:
+                partiel.unlink()
+            except OSError:
+                pass
+            raise
         except Exception as exc:
+            try:
+                partiel.unlink()
+            except OSError:
+                pass
             journal(f"ERREUR pour {rel} : {exc}")
             ok = False
     journal(f"Modèle dans : {dest}")
+    if ok and progres is not None:
+        progres(max(recu_total, 1), max(recu_total, 1))
     return ok
 
 

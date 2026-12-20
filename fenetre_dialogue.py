@@ -30,8 +30,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from barre_telechargement import BarreGoogle
 import en_fond
 import filtre_pii
+import installer_filtre
 import filtre_sensible
 import langue
 import mcp
@@ -991,9 +993,10 @@ class DialogueAccueil(_DialogueCarte):
         page = QVBoxLayout()
         page.setSpacing(8)
         intro = QLabel(
-            "Modèle local. Choisis le modèle à télécharger : Sigma tourne avec "
-            "llama.cpp, sur ta machine. Tu pourras changer plus tard en relançant "
-            "l'installateur.")
+            "Modèle local. Aucun modèle n'est installé : Sigma ne contient pas d'IA. "
+            "Choisis le modèle que tu veux, puis clique sur Installer : Sigma le "
+            "télécharge et vérifie le fichier. Tu pourras changer plus tard en "
+            "relançant l'installateur.")
         intro.setWordWrap(True)
         page.addWidget(intro)
         choisi = modeles_locaux.lire_choix()
@@ -1021,13 +1024,12 @@ class DialogueAccueil(_DialogueCarte):
         self.label_modele = QLabel("")
         self.label_modele.setWordWrap(True)
         page.addWidget(self.label_modele)
-        self.barre_modele = QProgressBar()
-        self.barre_modele.setTextVisible(False)
+        self.barre_modele = BarreGoogle()
         self.barre_modele.setRange(0, 100)
         self.barre_modele.setValue(0)
         self.barre_modele.hide()
         page.addWidget(self.barre_modele)
-        self.btn_telecharger = self._bouton("Télécharger ce modèle", "secondaire")
+        self.btn_telecharger = self._bouton("Installer ce modèle", "secondaire")
         self.btn_telecharger.clicked.connect(self._telecharger_modele)
         page.addWidget(self.btn_telecharger, alignment=Qt.AlignLeft)
         page.addStretch(1)
@@ -1091,8 +1093,12 @@ class DialogueAccueil(_DialogueCarte):
         self._dl = etat
         self._arret_dl = threading.Event()
         arret = self._arret_dl
+        self.barre_modele.reinitialiser()
         self.barre_modele.setRange(0, 100)
         self.barre_modele.setValue(0)
+        self.barre_modele.setLegende(
+            langue.t("Téléchargement de ") + modele.nom + langue.t(" en cours…"))
+        self.barre_modele.setActif(True)
         self.barre_modele.show()
         self.label_modele.setText(f"Téléchargement de {modele.nom} en cours…")
         self.btn_telecharger.setEnabled(False)
@@ -1118,6 +1124,9 @@ class DialogueAccueil(_DialogueCarte):
         if etat is None:
             self._timer_dl.stop()
             return
+        if etat.get("type") == "pii":
+            self._suivre_pii(etat)
+            return
         total = etat["total"]
         if total > 0 and not etat["fini"]:
             pourcentage = int(100 * etat["recu"] / total)
@@ -1125,6 +1134,8 @@ class DialogueAccueil(_DialogueCarte):
             self.label_modele.setText(
                 f"Téléchargement en cours : {pourcentage} % "
                 f"({etat['recu'] / (1024 ** 3):.1f} Go reçus)…")
+        else:
+            self.label_modele.setText("Téléchargement en cours : réception des données…")
         if not etat["fini"]:
             langue.traduire_interface(self)
             return
@@ -1134,6 +1145,9 @@ class DialogueAccueil(_DialogueCarte):
         self._bloquer_navigation(False)
         if etat["ok"]:
             self.barre_modele.setValue(100)
+            self.barre_modele.setTermine(True)
+            self.barre_modele.setLegende(langue.t(
+                "Téléchargement terminé : le modèle est vérifié et prêt."))
             self.label_modele.setText(
                 "Téléchargement terminé : le modèle est vérifié et prêt.")
             self.btn_telecharger.setEnabled(False)
@@ -1147,7 +1161,8 @@ class DialogueAccueil(_DialogueCarte):
                     if choix is modele:
                         bouton.setText(texte)
         else:
-            self.barre_modele.hide()
+            self.barre_modele.setErreur(True)
+            self.barre_modele.setLegende(langue.t("Échec du téléchargement : ") + etat["erreur"])
             self.label_modele.setText(
                 f"Échec du téléchargement : {etat['erreur']}")
             self.btn_telecharger.setEnabled(True)
@@ -1189,16 +1204,106 @@ class DialogueAccueil(_DialogueCarte):
         self.case_filtre.setChecked(
             str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
         page.addWidget(self.case_filtre)
-        if filtre_pii.modele_present():
-            etat = "Le modèle local est installé."
-        else:
-            etat = ("Le modèle local n'est pas installé : la regex reste active. "
-                    "Installe-le plus tard avec `python installer_filtre.py`.")
-        label = QLabel(etat)
-        label.setWordWrap(True)
-        page.addWidget(label)
+        self.label_pii = QLabel("")
+        self.label_pii.setWordWrap(True)
+        page.addWidget(self.label_pii)
+        self.barre_pii = BarreGoogle()
+        self.barre_pii.setRange(0, 100)
+        self.barre_pii.setValue(0)
+        self.barre_pii.hide()
+        page.addWidget(self.barre_pii)
+        self.btn_pii = self._bouton("Installer le petit modèle PII", "secondaire")
+        self.btn_pii.clicked.connect(self._installer_pii)
+        page.addWidget(self.btn_pii, alignment=Qt.AlignLeft)
         page.addStretch(1)
+        self._maj_pii()
         return page
+
+    def _maj_pii(self):
+        if not hasattr(self, "label_pii"):
+            return
+        if filtre_pii.modele_present():
+            self.label_pii.setText("Le modèle local est installé.")
+            self.btn_pii.hide()
+        elif self._dl is not None and self._dl.get("type") == "pii":
+            self.btn_pii.setEnabled(False)
+            self.btn_pii.show()
+        else:
+            self.label_pii.setText(
+                "Le modèle local n'est pas installé : la regex reste active. "
+                "Tu peux l'installer maintenant (petit modèle PII, environ 107 Mo).")
+            self.btn_pii.setEnabled(self._dl is None)
+            self.btn_pii.show()
+        langue.traduire_interface(self)
+
+    def _installer_pii(self):
+        if self._dl is not None or filtre_pii.modele_present():
+            return
+        etat = {"type": "pii", "recu": 0, "total": 0, "fini": False, "ok": False, "erreur": ""}
+        self._dl = etat
+        self._arret_dl = threading.Event()
+        arret = self._arret_dl
+        self.barre_pii.reinitialiser()
+        self.barre_pii.setRange(0, 100)
+        self.barre_pii.setValue(0)
+        self.barre_pii.setLegende(langue.t("Téléchargement du petit modèle PII en cours…"))
+        self.barre_pii.setActif(True)
+        self.barre_pii.show()
+        self.label_pii.setText("Téléchargement du petit modèle PII en cours…")
+        self.btn_pii.setEnabled(False)
+        self._bloquer_navigation(True)
+
+        def progres(recu, total):
+            etat["recu"], etat["total"] = recu, total
+
+        def travail():
+            messages = []
+            try:
+                ok = installer_filtre.installer(progres=progres, arret=arret, journal=messages.append)
+                if ok:
+                    etat["ok"] = True
+                else:
+                    etat["erreur"] = next(
+                        (m for m in reversed(messages) if "ERREUR" in m),
+                        "Téléchargement impossible.")
+            except Exception as exc:
+                etat["erreur"] = str(exc) or "Téléchargement impossible."
+            finally:
+                etat["fini"] = True
+
+        threading.Thread(target=travail, daemon=True).start()
+        self._timer_dl.start()
+
+    def _suivre_pii(self, etat):
+        total = etat["total"]
+        if total > 0 and not etat["fini"]:
+            pourcentage = int(100 * etat["recu"] / total)
+            self.barre_pii.setValue(max(0, min(100, pourcentage)))
+            self.label_pii.setText(
+                f"Téléchargement en cours : {pourcentage} % "
+                f"({etat['recu'] / (1024 ** 2):.1f} Mo reçus)…")
+        if not etat["fini"]:
+            langue.traduire_interface(self)
+            return
+        self._timer_dl.stop()
+        self._dl = None
+        self._arret_dl = None
+        self._bloquer_navigation(False)
+        if etat["ok"]:
+            self.barre_pii.setValue(100)
+            self.barre_pii.setTermine(True)
+            self.barre_pii.setLegende(langue.t("Le modèle local est installé."))
+            self.label_pii.setText("Le modèle local est installé.")
+            self.btn_pii.setEnabled(False)
+            self.btn_pii.hide()
+            if hasattr(self, "case_filtre"):
+                filtre_sensible.activer_modele_pii(bool(self.case_filtre.isChecked()))
+        else:
+            self.barre_pii.setErreur(True)
+            self.barre_pii.setLegende(langue.t("Échec du téléchargement : ") + etat["erreur"])
+            self.label_pii.setText(f"Échec du téléchargement : {etat['erreur']}")
+            self.btn_pii.setEnabled(True)
+        langue.traduire_interface(self)
 
     def _page_notes(self):
         page = QVBoxLayout()

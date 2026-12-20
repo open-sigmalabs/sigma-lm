@@ -10,6 +10,11 @@
     llama-server.exe and the GGUF model are downloaded separately (installer.ps1
     or the guided setup), not inside the exe.
 
+    Unused PySide6 modules are excluded to make Sigma.exe smaller and faster to
+    start. QtWebEngine is excluded: the map block uses a lightweight static image
+    (carte_statique.py) instead of a web engine. The hook in build_hooks\ keeps
+    only the English and French Qt translations.
+
 .PARAMETER SkipInstall
     Do not run pip install pyinstaller; use the installed version.
 
@@ -37,6 +42,22 @@ try {
             throw 'Could not install PyInstaller.'
         }
     }
+
+    # PySide6 modules that Sigma does not import. Excluding them removes their
+    # DLLs, plugins and translations from Sigma.exe.
+    $excludedModules = @(
+        'Qt3DAnimation', 'Qt3DCore', 'Qt3DExtras', 'Qt3DInput', 'Qt3DLogic', 'Qt3DRender',
+        'QtAxContainer', 'QtBluetooth', 'QtCanvasPainter', 'QtCharts', 'QtConcurrent', 'QtDBus',
+        'QtDataVisualization', 'QtDesigner', 'QtGraphs', 'QtGraphsWidgets', 'QtHelp', 'QtHttpServer',
+        'QtLabsStyleKit', 'QtLocation', 'QtMultimedia', 'QtMultimediaWidgets', 'QtNetworkAuth',
+        'QtNfc', 'QtOpenGL', 'QtOpenGLWidgets', 'QtPdfWidgets', 'QtPositioning', 'QtPrintSupport',
+        'QtQml', 'QtQuick', 'QtQuick3D', 'QtQuickControls2', 'QtQuickTest', 'QtQuickWidgets',
+        'QtRemoteObjects', 'QtScxml', 'QtSensors', 'QtSerialBus', 'QtSerialPort',
+        'QtSpatialAudio', 'QtSql', 'QtStateMachine', 'QtSvg', 'QtSvgWidgets', 'QtTest',
+        'QtTextToSpeech', 'QtUiTools', 'QtWebChannel', 'QtWebEngineCore', 'QtWebEngineQuick',
+        'QtWebEngineWidgets', 'QtWebSockets', 'QtWebView', 'QtXml'
+    )
+
     $arguments = @(
         '-m', 'PyInstaller',
         '--noconfirm', '--clean', '--onefile', '--windowed',
@@ -45,6 +66,7 @@ try {
         '--distpath', (Join-Path $root 'dist'),
         '--workpath', (Join-Path $root 'build\pyinstaller'),
         '--specpath', (Join-Path $root 'build'),
+        '--additional-hooks-dir', (Join-Path $root 'build_hooks'),
         '--add-data', ((Join-Path $root 'logo.png') + ';.'),
         '--add-data', ((Join-Path $root 'logo.ico') + ';.'),
         '--add-data', ((Join-Path $root 'logo_barre.png') + ';.'),
@@ -52,9 +74,13 @@ try {
         '--add-data', ((Join-Path $root 'assets') + ';assets'),
         '--add-data', ((Join-Path $root 'mcp.exemple.json') + ';.'),
         '--add-data', ((Join-Path $root 'entreprise.exemple.json') + ';.'),
-        '--add-data', ((Join-Path $root 'skills.exemple') + ';skills.exemple'),
-        (Join-Path $root 'sigma.pyw')
+        '--add-data', ((Join-Path $root 'skills.exemple') + ';skills.exemple')
     )
+    foreach ($module in $excludedModules) {
+        $arguments += @('--exclude-module', "PySide6.$module")
+    }
+    $arguments += (Join-Path $root 'sigma.pyw')
+
     Write-Host 'Building Sigma.exe with PyInstaller...' -ForegroundColor Cyan
     & $python @arguments
     if ($LASTEXITCODE -ne 0) {

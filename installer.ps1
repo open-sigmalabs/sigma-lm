@@ -1,4 +1,4 @@
-﻿﻿#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Installs Sigma in an isolated Python 3.12 virtual environment and creates a Desktop shortcut.
@@ -6,9 +6,11 @@
 .DESCRIPTION
     Run from a cloned repository, Sigma is installed in place.
     Run remotely (irm ... | iex), the repository archive is downloaded to %LOCALAPPDATA%\Sigma.
-    The installer also downloads llama.cpp (llama-server.exe, about 28 MB) into llama\ and the
-    gemma-3-1b-it GGUF model (about 800 MB) into modeles\. Sigma starts this local server by itself.
-    A transcript is written to installation.log in the installation folder.
+    The installer also downloads llama.cpp (llama-server.exe, about 28 MB) into llama\\.
+    The local model is not downloaded during installation: at first launch Sigma asks
+    which model you want and downloads it into modeles\. Use -Model to download a model
+    during installation. A transcript is written to installation.log in the installation
+    folder.
 
 .PARAMETER InstallDir
     Overrides the installation folder.
@@ -17,9 +19,9 @@
     Branch downloaded in remote mode. Default: main.
 
 .PARAMETER Model
-    Local model to download: a number from 1 to 4, a short name (gemma-3-1b-it, qwen3-1.7b,
-    gemma-3-4b-it, qwen3-4b) or a file name. Default: the model already chosen, or 1
-    (gemma-3-1b-it Q4_K_M, recommended).
+    Optional local model to download during installation: a number from 1 to 4, a short
+    name (gemma-3-1b-it, qwen3-1.7b, gemma-3-4b-it, qwen3-4b) or a file name. By default
+    no model is downloaded: Sigma asks which model you want at first launch.
 
 .PARAMETER SkipModel
     Do not download llama.cpp and the local model. Sigma then needs a local server already
@@ -258,14 +260,11 @@ function Select-LocalModel {
 
 function Install-LlamaCpp {
     param(
-        [Parameter(Mandatory)][string]$Directory,
-        [Parameter(Mandatory)][hashtable]$ModelSpec
+        [Parameter(Mandatory)][string]$Directory
     )
 
     $llamaDir  = Join-Path $Directory 'llama'
     $exePath   = Join-Path $llamaDir 'llama-server.exe'
-    $modelDir  = Join-Path $Directory 'modeles'
-    $modelPath = Join-Path $modelDir $ModelSpec.File
 
     if (Test-Path -LiteralPath $exePath) {
         Write-Done 'llama.cpp already installed'
@@ -284,6 +283,16 @@ function Install-LlamaCpp {
         }
         Write-Done "llama.cpp installed in $llamaDir"
     }
+}
+
+function Install-LocalModel {
+    param(
+        [Parameter(Mandatory)][string]$Directory,
+        [Parameter(Mandatory)][hashtable]$ModelSpec
+    )
+
+    $modelDir  = Join-Path $Directory 'modeles'
+    $modelPath = Join-Path $modelDir $ModelSpec.File
 
     if (Test-Path -LiteralPath $modelPath) {
         Write-Done "Model already present: $($ModelSpec.File)"
@@ -480,14 +489,21 @@ try {
 
     $chosenModel = $null
     if ($SkipModel) {
-        Write-Note 'Local model download skipped (-SkipModel).'
+        Write-Note 'llama.cpp and model downloads skipped (-SkipModel).'
     } else {
-        $chosenModel = Select-LocalModel -Directory $targetDir -Choice $Model
         try {
-            Install-LlamaCpp -Directory $targetDir -ModelSpec $chosenModel
+            Install-LlamaCpp -Directory $targetDir
         } catch {
             Write-Host "    [Warning] $($_.Exception.Message)" -ForegroundColor Yellow
             Write-Note 'Sigma can still use a local server already running at http://127.0.0.1:1234.'
+        }
+        if ($Model) {
+            $chosenModel = Select-LocalModel -Directory $targetDir -Choice $Model
+            try {
+                Install-LocalModel -Directory $targetDir -ModelSpec $chosenModel
+            } catch {
+                Write-Host "    [Warning] $($_.Exception.Message)" -ForegroundColor Yellow
+            }
         }
     }
     $selectedFile = ''
@@ -505,6 +521,8 @@ try {
     Write-Host 'Installation complete.' -ForegroundColor Green
     if ($localModelReady) {
         Write-Host "Sigma starts the local model ($selectedFile) by itself and keeps it running after exit."
+    } elseif (Test-Path -LiteralPath (Join-Path $targetDir 'llama\llama-server.exe')) {
+        Write-Host 'No local model yet: at first launch Sigma asks which model you want and downloads it.'
     } else {
         Write-Host 'Local model not installed. Sigma needs a local server at http://127.0.0.1:1234, or run the installer again.'
     }
