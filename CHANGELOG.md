@@ -5,7 +5,7 @@ All notable changes to Sigma.
 The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 [`archive/CHANGELOG-Gemma.md`](archive/CHANGELOG-Gemma.md).
 
-## [Unreleased]
+## [0.0.4-beta] — 2026-12-20
 
 ### Added
 

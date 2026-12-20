@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="150" height="32" viewBox="0 0 150 32" role="img" aria-label="Latest release">
+<svg xmlns="http://www.w3.org/2000/svg" width="185" height="32" viewBox="0 0 185 32" role="img" aria-label="Latest release">
   <title>Latest release</title>
-  <rect x="0.5" y="0.5" width="149" height="31" rx="15.5" fill="#131314" stroke="#3c4043" stroke-width="1" />
+  <rect x="0.5" y="0.5" width="184" height="31" rx="15.5" fill="#131314" stroke="#3c4043" stroke-width="1" />
   <g transform="translate(11, 8)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     <path d="M3.5 3.5h5.2l6 6-5.2 5.2-6-6z" />
     <circle cx="6.5" cy="6.5" r="1.1" fill="#a8c7fa" stroke="none" />
   </g>
   <text x="32" y="20.2" font-family="ui-sans-serif, &#39;Google Sans&#39;, Roboto, &#39;Segoe UI&#39;, sans-serif" font-size="10.5" font-weight="600" letter-spacing="0.06em" fill="#9aa0a6">VERSION</text>
-  <text x="95" y="20.5" font-family="ui-sans-serif, &#39;Google Sans&#39;, Roboto, &#39;Segoe UI&#39;, sans-serif" font-size="12" font-weight="600" fill="#e8eaed">v0.0.3</text>
+  <text x="95" y="20.5" font-family="ui-sans-serif, &#39;Google Sans&#39;, Roboto, &#39;Segoe UI&#39;, sans-serif" font-size="12" font-weight="600" fill="#e8eaed">v0.0.4-beta</text>
 </svg>

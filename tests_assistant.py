@@ -1898,7 +1898,7 @@ class TestMiseAJourDurcie(unittest.TestCase):
 
     def test_valeurs_de_configuration(self):
         import config
-        self.assertRegex(config.VERSION, r"^\d+\.\d+(\.\d+)?$")
+        self.assertRegex(config.VERSION, r"^\d+\.\d+(\.\d+)?(-[A-Za-z0-9.]+)?$")
         self.assertRegex(config.DEPOT_GITHUB, r"^[\w.-]+/[\w.-]+$")
 
     def test_bouton_de_bout_en_bout_sur_disque(self):
