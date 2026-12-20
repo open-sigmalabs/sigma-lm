@@ -20,7 +20,7 @@
 
 **Choose one way:**
 
-- **Executable (no Python needed):** download `Sigma.exe` from the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and run it. See [Executable (no Python needed)](#executable-no-python-needed).
+- **Setup wizard (no Python needed):** download `Sigma-Setup-0.0.4.exe` from the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and run it. Do not download `Sigma.exe` alone. See [Setup wizard (no Python needed)](#setup-wizard-no-python-needed).
 - **Command line (Python 3.12):** open PowerShell and run:
 
   ```powershell
@@ -100,26 +100,24 @@ To report a vulnerability, **do not open a public issue**. Use the private advis
 ## Requirements
 
 - Windows 10 or 11
-- Python 3.12 (tested with 3.12.10), only for the command-line install; the executable needs no Python
+- Python 3.12 (tested with 3.12.10), only for the command-line install; the setup wizard and the executable need no Python
 - The installer downloads llama.cpp (`llama-server.exe`, CPU build, SHA-256 verified) and the GGUF model you choose (SHA-256 verified). No separate application is needed.
 - *(Optional)* An NVIDIA API key for remote models and vision
 
 ## Installation
 
-Two ways: the standalone executable (no Python) or the command-line installer (Python 3.12).
+Two ways: the setup wizard (no Python) or the command-line installer (Python 3.12).
 
-### Executable (no Python needed)
+### Setup wizard (no Python needed)
 
-1. Open the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and download `Sigma.exe` (about 98 MB).
-2. Put it in a folder, for example `C:\Sigma`.
-3. For the local model, either copy `llama\llama-server.exe` from the llama.cpp `b13523` CPU build into `C:\Sigma\llama\` (or run `installer.ps1` once in a folder with Python), then let the guided setup download the model into `C:\Sigma\modeles\`. Without a local model, Sigma still works with an NVIDIA API key or a local server already listening at `http://127.0.0.1:1234`.
-4. Double-click `Sigma.exe`. The guided setup opens on first launch.
+1. Open the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and download `Sigma-Setup-0.0.4.exe` (about 100 MB). Do not download `Sigma.exe` alone: the setup wizard installs it with the shortcuts and the uninstaller.
+2. Run `Sigma-Setup-0.0.4.exe`. The wizard installs `Sigma.exe`, `LICENSE` and `README.md` for the current user into `%LOCALAPPDATA%\Programs\Sigma`, with French and English pages, an uninstaller, a Desktop shortcut and a Start Menu shortcut (both checked by default), and a "Launch Sigma" option on the last page.
+3. For the local model, copy `llama\llama-server.exe` from the llama.cpp `b13523` CPU build into `%LOCALAPPDATA%\Programs\Sigma\llama\` (or run `installer.ps1` once in a folder with Python), then let the guided setup download the model. Without a local model, Sigma still works with an NVIDIA API key or a local server already listening at `http://127.0.0.1:1234`.
+4. Start Sigma from the shortcut. The guided setup opens on first launch and asks which model you want; it downloads it with a progress animation and a SHA-256 check.
 
-Data stays next to `Sigma.exe`: `Memoire\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. The executable does not contain any AI model: at first launch Sigma asks which model you want and downloads it next to the executable. The executable does not install automatic updates itself: when a new version is out, download the new exe from the releases page. The release notes give the SHA-256 and Ed25519 signature of `Sigma.exe` (`Sigma.exe SHA256:` and `Sigma.exe SIGNATURE:` lines) so you can verify the download.
+Data stays in the install folder next to `Sigma.exe`: `Memoire\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. It is kept by upgrades and uninstalls. The setup wizard does not contain any AI model. Sigma does not install automatic updates itself: when a new version is out, download the new setup wizard from the releases page. The release notes give the SHA-256 and Ed25519 signature of `Sigma-Setup-0.0.4.exe` (`Sigma-Setup.exe SHA256:` and `Sigma-Setup.exe SIGNATURE:` lines) so you can verify the download.
 
-#### Setup wizard
-
-Run `dist\Sigma-Setup-<version>.exe`. It installs `Sigma.exe`, `LICENSE` and `README.md` for the current user into `%LOCALAPPDATA%\Programs\Sigma`, with French and English wizard, an uninstaller, a Desktop shortcut and a Start Menu shortcut (both checked by default), and a "Launch Sigma" option on the last page. Data stays in the install folder and is kept by upgrades and uninstalls.
+#### Build the setup wizard yourself
 
 To build it, install [Inno Setup 6](https://jrsoftware.org/isdl.php) and run:
 
@@ -301,9 +299,9 @@ Sigma queries `api.github.com` (repository set by `DEPOT_GITHUB` in `config.py`)
 - The previous version is kept in `.sauvegarde/`.
 - Your notes (`Memoire/`), key (`.env`), and environment (`.venv`) are never modified.
 
-Each release also attaches `Sigma.exe` (single-file Windows build, no Python needed). The release notes give its SHA-256 and Ed25519 signature on lines `Sigma.exe SHA256: <64 hex characters>` and `Sigma.exe SIGNATURE: <base64>`. These prefixed lines do not interfere with the automatic update check, which reads the `SHA256:` and `SIGNATURE:` lines of the zipball.
+Each release also attaches `Sigma-Setup-<version>.exe` (the recommended Windows setup wizard, no Python needed) and `Sigma.exe` (the single-file executable inside the setup). The release notes give their SHA-256 and Ed25519 signatures on lines `Sigma-Setup.exe SHA256: <64 hex characters>`, `Sigma-Setup.exe SIGNATURE: <base64>`, `Sigma.exe SHA256: <64 hex characters>` and `Sigma.exe SIGNATURE: <base64>`. These prefixed lines do not interfere with the automatic update check, which reads the `SHA256:` and `SIGNATURE:` lines of the zipball.
 
-To publish a release, create a tag (for example `v0.0.3`) higher than `VERSION`, build `dist\Sigma.exe` with `build_exe.ps1`, attach it to the release, then add the zipball lines `SHA256: <64 hex characters>` and `SIGNATURE: <base64>` and the two `Sigma.exe` lines to the release notes. The zipball hash is computed with `certutil -hashfile archive.zip SHA256` or `sha256sum archive.zip`. Both signatures use the maintainer's Ed25519 private key. `CONTRIBUTING.md` gives the exact commands. Published versions are listed in the [releases](https://github.com/open-sigmalabs/sigma-lm/releases) page.
+To publish a release, create a tag (for example `v0.0.3`) higher than `VERSION`, build `dist\Sigma.exe` with `build_exe.ps1` and `dist\Sigma-Setup-<version>.exe` with `build_setup.ps1`, attach both to the release, then add the zipball lines `SHA256: <64 hex characters>` and `SIGNATURE: <base64>` and the `Sigma-Setup.exe` and `Sigma.exe` lines to the release notes. The zipball hash is computed with `certutil -hashfile archive.zip SHA256` or `sha256sum archive.zip`. Both signatures use the maintainer's Ed25519 private key. `CONTRIBUTING.md` gives the exact commands. Published versions are listed in the [releases](https://github.com/open-sigmalabs/sigma-lm/releases) page.
 
 ## Known Limitations
 
