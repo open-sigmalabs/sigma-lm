@@ -117,6 +117,18 @@ Two ways: the standalone executable (no Python) or the command-line installer (P
 
 Data stays next to `Sigma.exe`: `Memoire\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. The executable does not contain any AI model: at first launch Sigma asks which model you want and downloads it next to the executable. The executable does not install automatic updates itself: when a new version is out, download the new exe from the releases page. The release notes give the SHA-256 and Ed25519 signature of `Sigma.exe` (`Sigma.exe SHA256:` and `Sigma.exe SIGNATURE:` lines) so you can verify the download.
 
+#### Setup wizard
+
+Run `dist\Sigma-Setup-<version>.exe`. It installs `Sigma.exe`, `LICENSE` and `README.md` for the current user into `%LOCALAPPDATA%\Programs\Sigma`, with French and English wizard, an uninstaller, a Desktop shortcut and a Start Menu shortcut (both checked by default), and a "Launch Sigma" option on the last page. Data stays in the install folder and is kept by upgrades and uninstalls.
+
+To build it, install [Inno Setup 6](https://jrsoftware.org/isdl.php) and run:
+
+```powershell
+.\build_setup.ps1
+```
+
+It reads `VERSION` from `config.py`, compiles `setup_sigma.iss` into `dist\Sigma-Setup-<version>.exe` and signs the setup exe with the Sigma code-signing certificate when it is in the current user certificate store (`-SkipSign` to skip).
+
 #### Build the executable yourself
 
 ```powershell

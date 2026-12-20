@@ -9,6 +9,7 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 
 ### Added
 
+- Windows setup wizard (`setup_sigma.iss`, `build_setup.ps1`): installs `Sigma.exe` per user into `%LOCALAPPDATA%\Programs\Sigma`, with French and English wizard, branded wizard images, an uninstaller, a checked-by-default Desktop shortcut and Start Menu shortcut, and a "Launch Sigma" option on the last page. The setup exe is signed with the Sigma code-signing certificate when present. Data stays in the install folder and is kept by upgrades and uninstalls.
 - `sigma --verif` (also a button in Settings → System): read-only installation check (version, key files, settings, NVIDIA key presence without its value, local models, memory, trash, network), output in the configured language, exit code 0 or 1. Add `--sans-reseau` to cut external network access and `--strict` to fail on warnings.
 - Verified fallback of `.sauvegarde/`: daily snapshot of settings (secrets excluded), memory index, memory trash, online call counter and local model choice with SHA-256 manifest; when a tracked file is missing or damaged, Sigma asks before restoring it, checks the snapshot hash again, and moves the damaged file to `.sauvegarde/corrompus/` (never deleted).
 - Update signing key rotation and revocation (`cles_maj.py`): key ids in `SIGNATURE: <id>:<base64>`, `ANCIENNES_CLES` with optional end date, `CLES_REVOQUEES`, `VERSION_PLANCHER`, and release-note `REVOKED: <id>` lines. A revoked, expired or unknown key is refused before download.
