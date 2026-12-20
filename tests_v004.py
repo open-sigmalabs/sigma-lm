@@ -525,13 +525,18 @@ class TestDesign(unittest.TestCase):
     def tearDown(self):
         langue.choisir("fr")
 
-    def test_police_segoe_ui_et_rien_de_google(self):
+    def test_police_google_sans_chargee_des_polices_locales(self):
         import demarrage
         import interface
-        self.assertEqual(interface.POLICE, "Segoe UI")
-        self.assertEqual(demarrage.POLICE, "Segoe UI")
-        for fichier in ("interface.py", "demarrage.py", "fenetre_dialogue.py", "markdown_vue.py"):
-            self.assertNotIn("Google Sans", (_ICI / fichier).read_text(encoding="utf-8"), fichier)
+        from PySide6.QtGui import QFontDatabase
+        self.assertEqual(interface.POLICE, "Google Sans")
+        self.assertEqual(demarrage.POLICE, "Google Sans")
+        polices = sorted(p.name for p in (_ICI / "fonts").glob("*.ttf"))
+        self.assertIn("GoogleSans-Regular.ttf", polices)
+        self.assertIn("GoogleSans-Bold.ttf", polices)
+        self.sigma_mod.charger_police(self.app)
+        if QFontDatabase.families():   # plateforme sans base de polices (CI offscreen)
+            self.assertIn("Google Sans", QFontDatabase.families())
 
     def test_contrastes_au_moins_4_5_clair_et_sombre(self):
         import theme

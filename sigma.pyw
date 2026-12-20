@@ -25,6 +25,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontDatabase,
     QFontMetrics,
     QIcon,
     QKeySequence,
@@ -1657,9 +1658,11 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
 
 
 def charger_police(app):
+    for fichier in sorted((DOSSIER / "fonts").glob("*.ttf")):
+        QFontDatabase.addApplicationFont(str(fichier))
     police = QFont(POLICE)
-    # Segoe UI sur Windows ; sur les autres systemes (tests, captures), une police sans empattement
-    police.setFamilies([POLICE, "Inter", "Noto Sans", "DejaVu Sans", "Arial"])
+    # Google Sans (police fournie dans fonts\) ; sur les autres systemes (tests, captures), une police sans empattement
+    police.setFamilies([POLICE, "Segoe UI", "Inter", "Noto Sans", "DejaVu Sans", "Arial"])
     police.setPixelSize(15)
     app.setFont(police)
     # infobulles : meme style que les cartes (fond de surface, contour fin)

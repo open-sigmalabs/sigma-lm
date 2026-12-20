@@ -36,7 +36,7 @@ LIGNES_MAX = 6  # hauteur maximale du champ de saisie
 DOSSIER = DOSSIER_RESSOURCES  # images, polices, assets (dossier interne dans l'exe)
 
 
-POLICE = "Segoe UI"
+POLICE = "Google Sans"
 
 
 FOND = c("#ffffff")          # surfaces (cartes, champs)
