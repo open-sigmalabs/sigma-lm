@@ -5026,6 +5026,48 @@ class TestLangue(unittest.TestCase):
         self.assertEqual(config.systeme(), config.SYSTEM_EN)
         self.assertIn("English", config.systeme_en_ligne())
 
+    def test_relancer_ne_transmet_pas_les_variables_pyinstaller(self):
+        import langue
+        vus = {}
+
+        class FauxProcessus:
+            def setProgram(self, programme):
+                vus["programme"] = programme
+
+            def setArguments(self, arguments):
+                vus["arguments"] = list(arguments)
+
+            def setProcessEnvironment(self, env):
+                vus["env"] = env
+
+            def startDetached(self):
+                vus["lance"] = True
+                return True
+
+        noms = ("_PYI_APPLICATION_HOME_DIR", "_PYI_PARENT_PROCESS_LEVEL")
+        anciens = {n: os.environ.get(n) for n in noms}
+        os.environ["_PYI_APPLICATION_HOME_DIR"] = r"C:\Temp\_MEI123"
+        os.environ["_PYI_PARENT_PROCESS_LEVEL"] = "1"
+        try:
+            with mock.patch("PySide6.QtCore.QProcess", FauxProcessus), \
+                    mock.patch("PySide6.QtWidgets.QApplication") as app_cls, \
+                    mock.patch("chemins.est_fige", return_value=True), \
+                    mock.patch("sys.executable", r"C:\Sigma\Sigma.exe"), \
+                    mock.patch.object(sys, "argv", [r"C:\Sigma\Sigma.exe"]):
+                app_cls.instance.return_value = None
+                langue.relancer()
+        finally:
+            for n, v in anciens.items():
+                if v is None:
+                    os.environ.pop(n, None)
+                else:
+                    os.environ[n] = v
+        self.assertTrue(vus.get("lance"))
+        self.assertEqual(vus["programme"], r"C:\Sigma\Sigma.exe")
+        self.assertEqual(vus["arguments"], [])
+        self.assertFalse(vus["env"].contains("_PYI_APPLICATION_HOME_DIR"))
+        self.assertFalse(vus["env"].contains("_PYI_PARENT_PROCESS_LEVEL"))
+
 
 class TestChemins(unittest.TestCase):
     """Dossiers de Sigma : mode source et mode executable PyInstaller."""

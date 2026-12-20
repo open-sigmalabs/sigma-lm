@@ -451,7 +451,7 @@ class DialogueReglages(_DialogueCarte):
         page.addLayout(form)
 
         ligne = QHBoxLayout()
-        self.btn_statut = self._bouton("Quota & statut NVIDIA…", "secondaire")
+        self.btn_statut = self._bouton("Quota et statut NVIDIA…", "secondaire")
         self.btn_statut.clicked.connect(self._statut_nim)
         self.btn_diag = self._bouton("Diagnostics de démarrage", "secondaire")
         self.btn_diag.clicked.connect(self._diagnostics)
@@ -789,7 +789,7 @@ class DialogueStatut(_DialogueCarte):
         racine = QVBoxLayout(self)
         racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
         racine.setSpacing(12)
-        self._entete(racine, "Quota & statut NVIDIA")
+        self._entete(racine, "Quota et statut NVIDIA")
 
         # Acces API
         acces = QFrame()

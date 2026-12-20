@@ -43,18 +43,31 @@ def choisir(code: str, reglages=None) -> str:
 def relancer() -> None:
     """Relance Sigma avec la langue choisie (meme executable, memes arguments)."""
     import sys as _sys
-    from PySide6.QtCore import QProcess
+    from PySide6.QtCore import QProcess, QProcessEnvironment
     from PySide6.QtWidgets import QApplication
     from chemins import est_fige
+    # L'exe PyInstaller extrait ses fichiers dans un dossier _MEI temporaire.
+    # Un enfant qui garde les variables _PYI_* reutilise ce dossier ; le parent
+    # le supprime en quittant et le nouveau Sigma plante au demarrage.
+    env = QProcessEnvironment.systemEnvironment()
+    for nom in ("_PYI_APPLICATION_HOME_DIR", "_PYI_ARCHIVE_FILE",
+                "_PYI_PARENT_PROCESS_LEVEL", "_PYI_SPLASH_IPC"):
+        env.remove(nom)
     if est_fige():
-        QProcess.startDetached(_sys.executable, _sys.argv[1:])
+        programme = _sys.executable
+        arguments = _sys.argv[1:]
     else:
         from pathlib import Path
-        exe = _sys.executable
-        pythonw = Path(exe).with_name("pythonw.exe")
+        programme = _sys.executable
+        pythonw = Path(programme).with_name("pythonw.exe")
         if pythonw.exists():
-            exe = str(pythonw)
-        QProcess.startDetached(exe, _sys.argv)
+            programme = str(pythonw)
+        arguments = _sys.argv
+    processus = QProcess()
+    processus.setProgram(programme)
+    processus.setArguments(arguments)
+    processus.setProcessEnvironment(env)
+    processus.startDetached()
     app = QApplication.instance()
     if app is not None:
         app.quit()
@@ -146,8 +159,8 @@ _EN = {
     "Lancer au démarrage de Windows": "Start with Windows",
     "Rechercher une mise à jour…": "Check for updates…",
     "Vérifier les mises à jour au démarrage": "Check for updates at startup",
-    "Quota & statut NVIDIA…": "NVIDIA quota and status…",
-    "Quota & statut NVIDIA": "NVIDIA quota and status",
+    "Quota et statut NVIDIA…": "NVIDIA quota and status…",
+    "Quota et statut NVIDIA": "NVIDIA quota and status",
     "Quota NVIDIA": "NVIDIA quota",
     "Configurer la clé API NVIDIA…": "Set up the NVIDIA API key…",
     "Quitter": "Quit",

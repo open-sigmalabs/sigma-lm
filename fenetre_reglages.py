@@ -372,7 +372,7 @@ class Reglages:
         auto.setCheckable(True)
         auto.setChecked(str(self.reglages.value("maj_auto", True)).lower() in ("true", "1"))
         auto.triggered.connect(lambda on: self.reglages.setValue("maj_auto", bool(on)))
-        menu.addAction("Quota & statut NVIDIA…", self.afficher_statut_nim)
+        menu.addAction("Quota et statut NVIDIA…", self.afficher_statut_nim)
         menu.addAction("Configurer la clé API NVIDIA…", self.configurer_cle_nim)
         menu.addAction("Relancer les tests de démarrage", self.afficher_diagnostics)
         menu.addSeparator()
