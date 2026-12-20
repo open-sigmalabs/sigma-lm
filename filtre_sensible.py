@@ -42,6 +42,14 @@ INDICES: tuple[str, ...] = (
     "mon traitement", "mon dossier medical", "mon fils", "ma fille",
     "mon enfant", "ma femme", "mon mari", "mon conjoint", "mon employeur",
     "je travaille chez", "mes impots", "mon releve", "mon avocat", "mon notaire",
+    # memes tournures en anglais (0.0.4) : la langue ne doit pas contourner le filtre
+    "my name is", "my home address", "my address", "i live at",
+    "my phone", "my mobile", "my email", "my e-mail", "my password", "my passcode",
+    "my pin", "my iban", "my bank", "my salary", "my payslip", "my passport",
+    "my id card", "social security", "my ssn", "date of birth", "my birthday",
+    "my doctor", "my diagnosis", "my prescription", "my medical", "my lawyer",
+    "my son", "my daughter", "my wife", "my husband", "my employer",
+    "i work at", "my tax",
 )
 
 # Parmi les indices, ceux dont la valeur suit la tournure (« mon adresse est... ») : la
@@ -56,6 +64,19 @@ INDICES_MASQUABLES: tuple[str, ...] = (
 )
 
 _ESPACES = re.compile(r"\s+")
+
+# Lettres d'autres alphabets qui ressemblent a des lettres latines (contournement classique).
+_SOSIES = str.maketrans("аеорсхуіјѕԁɡⅼ", "aeopcxyijsdgl")
+
+
+def normaliser(texte: str) -> str:
+    """Texte « a plat » pour la detection : formes pleine chasse, espaces insecables,
+    caracteres invisibles et sosies cyrilliques ramenes a l'ecriture latine."""
+    norm = unicodedata.normalize("NFKC", str(texte or ""))
+    norm = "".join(ch for ch in norm if unicodedata.category(ch) not in ("Cf", "Cs", "Co")
+                   or ch in "\n\t")
+    norm = norm.replace("\u00ad", "").replace("\u200b", "").replace("\ufeff", "")
+    return norm.translate(_SOSIES)
 
 _MOTS_PRIVES: tuple[str, ...] = ()
 
@@ -80,20 +101,31 @@ def _plat(texte: str) -> str:
     return _ESPACES.sub(" ", sans)
 
 
+def _indice_present(indice: str, plat: str) -> bool:
+    """Tournure presente dans le texte a plat. Les tournures anglaises demandent une fin
+    de mot (« my pin » ne doit pas reperer « my pink car »)."""
+    if indice not in plat:
+        return False
+    if indice.split(" ")[0] in ("my", "i", "social", "date"):
+        return re.search(re.escape(indice) + r"(?!\w)", plat) is not None
+    return True
+
+
 def detecter(texte: str) -> tuple[bool, str]:
     """Retourne (donnee_sensible, raison lisible). La raison sert au statut."""
     if not texte or not texte.strip():
         return False, ""
+    lisible = normaliser(texte)
     for nom, motif in MOTIFS:
-        trouve = motif.search(texte)
+        trouve = motif.search(lisible)
         if trouve:
             return True, nom
-    plat = _plat(texte)
+    plat = _plat(lisible)
     for mot in _MOTS_PRIVES:
         if re.search(r"(?<!\w)" + re.escape(mot) + r"(?!\w)", plat):
             return True, f"mot privé « {mot} »"
     for indice in INDICES:
-        if indice in plat:
+        if _indice_present(indice, plat):
             return True, f"« {indice} »"
     spans = filtre_pii.detecter(texte)
     if spans:
@@ -110,15 +142,16 @@ def detecter_residuel(texte: str) -> tuple[bool, str]:
     """
     if not texte or not texte.strip():
         return False, ""
+    lisible = normaliser(texte)
     for nom, motif in MOTIFS:
-        if motif.search(texte):
+        if motif.search(lisible):
             return True, nom
-    plat = _plat(texte)
+    plat = _plat(lisible)
     for mot in _MOTS_PRIVES:
         if re.search(r"(?<!\w)" + re.escape(mot) + r"(?!\w)", plat):
             return True, f"mot privé « {mot} »"
     for indice in INDICES:
-        if indice not in INDICES_MASQUABLES and indice in plat:
+        if indice not in INDICES_MASQUABLES and _indice_present(indice, plat):
             return True, f"« {indice} »"
     spans = filtre_pii.detecter(texte)
     if spans:

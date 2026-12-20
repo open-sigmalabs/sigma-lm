@@ -156,7 +156,7 @@ You can also run `installer.ps1` inside a local clone: it then installs in the c
 py -3.12 -m pip install -r requirements.txt
 ```
 
-Core dependencies: `PySide6`, `pygments`, `ddgs`, `sympy`, `numpy`, `psutil`, `cryptography`, `onnxruntime`, `tokenizers` (see `requirements.txt`).
+Core dependencies: `PySide6`, `pygments`, `ddgs`, `sympy`, `numpy`, `psutil`, `cryptography`, `onnxruntime`, `tokenizers` (see `requirements.txt`). For reproducible installs, `requirements.lock` pins exact versions and SHA-256 hashes; use `installer.ps1 -Locked` or `pip install --require-hashes --only-binary=:all: -r requirements.lock`. `python sbom.py --check` verifies the lock and `python sbom.py --cyclonedx [file]` writes a CycloneDX SBOM.
 
 ### Optional: enhanced PII filter
 
@@ -248,11 +248,19 @@ Requests are routed in the following order:
 | `serveur_local.py`, `modeles_locaux.py` | Local model management: starts `llama-server.exe` (`llama/`, `modeles/`, `modeles/choisi.txt`), keeps it running after Sigma exits, downloads a model from the guided setup (SHA-256 verified) |
 | `chemins.py`, `build_exe.ps1` | Resource and data folders (source and frozen exe); PyInstaller build of `dist\Sigma.exe` |
 | `langue.py` | Interface language: English (default) or French. Setting in Réglages → Système or in the first setup page; the value is stored in QSettings key `langue`; changing it restarts Sigma. Translates widgets, menus, dialogs, status messages and model instructions |
+| `theme.py` | Theme setting in Settings → System: System (default), Light or Dark; stored in QSettings key `theme`; changing it restarts Sigma. `SIGMA_THEME=clair|sombre` forces it |
+| CLI options | `sigma.pyw --verif [--sans-reseau] [--strict] [--fr|--en]` checks the installation; `sigma.pyw --sans-reseau` runs Sigma with the external network cut off. `sigma.cmd` wraps these on Windows |
 | `web.py`, `cartes.py`, `outils.py`, `apps_controle.py`, `problemes_texte.py` | Web search and deterministic local tools |
 | `formules.py`, `markdown_vue.py`, `racines.py` | Formula rendering (QPainter), Markdown rendering, n-th root display |
 | `demarrage.py`, `verif_windows.py` | Startup splash and Windows checks |
 | `mise_a_jour.py`, `export_md.py`, `ia.py` | GitHub updates, export, command-line interface |
 | `interface.py`, `config.py`, `theme.py` | Styles, widgets, fixed settings, light and dark themes |
+| `reseau.py` | `--sans-reseau` network cut-off (external sockets and HTTP blocked, localhost allowed) |
+| `diagnostic.py` | `sigma --verif` read-only installation check (also in Settings → System) |
+| `sauvegarde_donnees.py` | Verified `.sauvegarde/` snapshots and restore-after-consent |
+| `cles_maj.py` | Update signing key ring, rotation and revocation |
+| `migration.py` | Migration of Gemma 5.x / Sigma 0.0.1 settings and memory |
+| `sbom.py`, `requirements.lock` | Frozen dependencies check and CycloneDX SBOM |
 | `devises.py`, `capture.py`, `apercu.py`, `etapes.py`, `en_fond.py` | Exchange rates, capture, preview, collapsible details, background tasks |
 | `raccourcis.py`, `messages_erreur.py` | Shortcut registry and readable error messages |
 | `tests_assistant.py`, `tests_corpus.tsv` | Test suite and routing corpus |

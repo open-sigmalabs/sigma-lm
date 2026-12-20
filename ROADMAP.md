@@ -18,7 +18,8 @@ Les notes sont **estimées**, pas mesurées. Elles restent des projections.
 | À décider | Passage en Rust : seulement si un benchmark chiffré montre un gain réel, avec secours Python et parité sur corpus | 83 |
 | 0.0.2 | Routage à trois voies (outils exacts, Gemma 3 1B local, Nemotron Ultra 550B) et pseudonymisation locale avant tout envoi en ligne | — |
 | Plus tard (ex-5.8) | Reporté : dépendances figées + SBOM, bac à sable Windows, tests d'attaque en CI et revue externe. La signature des mises à jour est déjà livrée en 0.0.1 | 86–87 |
-| 5.9 | Rotation et révocation des clés, repli vérifié de `.sauvegarde/`, diagnostic `sigma --verif`, provenance SLSA et tests de migration depuis 5.2 | 87–88 |
+| 0.0.4 | Diagnostic `sigma --verif`, repli vérifié de `.sauvegarde/`, rotation/révocation des clés, dépendances figées + SBOM, migration depuis 5.2, `--sans-reseau`, filtre durci, thème clair/sombre/système | — |
+| 5.9 | Reste : provenance SLSA. Déjà livré en 0.0.4 : rotation et révocation des clés, repli vérifié de `.sauvegarde/`, diagnostic `sigma --verif`, tests de migration depuis 5.2 | 87–88 |
 | 6.0 | Serveur d'équipe auto-hébergé séparé (`sigma-serveur`), OIDC + mTLS, relais MCP/modèles et journal d'audit chaîné, avec mode solo conservé | 88–89 |
 
 ## Points de vigilance
@@ -26,7 +27,7 @@ Les notes sont **estimées**, pas mesurées. Elles restent des projections.
 - **Rust** : aucune mesure n'a été faite en 5.7, donc rien n'est décidé. Fixer le critère avant de coder (par exemple un gain de latence ou de mémoire au-dessus d'un seuil sur le corpus). Sinon, rester en Python.
 - **Version lourde à venir** : dépendances figées, SBOM, bac à sable, tests d'attaque, revue externe (la signature des mises à jour est faite). Elle peut demander deux versions.
 - **Pseudonymisation** : sans le modèle PiiLy, un nom de famille seul n'est reconnu qu'après un prénom, une civilité ou une tournure d'identité. L'identifiant du 550B n'a pas été vérifié sur `/v1/models` : à contrôler avec une vraie clé.
-- **5.9** : la révocation des clés dépend de la signature des mises à jour (livrée en 0.0.1).
+- **5.9** : la révocation des clés est livrée en 0.0.4 (`cles_maj.py`, `SECURITY.md`). Reste la provenance SLSA.
 - **5.6 (Entreprise)** : fait, avec un contrôle des droits par `icacls`. À essayer sur une vraie machine Windows avant publication.
 - **5.7** : fait, y compris les nombres écrits en lettres. À refaire sur une vraie machine Windows : le contrôle des droits (`icacls`) de `entreprise.json` et le rendu de la barre.
 - **Entreprise** : `en_ligne: false` interdit l'envoi aux modèles en ligne et la recherche web de l'agent ; la recherche web ordinaire suit le réglage « Web ». À trancher avec les utilisateurs d'entreprise.

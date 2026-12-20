@@ -31,11 +31,32 @@ _CAS = (
 )
 
 
-def lisible(erreur) -> str:
-    """Phrase courte pour l'utilisateur ; la trace (fichiers, lignes) n'y figure pas."""
+def sans_modele_local() -> str:
+    """Message quand aucun modele local n'est installe, avec le lien du modele conseille."""
+    import langue
+    import modeles_locaux
+    conseille = modeles_locaux.MODELES[0]
+    return (langue.t("Aucun modèle local n'est installé. Installe-en un depuis "
+                     "Réglages → Modèles, ou télécharge le modèle conseillé :")
+            + f" [{conseille.nom}]({conseille.url})")
+
+
+def lisible(erreur, dossier_modeles=None) -> str:
+    """Phrase courte pour l'utilisateur ; la trace (fichiers, lignes) n'y figure pas.
+
+    Cas « le serveur local ne repond pas » : si aucun modele n'est installe, on le dit
+    avec le lien du modele conseille.
+    """
     import langue
     texte = str(erreur or "").strip()
     for motif, phrase in _CAS:
         if re.search(motif, texte, re.I):
+            if "refused" in motif:
+                try:
+                    import modeles_locaux
+                    if modeles_locaux.aucun_installe(dossier_modeles):
+                        return sans_modele_local()
+                except Exception:
+                    pass
             return langue.t(phrase)
     return langue.t("Une erreur est survenue. Réessaie dans un instant.")

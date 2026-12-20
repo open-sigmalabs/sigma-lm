@@ -2,12 +2,19 @@
 import base64
 import json
 import math
+import os
 import queue
 import re
 import sys
 import threading
 import time
 import urllib.request
+
+if __name__ == "__main__" and "--verif" in sys.argv:
+    # `sigma --verif` : controle de l'installation, sans fenetre (0 = tout va bien, 1 = sinon)
+    import diagnostic
+    sys.exit(diagnostic.main([a for a in sys.argv[1:] if a != "--verif"]))
+
 from PySide6.QtCore import (
     QPointF,
     QRectF,
@@ -42,6 +49,16 @@ from pathlib import (
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+# Theme choisi dans Reglages → Systeme (0.0.4) : lu avant d'importer theme.
+try:
+    _choix_theme = str(QSettings("Sigma", "barre").value("theme", "systeme") or "systeme").lower()
+    if _choix_theme in ("clair", "sombre"):
+        os.environ["SIGMA_THEME"] = _choix_theme
+    else:
+        os.environ.pop("SIGMA_THEME", None)
+except Exception:
+    pass
 
 import calcul
 import capture
@@ -317,11 +334,13 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
 
         self.reponse = Reponse(self)
         self.reponse.taille_changee.connect(self._adapter_hauteur_reponse)
-        self.b_copier = Bouton(self, "copier", "Copier")
+        self.b_copier = Bouton(self, "copier", "Copier la réponse")
+        self.b_copier.setToolTip("Copier la réponse  (Ctrl+Maj+C)")
         self.b_copier.clicked.connect(self.copier)
         self.b_nouveau = Bouton(self, "nouveau", "Nouvelle discussion")
         self.b_nouveau.clicked.connect(self.nouveau)
-        self.b_refaire = Bouton(self, "refaire", "Régénérer")
+        self.b_refaire = Bouton(self, "refaire", "Réessayer")
+        self.b_refaire.setToolTip("Réessayer : poser la question à nouveau")
         self.b_refaire.clicked.connect(self.regenerer)
         self.b_etapes = Bouton(self, "resumer", "Étapes")
         self.b_etapes.clicked.connect(self.basculer_etapes)
@@ -350,6 +369,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         QShortcut(QKeySequence("Ctrl+Shift+S"), self, self.capturer)
         QShortcut(QKeySequence("Ctrl+L"), self, self.focus_saisie)
         QShortcut(QKeySequence("Ctrl+Shift+C"), self, self.copier)
+        QShortcut(QKeySequence("Ctrl+Shift+R"), self, self.regenerer)
+        QShortcut(QKeySequence("Ctrl+."), self, self.arreter)
 
         self.lecteur = QTimer(self, interval=60, timeout=self.lire)
         self.pulsation = QTimer(self, interval=16, timeout=self.pulser)
@@ -1634,6 +1655,8 @@ def charger_police(app):
 
 
 if __name__ == "__main__":
+    import reseau
+    reseau.activer_depuis_arguments(sys.argv)   # --sans-reseau : avant tout le reste
     if "--calcul-serveur" in sys.argv:
         # utilise par l'executable PyInstaller : processus de calcul separe
         import calcul
@@ -1656,6 +1679,17 @@ if __name__ == "__main__":
     charger_police(app)
     app.setWindowIcon(QIcon(str(DOSSIER / "logo.ico")))
     quota_global = routeur_nim.quota_defaut()
+    try:  # migration douce depuis Gemma 5.x / Sigma 0.0.1 (0.0.4), une seule fois
+        import migration
+        _sig = QSettings("Sigma", "barre")
+        _copiees = migration.migrer_reglages(_sig, QSettings("Gemma", "barre"))
+        migration.migrer_quota()
+        if _copiees:
+            from chemins import DOSSIER_APP
+            migration.migrer_memoire(memoire_obsidian.VAULT,
+                                     DOSSIER_APP / ".sauvegarde" / "migration.txt")
+    except Exception:
+        pass
     fenetre = Sigma(quota=quota_global)
     # etat avant toute ecriture (mise a jour auto, position...) pour l'accueil
     fenetre._installation_avant = fenetre.installation_existante()

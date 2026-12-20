@@ -919,3 +919,42 @@ _FRAGMENTS.update({
     "environ 1,1 Go": "about 1.1 GB",
     "environ 2,5 Go": "about 2.5 GB",
 })
+
+# --- 0.0.4 : vérification, repli des données, ergonomie, thème ---------------------------
+_EN.update({
+    "Vérifier l'installation…": "Check the installation…",
+    "Vérifier l'installation": "Check the installation",
+    "Même contrôle que « sigma --verif » : lecture seule.":
+        "Same check as “sigma --verif”: read-only.",
+    "Restaurer la sauvegarde ?": "Restore the backup?",
+    "Sigma a trouvé des fichiers absents ou abîmés :": "Sigma found missing or damaged files:",
+    "Restaurer la dernière sauvegarde saine ? Le fichier abîmé est mis de côté, ":
+        "Restore the last healthy backup? The damaged file is set aside, ",
+    "jamais supprimé.": "never deleted.",
+    "tes réglages": "your settings",
+    "l'index de ta mémoire": "your memory index",
+    "la corbeille de ta mémoire": "your memory trash",
+    "le compteur d'appels en ligne": "the online call counter",
+    "le choix du modèle local": "the local model choice",
+    "absent": "missing",
+    "abîmé": "damaged",
+    "Copier la réponse": "Copy the answer",
+    "Copier la réponse  (Ctrl+Maj+C)": "Copy the answer  (Ctrl+Shift+C)",
+    "Réessayer : poser la question à nouveau": "Try again: ask the question again",
+    "Arrêter la réponse en cours": "Stop the current answer",
+    "Ctrl+Maj+R": "Ctrl+Shift+R",
+    "Ctrl+Maj+C": "Ctrl+Shift+C",
+    "Ctrl+Maj+S": "Ctrl+Shift+S",
+    "Ctrl+.": "Ctrl+.",
+    "Thème / Theme": "Theme",
+    "Clair": "Light",
+    "Sombre": "Dark",
+    "Mise à jour refusée": "Update refused",
+    "Aucun modèle local n'est installé. Installe-en un depuis Réglages → Modèles, "
+    "ou télécharge le modèle conseillé :":
+        "No local model is installed. Install one from Settings → Models, "
+        "or download the recommended model:",
+    "Lancer au démarrage de Windows": "Start with Windows",
+    "Vérifier les mises à jour au démarrage": "Check for updates at startup",
+    "Rechercher une mise à jour…": "Check for updates…",
+})

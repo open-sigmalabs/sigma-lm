@@ -29,6 +29,8 @@ import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
 
+import cles_maj
+
 HOTES = {"api.github.com", "github.com", "codeload.github.com"}
 LIMITE_ARCHIVE = 60 * 1024 * 1024
 LIMITE_FICHIER = 8 * 1024 * 1024
@@ -44,6 +46,16 @@ SAUVEGARDES_GARDEES = 3
 # Cle publique Ed25519 (base64). La cle privee reste chez l'auteur, hors depot.
 # Pour changer de cle, remplacer cette valeur dans une nouvelle release.
 CLE_PUBLIQUE_MAJ = "Qipf8EXn7mNhbeDt4b4qHh7biWQ2F+GBNFL14El4ou8="
+# Rotation et revocation (0.0.4) : voir SECURITY.md, « Rotating the update signing key ».
+# ANCIENNES_CLES : cles qui ont signe des versions publiees et qu'on accepte encore
+#   (`cles_maj.Cle(publique, fin="AAAA-MM-JJ")` pour une date limite).
+# CLES_REVOQUEES : id (8 hexa) -> raison. Une cle revoquee est refusee, meme si elle est
+#   connue ; la liste ne fait que grandir. Les notes d'une release peuvent aussi en ajouter
+#   avec une ligne `REVOKED: <id>[, <id>...]` (voir `revoquees_publiees`).
+# VERSION_PLANCHER : aucune release plus ancienne n'est acceptee (anti-retour en arriere).
+ANCIENNES_CLES: tuple = ()
+CLES_REVOQUEES: dict[str, str] = {}
+VERSION_PLANCHER = ""
 _DEPOT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 _ETIQUETTE = re.compile(r"[vV]?\d+(?:\.\d+)*[\w.+-]{0,20}")
 
@@ -101,8 +113,10 @@ def _etiquette(tag) -> str:
 _LIGNE_EMPREINTE = re.compile(r"^[ \t]*SHA256[ \t]*:[ \t]*([0-9a-fA-F]{64})[ \t]*$",
                               re.IGNORECASE | re.MULTILINE)
 _LIGNE_SIGNATURE = re.compile(
-    r"^[ \t]*SIGNATURE[ \t]*:[ \t]*([A-Za-z0-9+/=_-]+)[ \t]*$",
+    r"^[ \t]*SIGNATURE[ \t]*:[ \t]*([A-Za-z0-9+/=_:-]+)[ \t]*$",
     re.IGNORECASE | re.MULTILINE)
+_LIGNE_REVOQUEE = re.compile(r"^[ \t]*REVOKED[ \t]*:[ \t]*([0-9A-Fa-f, \t]+)[ \t]*$",
+                             re.IGNORECASE | re.MULTILINE)
 
 
 def empreinte_publiee(texte: str) -> str:
@@ -138,19 +152,50 @@ def signature_publiee(texte: str) -> str:
     return trouvees.pop() if len(trouvees) == 1 else ""
 
 
+def revoquees_publiees(texte: str) -> dict[str, str]:
+    """Cles revoquees annoncees dans le texte d'une release (`REVOKED: id, id`)."""
+    revoquees = {}
+    for m in _LIGNE_REVOQUEE.finditer(texte or ""):
+        for identifiant in re.split(r"[,\s]+", m.group(1)):
+            identifiant = identifiant.strip().lower()
+            if re.fullmatch(r"[0-9a-f]{8}", identifiant):
+                revoquees[identifiant] = "révoquée par la release"
+    return revoquees
+
+
+def controler_signature(signature: str, version: str | None = None,
+                        revoquees_publiees_=()) -> cles_maj.Cle:
+    """Choisit et controle la cle de cette signature (revoquee, inconnue, expiree...)."""
+    try:
+        identifiant, _brut = cles_maj.analyser(signature)
+        active = cles_maj.Cle(CLE_PUBLIQUE_MAJ)
+        revoquees = dict(CLES_REVOQUEES)
+        revoquees.update(revoquees_publiees_ or {})
+        return cles_maj.choisir(
+            identifiant, version, active, ANCIENNES_CLES, revoquees, VERSION_PLANCHER)
+    except cles_maj.ErreurCle as err:
+        raise ErreurMiseAJour(str(err)) from None
+
+
 def verifier_signature(octets: bytes, signature: str, cle: str | None = None) -> None:
     """Refuse l'archive si sa signature Ed25519 n'est pas valide pour la cle publique."""
     if not signature:
         raise ErreurMiseAJour(
             "la release ne donne pas de signature (ligne « SIGNATURE: … » absente) : "
             "mise à jour refusée")
+    choisie = controler_signature(signature)
+    try:
+        identifiant, brut = cles_maj.analyser(signature)
+    except cles_maj.ErreurCle as err:
+        raise ErreurMiseAJour(str(err)) from None
+    if not identifiant and cle is not None:
+        choisie = cles_maj.Cle(cle)   # test ou appelant avec une cle explicite
     try:
         from cryptography.exceptions import InvalidSignature
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-        publique = Ed25519PublicKey.from_public_bytes(
-            base64.b64decode(cle if cle is not None else CLE_PUBLIQUE_MAJ))
-        publique.verify(base64.b64decode(signature), octets)
+        publique = Ed25519PublicKey.from_public_bytes(base64.b64decode(choisie.publique))
+        publique.verify(base64.b64decode(brut), octets)
     except InvalidSignature:
         raise ErreurMiseAJour(
             "la signature de l'archive ne correspond pas à la clé publique : "
@@ -172,6 +217,7 @@ def lire_derniere(depot: str, timeout: float = 6.0) -> dict | None:
         return {"version": version, "titre": str(d.get("name") or version)[:80],
                 "notes": corps[:1500], "sha256": empreinte_publiee(corps),
                 "signature": signature_publiee(corps),
+                "revoquees": revoquees_publiees(corps),
                 "page": str(d.get("html_url", "")), "zip": str(d["zipball_url"])}
     except urllib.error.HTTPError as err:
         if err.code != 404:
@@ -357,7 +403,8 @@ def appliquer(octets: bytes, dossier: Path, sauvegarde: Path, remplacer=_remplac
 
 def _elaguer(racine: Path, garder: int = SAUVEGARDES_GARDEES) -> None:
     try:
-        anciennes = sorted(p for p in racine.iterdir() if p.is_dir())
+        anciennes = sorted(p for p in racine.iterdir()
+                           if p.is_dir() and re.fullmatch(r"\d{8}-\d{6}", p.name))
         for p in anciennes[:-garder]:
             shutil.rmtree(p, ignore_errors=True)
     except OSError:

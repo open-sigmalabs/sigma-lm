@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+﻿﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Installs Sigma in an isolated Python 3.12 virtual environment and creates a Desktop shortcut.
@@ -31,6 +31,10 @@
 .PARAMETER NoPause
     Do not wait for Enter before closing when the installation fails.
 
+.PARAMETER Locked
+    Install the frozen dependencies of requirements.lock (exact versions, SHA-256 hashes,
+    wheels only; Windows x64 / Python 3.12) instead of requirements.txt. Opt-in.
+
 .EXAMPLE
     .\installer.ps1
 
@@ -45,7 +49,8 @@ param(
     [string]$Model = '',
     [switch]$SkipModel,
     [switch]$NoLaunch,
-    [switch]$NoPause
+    [switch]$NoPause,
+    [switch]$Locked
 )
 
 Set-StrictMode -Version Latest
@@ -367,8 +372,16 @@ function Install-Dependencies {
 
     Invoke-Checked -File $VenvPython -Arguments @('-m', 'pip', 'install', '--upgrade', 'pip', '--disable-pip-version-check', '--quiet') `
         -ErrorMessage 'Could not upgrade pip. Check your Internet connection or proxy.'
-    Invoke-Checked -File $VenvPython -Arguments @('-m', 'pip', 'install', '--disable-pip-version-check', '-r', (Join-Path $Directory 'requirements.txt')) `
-        -ErrorMessage 'Dependency installation failed. Check your connection, proxy, or permissions.'
+    $lockFile = Join-Path $Directory 'requirements.lock'
+    if ($Locked -and (Test-Path -LiteralPath $lockFile)) {
+        # Opt-in (-Locked): exact versions and SHA-256 hashes, wheels only (Windows x64, Python 3.12).
+        Invoke-Checked -File $VenvPython -Arguments @('-m', 'pip', 'install', '--disable-pip-version-check', '--require-hashes', '--only-binary=:all:', '-r', $lockFile) `
+            -ErrorMessage 'Locked dependency installation failed. Run without -Locked to use requirements.txt.'
+    }
+    else {
+        Invoke-Checked -File $VenvPython -Arguments @('-m', 'pip', 'install', '--disable-pip-version-check', '-r', (Join-Path $Directory 'requirements.txt')) `
+            -ErrorMessage 'Dependency installation failed. Check your connection, proxy, or permissions.'
+    }
 
     Write-Done 'Dependencies installed'
 }

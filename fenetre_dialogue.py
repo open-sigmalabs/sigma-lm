@@ -46,6 +46,7 @@ from chemins import DOSSIER_APP, est_fige
 from config import NIVEAU_DEFAUT, NIVEAUX, VERSION
 from en_ligne import LIBELLES as LIBELLES_EN_LIGNE, MODES
 from interface import BORD, DOSSIER, FOND, MARGE, RAYON
+import theme
 from theme import c
 
 _STYLE = c(
@@ -481,6 +482,15 @@ class DialogueReglages(_DialogueCarte):
             self.combo_langue.setCurrentIndex(index)
         self.combo_langue.currentIndexChanged.connect(self._changer_langue)
         form.addRow("Langue / Language", self.combo_langue)
+        self.combo_theme = QComboBox()
+        for code, nom in theme.CHOIX:
+            self.combo_theme.addItem(nom, code)
+        choix_theme = str(self.fen.reglages.value("theme", "systeme") or "systeme").lower()
+        index = self.combo_theme.findData(choix_theme)
+        if index >= 0:
+            self.combo_theme.setCurrentIndex(index)
+        self.combo_theme.currentIndexChanged.connect(self._changer_theme)
+        form.addRow("Thème / Theme", self.combo_theme)
         if sys.platform == "win32":
             from fenetre_reglages import demarrage_actif, regler_demarrage
             self.case_demarrage = QCheckBox("Lancer au démarrage de Windows")
@@ -498,6 +508,10 @@ class DialogueReglages(_DialogueCarte):
         self.btn_maj = self._bouton("Rechercher une mise à jour…", "secondaire")
         self.btn_maj.clicked.connect(self._verifier_maj)
         page.addWidget(self.btn_maj, alignment=Qt.AlignLeft)
+        self.btn_verif = self._bouton("Vérifier l'installation…", "secondaire")
+        self.btn_verif.setToolTip("Même contrôle que « sigma --verif » : lecture seule.")
+        self.btn_verif.clicked.connect(self._verifier_installation)
+        page.addWidget(self.btn_verif, alignment=Qt.AlignLeft)
         page.addWidget(QLabel(f"Version {VERSION} — dossier : {DOSSIER_APP}"))
         page.addStretch(1)
         return page
@@ -509,6 +523,22 @@ class DialogueReglages(_DialogueCarte):
         langue.choisir(code, self.fen.reglages)
         self.accept()
         langue.relancer()
+
+    def _changer_theme(self, _index=None):
+        code = self.combo_theme.currentData()
+        if not code:
+            return
+        actuel = str(self.fen.reglages.value("theme", "systeme") or "systeme").lower()
+        if code == actuel:
+            return
+        self.fen.reglages.setValue("theme", code)
+        self.fen.reglages.sync()
+        self.accept()
+        langue.relancer()
+
+    def _verifier_installation(self):
+        self.accept()
+        self.fen.verifier_installation()
 
     def _verifier_maj(self):
         self.accept()

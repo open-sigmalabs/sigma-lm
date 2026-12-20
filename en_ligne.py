@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 import filtre_sensible
+import reseau
 
 MODES = ("auto", "demander", "jamais")
 LIBELLES = {"auto": "Automatique", "demander": "Demander à chaque fois",
@@ -54,6 +55,8 @@ def decider(question: str, mode: str = "auto", cle: bool = True,
     """
     if forcer_local:
         return "local", "Local · demandé avec /local"
+    if reseau.coupe():
+        return "local", "Local · réseau coupé (--sans-reseau)"
     if mode == "jamais":
         return "local", "Local · modèle en ligne désactivé"
     if entreprise_interdit:

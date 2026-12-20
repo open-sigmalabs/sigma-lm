@@ -6,11 +6,13 @@ from PySide6.QtGui import (
     QActionGroup,
     QCursor,
 )
+from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import (
     QFileDialog,
     QInputDialog,
     QLineEdit,
     QMenu,
+    QMessageBox,
 )
 from pathlib import (
     Path,
@@ -27,6 +29,7 @@ import modes
 import memoire_obsidian
 import messages_erreur
 import routeur_nim
+import sauvegarde_donnees
 import securite
 import serveur_local
 import skills
@@ -423,6 +426,15 @@ class Reglages:
         self._dialogue_statut.raise_()
         self._dialogue_statut.activateWindow()
 
+    def verifier_installation(self):
+        """Meme controle que `sigma --verif`, lu dans la conversation (lecture seule)."""
+        import diagnostic
+        lg = langue.langue()
+        titre = langue.t("Vérifier l'installation")
+        self._en_fond_affiche(
+            titre, titre, lambda: diagnostic.controler(lg),
+            lambda lignes: f"### {titre}\n\n```\n{diagnostic.rediger(lignes, lg)}\n```")
+
     def afficher_diagnostics(self):
         cle = self.cle_nim()
 
@@ -450,7 +462,66 @@ class Reglages:
 
     def demarrer_apres_diagnostics(self, rapport):
         self.rapport_demarrage = rapport
+        try:
+            self.verifier_donnees()
+        except Exception:  # la sauvegarde ne doit jamais empecher Sigma de demarrer
+            pass
         self.montrer()
+
+    # --- repli verifie des donnees (0.0.4) ---------------------------------------------
+    def dossier_sauvegarde(self) -> Path:
+        from chemins import DOSSIER_APP
+        return DOSSIER_APP / ".sauvegarde"
+
+    def _suivis_donnees(self):
+        from chemins import DOSSIER_APP
+        return sauvegarde_donnees.fichiers_suivis(
+            memoire_obsidian.VAULT, routeur_nim.chemin_quota_defaut(),
+            DOSSIER_APP / "modeles")
+
+    def _etat_reglages(self) -> str:
+        self.reglages.sync()
+        if self.reglages.status() != QSettings.NoError:
+            return "corrompu"
+        return "ok" if self.reglages.allKeys() else "absent"
+
+    def _valeurs_reglages(self) -> dict:
+        valeurs = {}
+        for cle in self.reglages.allKeys():
+            if sauvegarde_donnees.est_secret(cle):
+                continue
+            valeurs[cle] = self.reglages.value(cle)
+        return valeurs
+
+    def demander_restauration(self, problemes) -> bool:
+        boite = QMessageBox(self)
+        boite.setWindowTitle(langue.t("Restaurer la sauvegarde ?"))
+        boite.setText(langue.t("Restaurer la dernière sauvegarde saine ? Le fichier abîmé est "
+                               "mis de côté, jamais supprimé."))
+        boite.setInformativeText(sauvegarde_donnees.resume(problemes, langue.t))
+        boite.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+        boite.setDefaultButton(QMessageBox.No)
+        return boite.exec() == QMessageBox.Yes
+
+    def verifier_donnees(self):
+        suivis = self._suivis_donnees()
+        racine = self.dossier_sauvegarde()
+        etat = self._etat_reglages()
+        valeurs = self._valeurs_reglages()
+        if etat == "ok":
+            sauvegarde_donnees.creer_instantane(racine, suivis, valeurs)
+            return []
+        problemes = sauvegarde_donnees.problemes(racine, suivis, etat)
+        if not problemes:
+            return []
+        if self.demander_restauration(problemes):
+            sauvegarde_donnees.restaurer(racine, problemes, suivis, accord=True,
+                                         valeurs_reglages=valeurs)
+            for nom, valeur in valeurs.items():
+                self.reglages.setValue(nom, valeur)
+            self.reglages.sync()
+            self.montrer()
+        return problemes
 
     def choisir_modele(self, nom):
         self.modele = nom

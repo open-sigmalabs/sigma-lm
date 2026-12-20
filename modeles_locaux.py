@@ -82,6 +82,14 @@ def est_present(modele: Modele, dossier_modeles=None) -> bool:
     return (_dossier(dossier_modeles) / modele.fichier).is_file()
 
 
+def aucun_installe(dossier_modeles=None) -> bool:
+    """Vrai si le dossier des modeles ne contient aucun fichier GGUF (rien a lancer)."""
+    try:
+        return not any(p.suffix.lower() == ".gguf" for p in _dossier(dossier_modeles).iterdir())
+    except OSError:
+        return True
+
+
 def lire_choix(dossier_modeles=None) -> str:
     """Nom du fichier GGUF choisi, ou chaine vide."""
     chemin = _dossier(dossier_modeles) / FICHIER_CHOIX

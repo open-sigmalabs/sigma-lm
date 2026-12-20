@@ -7,6 +7,18 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 
 ## [Unreleased]
 
+### Added
+
+- `sigma --verif` (also a button in Settings → System): read-only installation check (version, key files, settings, NVIDIA key presence without its value, local models, memory, trash, network), output in the configured language, exit code 0 or 1. Add `--sans-reseau` to cut external network access and `--strict` to fail on warnings.
+- Verified fallback of `.sauvegarde/`: daily snapshot of settings (secrets excluded), memory index, memory trash, online call counter and local model choice with SHA-256 manifest; when a tracked file is missing or damaged, Sigma asks before restoring it, checks the snapshot hash again, and moves the damaged file to `.sauvegarde/corrompus/` (never deleted).
+- Update signing key rotation and revocation (`cles_maj.py`): key ids in `SIGNATURE: <id>:<base64>`, `ANCIENNES_CLES` with optional end date, `CLES_REVOQUEES`, `VERSION_PLANCHER`, and release-note `REVOKED: <id>` lines. A revoked, expired or unknown key is refused before download.
+- Frozen dependencies: `requirements.lock` (exact versions + SHA-256 for 37 packages, Windows x64 / Python 3.12), `python sbom.py --check`, `python sbom.py --cyclonedx`, and installer opt-in `-Locked`.
+- Migration from Gemma 5.x / Sigma 0.0.1 (`migration.py`): old `Gemma` settings copied without overwriting current ones, old call counter copied, old memory index column migrated (unknown format copied first), old note tags and graph blocks converted with `.bak` copies.
+- Hardened sensitive-data filter: fullwidth forms, invisible characters, Cyrillic homoglyphs and English cues (`my password`, `my address`...).
+- `--sans-reseau` (or `SIGMA_SANS_RESEAU=1`): blocks all external connections, including child processes; local addresses stay allowed. Online routing and web search fall back to local.
+- Theme setting in Settings → System: System (default), Light or Dark; changing it restarts Sigma.
+- Ergonomics: shortcuts `Ctrl+.` (stop) and `Ctrl+Shift+R` (try again), buttons "Copy the answer" and "Try again" with tooltips, clear translated message with a download link when no local model is installed.
+
 ### Changed
 
 - Default interface language is now English. French stays available in Réglages → Système and on the first guided setup page; an already saved choice is kept.

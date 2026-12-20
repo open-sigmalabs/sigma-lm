@@ -80,6 +80,16 @@ class MiseAJour:
             self.recu = texte
             self.afficher(texte, DOUX, statut="Mise à jour sans signature")
             return
+        try:  # cle revoquee, inconnue ou expiree : on ne propose meme pas l'installation
+            mise_a_jour.controler_signature(
+                info["signature"], info.get("version"), info.get("revoquees") or ())
+        except mise_a_jour.ErreurMiseAJour as err:
+            texte = (f"### Mise à jour disponible : {info['version']}\n\n"
+                     f"Sigma refuse de l'installer : {err}.")
+            self.demande_en_attente = None
+            self.recu = texte
+            self.afficher(texte, DOUX, statut="Mise à jour refusée")
+            return
         notes = (f"\n\n{securite.neutraliser_blocs(info['notes'])}"
                  if info.get("notes") else "")
         texte = (f"### Mise à jour disponible : {info['version']}\n\n"

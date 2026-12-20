@@ -72,6 +72,18 @@ The following points are deliberate design choices, not vulnerabilities:
 - **Automatic mode:** a request is pseudonymised and then sent to an NVIDIA model. Detection is heuristic and can miss data (for example a lone surname without the PiiLy model).
 - **NVIDIA trial:** NVIDIA keeps the messages sent to it. *Never* mode and `/local` keep all processing on the machine.
 - **Signed updates:** the GitHub zipball is checked against an Ed25519 signature (public key `CLE_PUBLIQUE_MAJ` in `mise_a_jour.py`) and a SHA-256 hash before extraction. The Windows executable attached to each release is signed the same way in the release notes (`Sigma.exe SHA256:` and `Sigma.exe SIGNATURE:`). If the maintainer's private key leaks, an attacker can sign a fake update: the key must stay secret and be replaced if it leaks.
+
+## Rotating the update signing key
+
+Key revocation and rotation are handled by `cles_maj.py` and `mise_a_jour.py`.
+
+1. Get the short id of a public key: `python cles_maj.py id <base64 public key>` (first 8 hex digits of SHA-256 of the 32 key bytes).
+2. Publish the new key id in the release notes with `SIGNATURE: <id>:<base64>`; old bare `SIGNATURE: <base64>` still means the active key.
+3. To rotate: generate a new Ed25519 key pair, put the new public key in `CLE_PUBLIQUE_MAJ`, add the old key to `ANCIENNES_CLES` (optionally with `fin="AAAA-MM-JJ"`), and sign new releases with the new private key. Keep the old private key secret.
+4. To revoke a leaked or retired key: add its id to `CLES_REVOQUEES` in `mise_a_jour.py` (reason text shown to the user) and/or add a line `REVOKED: <id>[, <id>...]` in the release notes. A revoked key is refused even if it is still in the key ring. The revocation list only grows.
+5. Optional: set `VERSION_PLANCHER = "x.y.z"` to refuse releases older than that version (anti-rollback).
+
+Never commit private keys (`*.pem`, `*.key` are ignored by git).
 - **PII model:** `piily-small` is heuristic and can miss data or flag a public name. If it is absent, only the regex layer is active.
 - **MCP calls:**
   - Local calls start a process chosen by the user, after explicit confirmation.

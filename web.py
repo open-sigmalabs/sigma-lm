@@ -16,6 +16,7 @@ import urllib.parse
 import urllib.request
 
 import filtre_sensible
+import reseau
 
 NB_RESULTATS = 4      # au-dela, un modele 1B se perd
 TAILLE_EXTRAIT = 320  # caracteres par resultat
@@ -88,6 +89,8 @@ def faut_chercher(question, mode="auto"):
         question = question[5:].strip()
     if filtre_sensible.detecter(question)[0]:
         return False, question
+    if reseau.coupe():
+        return False, question   # --sans-reseau : aucune recherche web
     if forcee:
         return True, question
     if mode != "auto":
@@ -138,6 +141,7 @@ def _wikipedia(q, nb=NB_RESULTATS):
 def _bruts(q, nb=NB_RESULTATS):
     """Resultats bruts de DuckDuckGo (liste vide si la bibliotheque echoue)."""
     try:
+        reseau.verifier("https://duckduckgo.com")   # ddgs n'utilise pas socket
         from ddgs import DDGS
         return DDGS(timeout=DELAI).text(
             q, region="fr-fr", max_results=nb) or []

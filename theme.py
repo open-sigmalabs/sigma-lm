@@ -1,12 +1,19 @@
-"""Couleurs claires ou sombres, selon le reglage de Windows au lancement."""
+"""Couleurs claires ou sombres, selon le reglage de Windows au lancement.
+
+Reglage « theme » dans QSettings("Sigma", "barre") : « systeme » (defaut), « clair » ou
+« sombre ». sigma.pyw pose SIGMA_THEME avant d'importer ce module ; un changement dans
+Reglages → Systeme relance Sigma.
+"""
 import os
 import re
 import sys
 
+CHOIX = (("systeme", "Système"), ("clair", "Clair"), ("sombre", "Sombre"))
+
 
 def _sombre():
-    force = os.environ.get("SIGMA_THEME")  # "clair" ou "sombre"
-    if force:
+    force = str(os.environ.get("SIGMA_THEME", "")).strip().lower()  # "clair" ou "sombre"
+    if force in ("clair", "sombre"):
         return force == "sombre"
     if sys.platform != "win32":
         return False

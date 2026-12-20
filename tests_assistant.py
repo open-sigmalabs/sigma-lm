@@ -5114,5 +5114,14 @@ class TestModelesLocaux(unittest.TestCase):
             self.assertEqual(modeles_locaux.lire_choix(tmp), "")
 
 
+try:
+    from tests_v004 import *  # noqa: E402,F401,F403
+    import tests_v004  # noqa: E402,F401
+    globals().update({k: v for k, v in vars(tests_v004).items()
+                      if isinstance(v, type) and issubclass(v, unittest.TestCase)})
+except Exception:  # pragma: no cover
+    pass
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
