@@ -764,18 +764,22 @@ class TestGardeCI(unittest.TestCase):
         self.assertTrue((_ICI / "installer_voix.py").exists())
         self.assertTrue((_ICI / "voix.py").exists())
 
-    def test_installateur_web_remplace_inno(self):
-        html = (_ICI / "assets" / "installateur.html").read_text(encoding="utf-8")
-        for attendu in ("btnReduire", "btnFermer", "setDownloadProgress",
-                        "setDownloadError", "Téléchargement terminé"):
-            self.assertIn(attendu, html)
+    def test_installateur_leger_github(self):
+        source = (_ICI / "installateur.cs").read_text(encoding="utf-8")
+        for attendu in ("releases/latest/download/Sigma.exe", "Téléchargement en cours...",
+                        "Téléchargement terminé", "Téléchargement impossible",
+                        "Programs", "Sigma.lnk", "WScript.Shell"):
+            self.assertIn(attendu, source)
         script = (_ICI / "build_setup.ps1").read_text(encoding="utf-8")
-        self.assertIn("PyInstaller", script)
-        self.assertIn("installateur_web.py", script)
+        self.assertIn("csc.exe", script)
+        self.assertIn("installateur.cs", script)
+        self.assertNotIn("PyInstaller", script)
         self.assertNotIn("ISCC", script)
         self.assertNotIn("Inno Setup 6", script)
-        self.assertTrue((_ICI / "installateur_web.py").exists())
+        self.assertTrue((_ICI / "installateur.cs").exists())
+        self.assertFalse((_ICI / "installateur_web.py").exists())
         self.assertFalse((_ICI / "setup_sigma.iss").exists())
+        self.assertFalse((_ICI / "assets" / "installateur.html").exists())
 
     def test_captures_v005_presentes(self):
         for nom in ("bar-v005-1.png", "answer-v005-1.png", "settings-v005-1.png", "shortcuts-v005-1.png"):
