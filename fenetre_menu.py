@@ -454,7 +454,6 @@ class PanneauMenu(QFrame):
         sous_systeme = self._sous_menu("Système")
         actions_sys = sous_systeme.actions() if sous_systeme is not None else []
         for debut, ic in (
-            ("Lancer au démarrage de Windows", "barre"),
             ("Vérifier les mises à jour au démarrage", "actualiser"),
         ):
             act_sw = next((a for a in actions_sys if self._source(a).startswith(debut)), None)
@@ -465,7 +464,6 @@ class PanneauMenu(QFrame):
             ("Rechercher une mise à jour…", "actualiser"),
             ("Quota", "modele"),
             ("Configurer la clé API NVIDIA", "cle"),
-            ("Relancer les tests de démarrage", "ok_cercle"),
         ):
             act_s = next((a for a in actions_sys if self._source(a).startswith(debut)), None)
             if act_s is not None:

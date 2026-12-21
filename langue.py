@@ -166,7 +166,6 @@ _EN = {
     "Appeler un outil MCP…  (/mcp)": "Call an MCP tool…  (/mcp)",
     "Appeler un outil MCP…": "Call an MCP tool…",
     "Système": "System",
-    "Lancer au démarrage de Windows": "Start with Windows",
     "Rechercher une mise à jour…": "Check for updates…",
     "Vérifier les mises à jour au démarrage": "Check for updates at startup",
     "Quota et statut NVIDIA…": "NVIDIA quota and status…",
@@ -449,8 +448,6 @@ _EN = {
     "Rester en local": "Stay local",
     "Réponse locale": "Local answer",
     "Diagnostics": "Diagnostics",
-    "Diagnostics de démarrage": "Startup diagnostics",
-    "Relancer les tests de démarrage": "Rerun the startup tests",
     "Tester la clé API et l'accès NVIDIA": "Test the API key and NVIDIA access",
     "Test de la clé API et de l'accès NVIDIA en cours…":
         "Testing the API key and NVIDIA access…",
@@ -480,7 +477,6 @@ _EN = {
     " n'est pas encore téléchargé (": " is not downloaded yet (",
     "). Clique sur Télécharger : le fichier sera vérifié avant d'être utilisé.":
         "). Click Download: the file is checked before use.",
-    "Lancer au démarrage de Windows": "Start with Windows",
     "Ouvrir la fenêtre MCP après l'accueil": "Open the MCP window after setup",
     "étapes": "steps",
     "Étape ": "Step ",
@@ -1000,7 +996,6 @@ _EN.update({
     "ou télécharge le modèle conseillé :":
         "No local model is installed. Install one from Settings → Models, "
         "or download the recommended model:",
-    "Lancer au démarrage de Windows": "Start with Windows",
     "Vérifier les mises à jour au démarrage": "Check for updates at startup",
     "Rechercher une mise à jour…": "Check for updates…",
 })

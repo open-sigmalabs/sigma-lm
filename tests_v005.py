@@ -700,6 +700,32 @@ class TestDesignMaquettes(unittest.TestCase):
                     fen.close()
         self.assertIn("PanneauMenu", (_ICI / "fenetre_reglages.py").read_text(encoding="utf-8"))
 
+    def test_options_retirees(self):
+        for fichier in ("fenetre_reglages.py", "fenetre_dialogue.py", "fenetre_menu.py"):
+            texte = (_ICI / fichier).read_text(encoding="utf-8")
+            self.assertNotIn("Lancer au démarrage de Windows", texte, fichier)
+            self.assertNotIn("Relancer les tests de démarrage", texte, fichier)
+            self.assertNotIn("Diagnostics de démarrage", texte, fichier)
+        for nom, attendu in (("fenetre_reglages.py", "def regler_demarrage"),
+                             ("fenetre_reglages.py", "def afficher_diagnostics"),
+                             ("fenetre_dialogue.py", "btn_diag"),
+                             ("fenetre_dialogue.py", "case_demarrage")):
+            self.assertNotIn(attendu, (_ICI / nom).read_text(encoding="utf-8"),
+                             (nom, attendu))
+        langue.choisir("fr")
+        with tempfile.TemporaryDirectory() as tmp:
+            fen = self._fen(tmp)
+            try:
+                textes = []
+                for action in fen.menu().actions():
+                    textes.append(action.text())
+                    if action.menu() is not None:
+                        textes += [sous.text() for sous in action.menu().actions()]
+                self.assertNotIn("Lancer au démarrage de Windows", textes)
+                self.assertNotIn("Relancer les tests de démarrage", textes)
+            finally:
+                fen.close()
+
     def test_jauge_du_quota(self):
         import fenetre_dialogue as fd
         import routeur_nim

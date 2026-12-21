@@ -18,7 +18,6 @@ from pathlib import (
     Path,
 )
 
-import demarrage
 import en_fond
 import en_ligne
 import export_md
@@ -58,41 +57,11 @@ def modeles_disponibles():
         return []
 
 
-def commande_demarrage():
-    if getattr(sys, "frozen", False):
-        return '"%s"' % sys.executable
-    pythonw = Path(sys.executable).with_name("pythonw.exe")
-    return '"%s" "%s"' % (pythonw, DOSSIER / "sigma.pyw")
-
-
-CLE_DEMARRAGE = r"Software\Microsoft\Windows\CurrentVersion\Run"
-
 _CLES_USAGE = (
     "x", "bas", "modele", "modele_nim", "web", "en_ligne", "niveau_contexte",
     "notes_en_ligne", "avis_en_ligne", "nim_api_key", "filtre_pii", "mots_prives",
     "dossier_notes", "maj_derniere", "maj_auto", "maj_ignoree",
 )
-
-
-def demarrage_actif():
-    import winreg
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CLE_DEMARRAGE) as cle:
-            winreg.QueryValueEx(cle, "Sigma")
-        return True
-    except OSError:
-        return False
-
-
-def regler_demarrage(actif):
-    import winreg
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CLE_DEMARRAGE, 0,
-                        winreg.KEY_SET_VALUE) as cle:
-        if actif:
-            winreg.SetValueEx(
-                cle, "Sigma", 0, winreg.REG_SZ, commande_demarrage())
-        else:
-            winreg.DeleteValue(cle, "Sigma")
 
 
 class Reglages:
@@ -354,11 +323,6 @@ class Reglages:
         # Systeme
         sous_systeme = menu.addMenu("Système")
         arrondir(sous_systeme)
-        if sys.platform == "win32":
-            action = sous_systeme.addAction("Lancer au démarrage de Windows")
-            action.setCheckable(True)
-            action.setChecked(demarrage_actif())
-            action.triggered.connect(regler_demarrage)
         if self._maj_info:
             sous_systeme.addAction(f"Mettre à jour vers {self._maj_info['version']}…",
                                    lambda: self._proposer_maj(True))
@@ -370,7 +334,6 @@ class Reglages:
         auto.triggered.connect(lambda on: self.reglages.setValue("maj_auto", bool(on)))
         sous_systeme.addAction("Quota et statut NVIDIA…", self.afficher_statut_nim)
         sous_systeme.addAction("Configurer la clé API NVIDIA…", self.configurer_cle_nim)
-        sous_systeme.addAction("Relancer les tests de démarrage", self.afficher_diagnostics)
         menu.addSeparator()
         menu.addAction("Quitter", self.close)
         langue.traduire_interface(menu)
@@ -430,26 +393,6 @@ class Reglages:
         self._en_fond_affiche(
             titre, titre, lambda: diagnostic.controler(lg),
             lambda lignes: f"### {titre}\n\n```\n{diagnostic.rediger(lignes, lg)}\n```")
-
-    def afficher_diagnostics(self):
-        cle = self.cle_nim()
-
-        def rediger(rapport):
-            self.rapport_demarrage = rapport
-            lignes = [
-                "### Diagnostics de démarrage",
-                "",
-                "| Vérification | État | Détail |",
-                "| :--- | :---: | :--- |",
-            ]
-            for r in rapport:
-                badge = "OK" if r.statut == "ok" else "Échec"
-                lignes.append(f"| {r.titre} | **{badge}** | {r.detail} |")
-            return "\n".join(lignes)
-
-        self._en_fond_affiche(
-            "Diagnostics de démarrage", "Diagnostics",
-            lambda: demarrage.executer_diagnostics(cle, self.quota_nim), rediger)
 
     def actualiser_modeles(self):
         """Liste des modeles locaux, gardee en memoire : le menu s'ouvre sans attendre."""

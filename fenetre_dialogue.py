@@ -533,10 +533,7 @@ class DialogueReglages(_DialogueCarte):
         ligne = QHBoxLayout()
         self.btn_statut = self._bouton("Quota && statut NVIDIA…", "secondaire")
         self.btn_statut.clicked.connect(self._statut_nim)
-        self.btn_diag = self._bouton("Diagnostics de démarrage", "secondaire")
-        self.btn_diag.clicked.connect(self._diagnostics)
         ligne.addWidget(self.btn_statut)
-        ligne.addWidget(self.btn_diag)
         ligne.addStretch(1)
         page.addLayout(ligne)
         page.addStretch(1)
@@ -551,10 +548,6 @@ class DialogueReglages(_DialogueCarte):
     def _statut_nim(self):
         self.accept()
         self.fen.afficher_statut_nim()
-
-    def _diagnostics(self):
-        self.accept()
-        self.fen.afficher_diagnostics()
 
     # ---------- onglet 2 ----------
     def _page_confidentialite(self):
@@ -626,13 +619,6 @@ class DialogueReglages(_DialogueCarte):
             self.combo_theme.setCurrentIndex(index)
         self.combo_theme.currentIndexChanged.connect(self._changer_theme)
         form.addRow("Thème / Theme", self.combo_theme)
-        if sys.platform == "win32":
-            from fenetre_reglages import demarrage_actif, regler_demarrage
-            self.case_demarrage = QCheckBox("Lancer au démarrage de Windows")
-            self.case_demarrage.setChecked(demarrage_actif())
-            self.case_demarrage.toggled.connect(
-                lambda actif: regler_demarrage(bool(actif)))
-            form.addRow("", self.case_demarrage)
         self.case_maj_auto = QCheckBox("Vérifier les mises à jour au démarrage")
         self.case_maj_auto.setChecked(
             str(self.fen.reglages.value("maj_auto", True)).lower() in ("true", "1"))

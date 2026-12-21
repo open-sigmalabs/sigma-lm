@@ -191,7 +191,6 @@ pythonw sigma.pyw
 
 - Toggle the bar with `Ctrl+Alt+G`. A tray icon remains active.
 - Only one instance runs at a time. Launching again brings the existing window to the foreground.
-- To start with Windows, go to **Menu → System → "Launch at Windows startup"**.
 - Settings: **Menu → Settings…**, or type `?` in an empty input field to show shortcut help.
 - On first launch, a guided setup helps you choose local or online mode, the local model to install (when no model is installed yet: the same four choices as the installer, downloaded on demand with an animated Google-style progress bar and a SHA-256 check), the NVIDIA key (optional), the filter, the notes folder, and MCP. Existing settings are never requested again. Use **"Review guided setup…"** to reopen it. When the chosen model changes, Sigma restarts its own llama-server with the new model; another server (LM Studio) is left alone.
 
