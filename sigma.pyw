@@ -321,6 +321,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.sources = []
         self.hors_ligne = False
         self.puces = []
+        self.mode_bouton = None   # mode actif (bleu) sous la barre : importer, web ou image
         self.logo = QPixmap(str(DOSSIER / "logo_barre.png"))  # logo de la barre d'envoi
         self._logo_lisse = None
         self._logo_cote = 0
@@ -402,15 +403,18 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.minuteur_memoire.start()
 
         aides_puces = {
-            "importer": "Importer une image ou un document (png, jpg, txt, md, pdf, docx)",
-            "web": "Recherche web : envoie ta question avec une recherche sur le web",
-            "image": "Créer une image gratuitement grâce au web (sans clé)",
+            "importer": "Joindre : active le mode, puis appuie sur Envoyer pour choisir "
+                        "une image ou un document (png, jpg, txt, md, pdf, docx)",
+            "web": "Rechercher : active le mode, puis appuie sur Envoyer pour chercher "
+                   "ta question sur le web",
+            "image": "Créer : active le mode, puis appuie sur Envoyer pour créer une "
+                     "image gratuitement grâce au web (sans clé)",
         }
         for action_id, icone, libelle in actions_config():
             puce = Bouton(self, icone, libelle, fond=FOND, fond_survol=GRIS)
             puce.setToolTip(aides_puces.get(action_id, libelle))
             puce.clicked.connect(
-                lambda _=False, aid=action_id: self.action_puce(aid))
+                lambda _=False, aid=action_id: self.basculer_mode(aid))
             self.puces.append(puce)
         if QApplication.clipboard().text().strip():
             self._clipboard_ts = time.time()
@@ -744,7 +748,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.b_envoi.couleurs = (TEXTE, c("#444746"), FOND, FOND)
             actif, aide = True, "Arrêter (Échap)"
         else:
-            actif = bool(self.champ.text().strip()) or self.document is not None
+            actif = (bool(self.champ.text().strip()) or self.document is not None
+                     or self.image is not None or self.mode_bouton is not None)
             self.b_envoi.icone = "envoyer"
             self.b_envoi.couleurs = (
                 (BLEU, c("#2f5fc0"), c("#ffffff"), c("#ffffff")) if actif
@@ -889,6 +894,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.demande_en_attente = None
             self.ouvert = False
             self.placer()
+        elif self.mode_bouton is not None:
+            self.mode_bouton = None
+            self.maj_puces()
         elif self.ouvert:
             self.ouvert = False
             self.placer()
@@ -917,10 +925,10 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.skill = None
         self._tour_document = None
         self._detail = ""
+        self.mode_bouton = None
         self.champ.clear()
         self.champ.setFocus()
-        self.etat_bouton()
-        self.placer()
+        self.maj_puces()
 
     def basculer_etapes(self):
         if not self._detail:
@@ -949,14 +957,27 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             return
         self.lancer(*self.demande)
 
-    def action_puce(self, action_id):
-        """Boutons sous la barre : importer, recherche web, creer une image."""
-        if action_id == "importer":
-            self.importer_fichier()
-        elif action_id == "web":
-            self.recherche_web()
-        elif action_id == "image":
-            self.creer_image()
+    def basculer_mode(self, action_id):
+        """Un clic active le mode (bouton bleu) ; un second clic l'eteint.
+
+        Les modes sont exclusifs : « Rechercher » et « Creer » ne peuvent pas
+        etre actifs en meme temps. Rien n'est envoye avant le bouton Envoyer.
+        """
+        if self.busy:
+            return
+        self.mode_bouton = None if self.mode_bouton == action_id else action_id
+        self.maj_puces()
+
+    def maj_puces(self):
+        """Peint en bleu le seul bouton actif et met a jour le bouton Envoyer."""
+        for (action_id, _icone, _libelle), puce in zip(actions_config(), self.puces):
+            if action_id == self.mode_bouton:
+                puce.couleurs = (BLEU, c("#2f5fc0"), c("#ffffff"), c("#ffffff"))
+            else:
+                puce.couleurs = (FOND, GRIS, DOUX, TEXTE)
+            puce.update()
+        self.etat_bouton()
+        self.placer()
 
     def recherche_web(self):
         """Bouton « Recherche web » : envoie la question saisie avec une recherche web."""
@@ -1183,12 +1204,43 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
     def envoyer(self):
         if self.voix.ecoute:
             self.arreter_dictee()
+        if self.busy:
+            return
+        mode = self.mode_bouton
         question = self.champ.text().strip()
+        if mode == "importer":
+            self.mode_bouton = None
+            self.maj_puces()
+            self.importer_fichier()
+            return
+        if mode == "web" and not question:
+            self.recu = ""
+            self.sources = []
+            self.afficher(
+                langue.t("Écris ta question dans la barre, puis appuie sur Envoyer."),
+                DOUX, statut="Rechercher")
+            return
+        if mode == "image" and not question:
+            self.recu = ""
+            self.sources = []
+            self.afficher(
+                langue.t("Écris une description de l'image dans la barre, puis appuie "
+                         "sur Envoyer."),
+                DOUX, statut="Créer")
+            return
         if not question and self.image:  # « appuie sur Entree » doit suffire
             question = "Décris cette image en détail."
         if not question and self.document is not None:
             question = "Résume ce document."
-        if self.busy or not question:
+        if not question:
+            return
+        if mode in ("web", "image"):
+            self.mode_bouton = None
+            self.maj_puces()
+            self.question = question
+            self.coupe = False
+            prefixe = "/web " if mode == "web" else "/image "
+            self.lancer(systeme_config(), prefixe + question, mode == "web")
             return
         self.question = question
         self.coupe = False

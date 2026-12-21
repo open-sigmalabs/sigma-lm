@@ -1028,6 +1028,16 @@ _EN.update({
         "Web search: send your question with a web search",
     "Créer une image gratuitement grâce au web (sans clé)":
         "Create an image for free through the web (no key)",
+    "Joindre : active le mode, puis appuie sur Envoyer pour choisir une image ou un document (png, jpg, txt, md, pdf, docx)":
+        "Attach: turns the mode on, then press Send to choose an image or document (png, jpg, txt, md, pdf, docx)",
+    "Rechercher : active le mode, puis appuie sur Envoyer pour chercher ta question sur le web":
+        "Search: turns the mode on, then press Send to search your question on the web",
+    "Créer : active le mode, puis appuie sur Envoyer pour créer une image gratuitement grâce au web (sans clé)":
+        "Create: turns the mode on, then press Send to create an image for free through the web (no key)",
+    "Écris ta question dans la barre, puis appuie sur Envoyer.":
+        "Write your question in the bar, then press Send.",
+    "Écris une description de l'image dans la barre, puis appuie sur Envoyer.":
+        "Write a description of the image in the bar, then press Send.",
     "Écris ta question dans la barre, puis appuie sur « Recherche web ».":
         "Write your question in the bar, then press “Web search”.",
     "Recherche web impossible : la question reste en local.":
