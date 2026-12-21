@@ -885,12 +885,22 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
                 lances = []
                 fen.lancer = lambda *a, **k: lances.append(a)
                 # un clic sur le bouton n'envoie rien : il active seulement le mode
+                fen.champ.clear()
                 fen.puces[1].click()
                 self.assertEqual(fen.mode_bouton, "web")
                 self.assertEqual(lances, [])
                 self.assertEqual(fen.puces[1].couleurs[0], interface.BLEU)
                 self.assertEqual(fen.puces[0].couleurs[0], interface.FOND)
                 self.assertEqual(fen.puces[2].couleurs[0], interface.FOND)
+                # rien d'ecrit : Envoyer reste gris, meme avec le mode bleu
+                self.assertFalse(fen.b_envoi.isEnabled())
+                self.assertEqual(fen.b_envoi.couleurs[0], interface.GRIS)
+                fen.champ.setText("bonjour")
+                fen.etat_bouton()
+                self.assertTrue(fen.b_envoi.isEnabled())
+                self.assertEqual(fen.b_envoi.couleurs[0], interface.BLEU)
+                fen.champ.clear()
+                fen.etat_bouton()
                 # Rechercher et Creer ne peuvent pas etre actifs en meme temps
                 fen.puces[2].click()
                 self.assertEqual(fen.mode_bouton, "image")
@@ -948,16 +958,26 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fen = self._fen(tmp)
             try:
+                lances = []
+                fen.lancer = lambda *a, **k: lances.append(a)
                 txt = Path(tmp) / "note.txt"
                 txt.write_text("bonjour", encoding="utf-8")
-                fen.basculer_mode("importer")
-                self.assertEqual(fen.mode_bouton, "importer")
-                self.assertIsNone(fen.document)
+                fen.champ.clear()
+                # annuler le choix : pas de mode bleu qui reste bloque
+                with mock.patch.object(self.sigma_mod.QFileDialog, "getOpenFileName",
+                                       return_value=("", "")):
+                    fen.basculer_mode("importer")
+                self.assertIsNone(fen.mode_bouton)
                 with mock.patch.object(self.sigma_mod.QFileDialog, "getOpenFileName",
                                        return_value=(str(txt), "")):
-                    fen.envoyer()
+                    fen.puces[0].click()
+                self.assertEqual(fen.mode_bouton, "importer")
                 self.assertIsNotNone(fen.document)
+                self.assertFalse(fen.document is None)
+                fen.envoyer()
                 self.assertIsNone(fen.mode_bouton)
+                self.assertEqual(len(lances), 1)
+                self.assertEqual(lances[0][1], "Résume ce document.")
             finally:
                 fen.close()
 

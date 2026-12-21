@@ -1030,6 +1030,8 @@ _EN.update({
         "Create an image for free through the web (no key)",
     "Joindre : active le mode, puis appuie sur Envoyer pour choisir une image ou un document (png, jpg, txt, md, pdf, docx)":
         "Attach: turns the mode on, then press Send to choose an image or document (png, jpg, txt, md, pdf, docx)",
+    "Joindre : ouvre le choix d'une image ou d'un document (png, jpg, txt, md, pdf, docx), puis Envoyer l'envoie":
+        "Attach: opens the choice of an image or document (png, jpg, txt, md, pdf, docx), then Send sends it",
     "Rechercher : active le mode, puis appuie sur Envoyer pour chercher ta question sur le web":
         "Search: turns the mode on, then press Send to search your question on the web",
     "Créer : active le mode, puis appuie sur Envoyer pour créer une image gratuitement grâce au web (sans clé)":

@@ -403,8 +403,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.minuteur_memoire.start()
 
         aides_puces = {
-            "importer": "Joindre : active le mode, puis appuie sur Envoyer pour choisir "
-                        "une image ou un document (png, jpg, txt, md, pdf, docx)",
+            "importer": "Joindre : ouvre le choix d'une image ou d'un document "
+                        "(png, jpg, txt, md, pdf, docx), puis Envoyer l'envoie",
             "web": "Rechercher : active le mode, puis appuie sur Envoyer pour chercher "
                    "ta question sur le web",
             "image": "Créer : active le mode, puis appuie sur Envoyer pour créer une "
@@ -748,8 +748,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.b_envoi.couleurs = (TEXTE, c("#444746"), FOND, FOND)
             actif, aide = True, "Arrêter (Échap)"
         else:
+            # rien d'ecrit et rien de joint : Envoyer reste gris, meme si un mode est bleu
             actif = (bool(self.champ.text().strip()) or self.document is not None
-                     or self.image is not None or self.mode_bouton is not None)
+                     or self.image is not None)
             self.b_envoi.icone = "envoyer"
             self.b_envoi.couleurs = (
                 (BLEU, c("#2f5fc0"), c("#ffffff"), c("#ffffff")) if actif
@@ -965,8 +966,15 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         """
         if self.busy:
             return
-        self.mode_bouton = None if self.mode_bouton == action_id else action_id
+        if self.mode_bouton == action_id:
+            self.mode_bouton = None
+            self.maj_puces()
+            return
+        self.mode_bouton = action_id
         self.maj_puces()
+        if action_id == "importer" and not self.importer_fichier():
+            self.mode_bouton = None
+            self.maj_puces()
 
     def maj_puces(self):
         """Peint en bleu le seul bouton actif et met a jour le bouton Envoyer."""
@@ -1051,14 +1059,15 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
     def importer_fichier(self):
         """Un seul bouton : importe une image (png, jpg, webp, gif) ou un document."""
         if self.busy:
-            return
+            return False
         chemin, _ = QFileDialog.getOpenFileName(
             self, "Importer une image ou un document", "",
             "Images et documents (*.png *.jpg *.jpeg *.webp *.gif *.txt *.md *.pdf *.docx);;"
             "Images (*.png *.jpg *.jpeg *.webp *.gif);;"
             "Documents (*.txt *.md *.pdf *.docx)")
-        if chemin:
-            self.importer_chemin(chemin)
+        if not chemin:
+            return False
+        return self.importer_chemin(chemin)
 
     def importer_chemin(self, chemin):
         """Dirige le fichier importe vers l'image ou le document selon son extension."""
@@ -1211,8 +1220,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         if mode == "importer":
             self.mode_bouton = None
             self.maj_puces()
-            self.importer_fichier()
-            return
+            if not question and self.document is None and self.image is None:
+                return
         if mode == "web" and not question:
             self.recu = ""
             self.sources = []
