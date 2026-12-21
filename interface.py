@@ -9,8 +9,11 @@ from PySide6.QtCore import (
     Qt,
 )
 from PySide6.QtGui import (
+    QBrush,
     QColor,
     QFont,
+    QLinearGradient,
+    QRadialGradient,
     QPainter,
     QPainterPath,
     QPen,
@@ -26,6 +29,7 @@ from pathlib import (
 
 from chemins import DOSSIER_RESSOURCES
 from theme import (
+    SOMBRE,
     c,
 )
 
@@ -69,7 +73,7 @@ ROUGE = c("#b3261e")
 ROUGE_FOND = c("#fce8e6")
 
 
-LARGEUR = 620          # largeur des cartes
+LARGEUR = 660          # largeur des cartes
 
 
 MARGE = 18             # place pour l'ombre
@@ -81,11 +85,64 @@ H_BARRE = 72
 ECART = 10
 
 
-RAYON = 36             # arrondi des cartes
+RAYON = 24             # arrondi des cartes
+RAYON_PUCE = 20        # puces en pilule
+TRAIT = 1.8            # epaisseur unique des icones de la barre
+
+# palette Google (versions foncees sur fond clair, pour rester lisibles)
+G_BLEU, G_ROUGE, G_JAUNE, G_VERT = (
+    ("#4285f4", "#ea4335", "#fbbc05", "#34a853") if SOMBRE
+    else ("#1a73e8", "#d93025", "#b06000", "#188038"))
+
+
+def contour():
+    """Bordure fine a faible opacite (sombre) ou gris clair (clair)."""
+    return QColor(255, 255, 255, 22) if SOMBRE else QColor(BORD)
+
+
+def ombre():
+    return QColor(0, 0, 0, 7) if SOMBRE else QColor(20, 30, 60, 3)
 
 
 H_MIN, H_MAX = 120, 540
 H_PASTILLE = 36        # pastilles du document et de la skill joints
+
+
+def degrade_google(r, phase=0.0, alpha=255):
+    """Degrade bleu, vert, jaune, rouge qui se repete et glisse avec `phase`."""
+    decalage = (phase * 60) % (2 * r.width())
+    g = QLinearGradient(r.left() + decalage, r.top(), r.left() + decalage + r.width(), r.bottom())
+    g.setSpread(QLinearGradient.ReflectSpread)
+    for position, teinte in ((0.0, "#4285f4"), (0.45, "#4285f4"), (0.62, "#34a853"),
+                             (0.8, "#fbbc05"), (1.0, "#ea4335")):
+        couleur = QColor(teinte)
+        couleur.setAlpha(alpha)
+        g.setColorAt(position, couleur)
+    return g
+
+
+def halo(p, r, rayon, phase, force):
+    """Lueur multicolore autour d'une carte, a peindre avant son fond."""
+    p.save()
+    p.setBrush(Qt.NoBrush)
+    for largeur, alpha in ((22, 10), (16, 16), (11, 24), (7, 40), (3, 110)):
+        a = int(alpha * force * (1.0 if SOMBRE else 0.7))
+        p.setPen(QPen(QBrush(degrade_google(r, phase, min(255, a))), largeur))
+        p.drawRoundedRect(r, rayon, rayon)
+    p.restore()
+
+
+def lueur(p, r, rayon):
+    """Lueur bleue diffuse au bas d'une carte (fond de Gemini)."""
+    forme = QPainterPath()
+    forme.addRoundedRect(r.adjusted(1, 1, -1, -1), rayon, rayon)
+    g = QRadialGradient(QPointF(r.center().x(), r.bottom()), r.width() * 0.6)
+    bleu = QColor("#3565d8")
+    bleu.setAlpha(75 if SOMBRE else 30)
+    g.setColorAt(0.0, bleu)
+    bleu.setAlpha(0)
+    g.setColorAt(1.0, bleu)
+    p.fillPath(forme, QBrush(g))
 
 
 def arrondir(menu):
@@ -113,6 +170,8 @@ class Bouton(QAbstractButton):
         self.icone = icone
         self.couleurs = (fond, fond_survol, encre, encre_survol)
         self.survol = 0.0
+        self.rayon = None     # None : pilule
+        self.teinte = None    # couleur d'accent de l'icone au repos
         self.setText(texte)
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.NoFocus)
@@ -155,15 +214,28 @@ class Bouton(QAbstractButton):
             r.adjust(1.5, 1.5, -1.5, -1.5)
         p.setPen(Qt.NoPen)
         p.setBrush(melange(fond, fond_s, t))
-        p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+        rayon = self.rayon or r.height() / 2
+        p.drawRoundedRect(r, rayon, rayon)
 
         couleur = melange(encre, encre_s, t)
         c = r.center()
+        if self.icone == "choix":            # selecteur : libelle puis chevron
+            f = QFont(POLICE)
+            f.setPixelSize(13)
+            f.setWeight(QFont.DemiBold)
+            p.setFont(f)
+            p.setPen(couleur)
+            p.drawText(r.adjusted(14, 0, -28, 0), Qt.AlignVCenter | Qt.AlignRight, self.text())
+            p.setPen(QPen(couleur, TRAIT, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            x, y = r.right() - 16, c.y()
+            p.drawLine(QPointF(x - 4, y - 2), QPointF(x, y + 2))
+            p.drawLine(QPointF(x, y + 2), QPointF(x + 4, y - 2))
+            return
         if self.text():
             c = QPointF(r.left() + 20, c.y())
             f = QFont(POLICE)
             f.setPixelSize(12 if "\n" in self.text() else 13)
-            f.setBold(True)
+            f.setWeight(QFont.DemiBold)
             p.setFont(f)
             p.setPen(couleur)
             if "\n" in self.text():
@@ -171,11 +243,13 @@ class Bouton(QAbstractButton):
                            Qt.AlignVCenter | Qt.TextWordWrap, self.text())
             else:
                 p.drawText(r.adjusted(34, 0, -8, 0), Qt.AlignVCenter, self.text())
+        if self.teinte and self.isEnabled() and encre == DOUX:
+            couleur = QColor(self.teinte)
         self.dessiner_icone(p, c, couleur)
 
     def dessiner_icone(self, p, c, couleur):
         x, y = c.x(), c.y()
-        p.setPen(QPen(couleur, 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setPen(QPen(couleur, TRAIT, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         p.setBrush(Qt.NoBrush)
         if self.icone == "image":          # cadre photo + montagne
             p.drawRoundedRect(QRectF(x - 8, y - 7, 16, 14), 2.5, 2.5)
@@ -258,7 +332,7 @@ class Saisie(QPlainTextEdit):
         self.document().setDocumentMargin(2)
         self.setStyleSheet(c(
             "QPlainTextEdit { background: transparent; color: %s; "
-            "font-size: 17px; selection-background-color: %s; "
+            "font-size: 16px; selection-background-color: %s; "
             "selection-color: %s; }" % (TEXTE, BLEU_PALE, TEXTE)))
 
     def text(self):
@@ -269,7 +343,7 @@ class Saisie(QPlainTextEdit):
         encre = DOUX if discret else TEXTE
         self.setStyleSheet(c(
             "QPlainTextEdit { background: transparent; color: %s; "
-            "font-size: 17px; selection-background-color: %s; "
+            "font-size: 16px; selection-background-color: %s; "
             "selection-color: %s; }" % (encre, BLEU_PALE, encre)))
 
     def setText(self, texte):

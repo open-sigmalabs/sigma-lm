@@ -436,10 +436,12 @@ class BlocTexte(QTextBrowser):
             plus = QTextBlockFormat()
             plus.setLineHeight(122, QTextBlockFormat.ProportionalHeight.value)
             curseur.mergeBlockFormat(plus)
-            morceaux = []
+            morceaux, liens = [], []
             it = bloc.begin()
             while not it.atEnd():
                 fr = it.fragment()
+                if fr.charFormat().isAnchor():
+                    liens.append((fr.position(), fr.length()))
                 if fr.charFormat().fontFixedPitch():
                     morceaux.append((fr.position(), fr.length()))
                 it += 1
@@ -451,6 +453,12 @@ class BlocTexte(QTextBrowser):
                 style.setFontFixedPitch(True)
                 style.setFontPointSize(10)
                 style.setBackground(QColor(c("#f1f4f9")))
+                curseur.mergeCharFormat(style)
+            for debut, longueur in liens:  # le Markdown de Qt ignore la palette du widget
+                curseur.setPosition(debut)
+                curseur.setPosition(debut + longueur, QTextCursor.KeepAnchor)
+                style = QTextCharFormat()
+                style.setForeground(QColor(c("#1f4fb4")))
                 curseur.mergeCharFormat(style)
             bloc = bloc.next()
 

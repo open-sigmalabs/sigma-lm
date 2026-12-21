@@ -1,7 +1,7 @@
-"""Couleurs claires ou sombres, selon le reglage de Windows au lancement.
+"""Couleurs sombres (defaut) ou claires, selon le reglage lu au lancement.
 
-Reglage « theme » dans QSettings("Sigma", "barre") : « systeme » (defaut), « clair » ou
-« sombre ». sigma.pyw pose SIGMA_THEME avant d'importer ce module ; un changement dans
+Reglage « theme » dans QSettings("Sigma", "barre") : « sombre » (defaut), « clair » ou
+« systeme ». sigma.pyw pose SIGMA_THEME avant d'importer ce module ; un changement dans
 Reglages → Systeme relance Sigma.
 """
 import os
@@ -30,24 +30,23 @@ def _sombre():
 
 SOMBRE = _sombre()
 
-# couleur claire -> couleur sombre
+# couleur claire -> couleur sombre (Material 3 : surfaces tonales, palette Google)
 _NUIT = {
-    # fonds et bordures
-    "#ffffff": "#1e1f20", "#f0f2f5": "#2d2f31", "#e2e6ec": "#3c3f42",
-    "#e3e6ea": "#3a3d40", "#eceff3": "#333537", "#fce8e6": "#4a2523",
-    "#f3f7fd": "#18191b", "#e9effb": "#282a2d", "#dfe6f5": "#3a3d40",
-    "#dde3ee": "#45484c", "#f7f9fd": "#303235", "#eef2fa": "#3a3d40",
-    "#f1f4f9": "#303236", "#d5d9de": "#4a4d51", "#b9bfc6": "#5f6368",
-    "#c9d4e6": "#4a4d51", "#e4ecfb": "#1f4272",
-    # fond de page quasi blanc, accent bleu doux unique (clair -> sombre)
-    "#f8f9fb": "#17181a", "#3a6fd8": "#7aa7f2", "#2f5fc0": "#9dbcf5", "#a9bfe9": "#34496f",
+    # page, surfaces tonales et contours fins
+    "#f8f9fb": "#131314", "#ffffff": "#1e1f22", "#f0f2f5": "#282a2d", "#e2e6ec": "#35373b",
+    "#e3e6ea": "#313235", "#d5d9de": "#3c3e42", "#eceff3": "#2b2c2f", "#f1f4f9": "#28292c",
+    "#f3f7fd": "#18191b", "#e9effb": "#242528", "#dfe6f5": "#313235", "#dde3ee": "#3c3e42",
+    "#f7f9fd": "#232427", "#eef2fa": "#35373b", "#b9bfc6": "#5f6368", "#c9d4e6": "#44474c",
+    # bleu Google : accent, survol, conteneur tonal, desactive
+    "#3a6fd8": "#4285f4", "#2f5fc0": "#6a9ff7", "#e4ecfb": "#1f2f4d", "#a9bfe9": "#2f4a7a",
+    "#1f4fb4": "#9bbcf8",
     # textes
-    "#1f1f1f": "#e8eaed", "#686b6e": "#9aa0a6", "#3c4043": "#e3e3e3",
-    "#444746": "#c4c7c5", "#a8adb4": "#6f7378", "#b3261e": "#f2b8b5",
-    "#1f4fb4": "#8ab4f8",
-    # pastilles d'etat
-    "#146c2e": "#81c995", "#e6f4ea": "#1f3a26",
-    "#8a5a00": "#fdd663", "#fef3d9": "#443a1f",
+    "#1f1f1f": "#e3e3e3", "#686b6e": "#9aa0a6", "#3c4043": "#e3e3e3",
+    "#444746": "#c4c7c5", "#a8adb4": "#6f7378",
+    # etats : rouge, vert, jaune Google
+    "#b3261e": "#f28b82", "#fce8e6": "#3a2422", "#d93025": "#ea4335",
+    "#146c2e": "#81c995", "#137333": "#81c995", "#e6f4ea": "#1c3325",
+    "#8a5a00": "#fdd663", "#fef3d9": "#3a321a", "#f9ab00": "#fbbc05",
     # coloration du code
     "#6e7781": "#8b949e", "#0a3069": "#a5d6ff", "#0550ae": "#79c0ff",
     "#8250df": "#d2a8ff", "#953800": "#ffa657", "#116329": "#7ee787",

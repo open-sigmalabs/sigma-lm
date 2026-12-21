@@ -218,6 +218,8 @@ _EN = {
     "Nouvelle discussion": "New chat",
     "Étapes": "Steps",
     "Réduire": "Collapse",
+    "Ouvrir le menu": "Open the menu",
+    "Demander": "Ask",
     "Envoyer (Entrée)": "Send (Enter)",
     "Envoyer la question": "Send the question",
     "Arrêter (Échap)": "Stop (Escape)",

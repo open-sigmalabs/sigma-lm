@@ -213,7 +213,7 @@ class Reglages:
         menu.setStyleSheet(c(
             "QMenu { background: #ffffff; color: #1f1f1f; "
             "font-size: 13px; "
-            "border: 1px solid #e3e6ea; border-radius: 14px; padding: 6px; }"
+            "border: 1px solid #e3e6ea; border-radius: 16px; padding: 8px; }"
             "QMenu::item { padding: 4px 16px; border-radius: 8px; }"
             "QMenu::item:selected { background: #f0f2f5; color: #1f1f1f; }"
             "QMenu::item:disabled { color: #a8adb4; }"
@@ -466,6 +466,7 @@ class Reglages:
     def choisir_en_ligne(self, mode):
         self.mode_en_ligne = mode
         self.reglages.setValue("en_ligne", mode)
+        self.placer()  # le selecteur de la barre suit le reglage
 
     def choisir_niveau(self, niveau):
         self.niveau_contexte = niveau

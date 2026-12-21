@@ -24,28 +24,32 @@ import langue
 import modes
 import theme
 from fenetre_dialogue import _STYLE_REGLAGES
+from interface import G_BLEU, G_JAUNE, G_ROUGE, G_VERT, RAYON
 
 
 def _style_menu() -> str:
     sombre = theme.SOMBRE
-    bord = "#32353a" if sombre else "#e3e6ea"
-    bg_carte = "#222428" if sombre else "#ffffff"
-    bg_piste = "#16181b" if sombre else "#f1f4f9"
-    fg = "#e8eaed" if sombre else "#1f1f1f"
+    bord = "#313235" if sombre else "#e3e6ea"
+    bg_carte = "#1e1f22" if sombre else "#ffffff"
+    bg_piste = "#18191b" if sombre else "#f1f4f9"
+    fg = "#e3e3e3" if sombre else "#1f1f1f"
     fg_doux = "#9aa0a6" if sombre else "#686b6e"
-    survol = "#2d3036" if sombre else "#f1f4f9"
-    seg_actif_bg = "#124367" if sombre else "#e4ecfb"
-    seg_actif_fg = "#d2e8ff" if sombre else "#1f4fb4"
-    seg_actif_bd = "#1d5b88" if sombre else "#c9d8f5"
-    pri_bg = "#1a73e8" if sombre else "#3a6fd8"
-    pri_hov = "#1967d2" if sombre else "#2f5fc0"
+    survol = "#2b2c2f" if sombre else "#f1f4f9"
+    seg_actif_bg = "#1f2f4d" if sombre else "#e4ecfb"
+    seg_actif_fg = "#9bbcf8" if sombre else "#1f4fb4"
+    seg_actif_bd = "#2f4a7a" if sombre else "#c9d8f5"
+    pri_bg = "#4285f4" if sombre else "#3a6fd8"
+    pri_hov = "#6a9ff7" if sombre else "#2f5fc0"
     quitter_fg = "#f28b82" if sombre else "#b3261e"
-    quitter_bg = "#352021" if sombre else "#fce8e6"
-    quitter_bd = "#573031" if sombre else "#f3c7c3"
-    quitter_hov = "#47292a" if sombre else "#f8d7d4"
+    quitter_bg = "#2a1f1f" if sombre else "#fce8e6"
+    quitter_bd = "#4a2c2a" if sombre else "#f3c7c3"
+    quitter_hov = "#3a2422" if sombre else "#f8d7d4"
     disabled_fg = "#6f7378" if sombre else "#a8adb4"
-    touche_bg = "#2b2e34" if sombre else "#eef2f8"
-    touche_bd = "#43474f" if sombre else "#d5d9de"
+    touche_bg = "#282a2d" if sombre else "#eef2f8"
+    touche_bd = "#3c3e42" if sombre else "#d5d9de"
+
+    pri_fg = "#131314" if sombre else "#ffffff"  # texte sur le bleu plein
+    pri_voile = "19, 19, 20" if sombre else "255, 255, 255"
 
     return _STYLE_REGLAGES + f"""
         QFrame#panneau_menu {{
@@ -55,7 +59,7 @@ def _style_menu() -> str:
         QFrame#carte_menu {{
             background: {bg_carte};
             border: 1px solid {bord};
-            border-radius: 14px;
+            border-radius: 20px;
         }}
         QFrame#separateur_menu {{
             background: {bord};
@@ -93,9 +97,9 @@ def _style_menu() -> str:
             font-weight: 500;
         }}
         QLabel#touche_pri {{
-            background: rgba(255, 255, 255, 0.14);
-            color: rgba(255, 255, 255, 0.92);
-            border: 1px solid rgba(255, 255, 255, 0.28);
+            background: rgba({pri_voile}, 0.14);
+            color: {pri_fg};
+            border: 1px solid rgba({pri_voile}, 0.28);
             border-radius: 5px;
             padding: 0px 6px;
             font-size: 11px;
@@ -112,7 +116,7 @@ def _style_menu() -> str:
         }}
         QPushButton#nouvelle_discussion {{
             background: transparent;
-            color: #ffffff;
+            color: {pri_fg};
             border: none;
             padding: 5px 4px 5px 8px;
             font-size: 13px;
@@ -254,12 +258,12 @@ class PanneauMenu(QFrame):
         self.segments_contexte = []
         self.interrupteurs = []
 
-        self._couleur_texte = "#e8eaed" if theme.SOMBRE else "#1f1f1f"
+        self._couleur_texte = "#e3e3e3" if theme.SOMBRE else "#1f1f1f"
         self._couleur_doux = "#9aa0a6" if theme.SOMBRE else "#686b6e"
-        self._couleur_accent = "#d2e8ff" if theme.SOMBRE else "#1f4fb4"
+        self._couleur_accent = "#9bbcf8" if theme.SOMBRE else "#1f4fb4"
         self._couleur_quitter = "#f28b82" if theme.SOMBRE else "#b3261e"
-        self._bg_panneau = "#1b1d20" if theme.SOMBRE else "#f8f9fb"
-        self._bord_panneau = "#32353a" if theme.SOMBRE else "#e3e6ea"
+        self._bg_panneau = "#131314" if theme.SOMBRE else "#f8f9fb"
+        self._bord_panneau = "#313235" if theme.SOMBRE else "#e3e6ea"
 
         self.setObjectName("panneau_menu")
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -283,7 +287,7 @@ class PanneauMenu(QFrame):
         lay_nouv.setSpacing(8)
         btn_nouv = QPushButton("Nouvelle discussion")
         btn_nouv.setObjectName("nouvelle_discussion")
-        btn_nouv.setIcon(icones.icone("plus", "#ffffff", 15))
+        btn_nouv.setIcon(icones.icone("plus", "#131314" if theme.SOMBRE else "#ffffff", 15))
         btn_nouv.setIconSize(QSize(15, 15))
         btn_nouv.setCursor(Qt.PointingHandCursor)
         btn_nouv.setFocusPolicy(Qt.StrongFocus)
@@ -513,7 +517,9 @@ class PanneauMenu(QFrame):
         entete.setContentsMargins(4, 0, 0, 6)
         entete.setSpacing(7)
         lbl_ic = QLabel()
-        lbl_ic.setPixmap(icones.icone(icone_nom, self._couleur_doux, 16).pixmap(16, 16))
+        teinte = {"media": G_BLEU, "modele": G_ROUGE, "globe": G_VERT,
+                  "systeme": G_JAUNE}.get(icone_nom, self._couleur_doux)
+        lbl_ic.setPixmap(icones.icone(icone_nom, teinte, 16).pixmap(16, 16))
         lbl_ic.setFixedSize(16, 16)
         entete.addWidget(lbl_ic)
 
@@ -630,7 +636,7 @@ class PanneauMenu(QFrame):
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         p.setBrush(QColor(self._bg_panneau))
         p.setPen(QPen(QColor(self._bord_panneau), 1))
-        p.drawRoundedRect(r, 18, 18)
+        p.drawRoundedRect(r, RAYON, RAYON)
 
     def popup(self, pos):
         self.adjustSize()

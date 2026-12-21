@@ -41,6 +41,7 @@ from PySide6.QtNetwork import (
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
+    QMenu,
     QSystemTrayIcon,
     QWidget,
 )
@@ -52,7 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Theme choisi dans Reglages → Systeme (0.0.4) : lu avant d'importer theme.
 try:
-    _choix_theme = str(QSettings("Sigma", "barre").value("theme", "systeme") or "systeme").lower()
+    _choix_theme = str(QSettings("Sigma", "barre").value("theme", "sombre") or "sombre").lower()
     if _choix_theme in ("clair", "sombre"):
         os.environ["SIGMA_THEME"] = _choix_theme
     else:
@@ -132,6 +133,17 @@ from interface import (
     Raccourci,
     Saisie,
     TEXTE,
+    arrondir,
+    G_BLEU,
+    G_JAUNE,
+    G_ROUGE,
+    G_VERT,
+    RAYON_PUCE,
+    contour,
+    degrade_google,
+    halo,
+    lueur,
+    ombre,
 )
 from markdown_vue import (
     Vue as Reponse,
@@ -335,21 +347,30 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.b_envoi = Bouton(self, "envoyer")
         self.b_envoi.clicked.connect(self.action)
         self.b_fermer = Bouton(
-            self, "fermer", fond_survol=ROUGE_FOND, encre_survol=ROUGE)
+            self, "fermer", fond=FOND, fond_survol=ROUGE_FOND, encre_survol=ROUGE)
         self.b_fermer.clicked.connect(self.close)
         self.b_fermer.setToolTip("Quitter")
 
+        self.b_plus = Bouton(self, "nouveau", fond=FOND, fond_survol=GRIS)
+        self.b_plus.setToolTip("Ouvrir le menu")
+        self.b_plus.clicked.connect(lambda _=False: self.ouvrir_menu())
+        self.b_choix = Bouton(self, "choix", "Auto", fond=FOND, fond_survol=GRIS)
+        self.b_choix.setToolTip("Modèle en ligne")
+        self.b_choix.clicked.connect(lambda _=False: self.choisir_en_ligne_menu())
+
         self.reponse = Reponse(self)
         self.reponse.taille_changee.connect(self._adapter_hauteur_reponse)
-        self.b_copier = Bouton(self, "copier", "Copier la réponse")
+        self.b_copier = Bouton(self, "copier", "Copier la réponse", fond=FOND, fond_survol=GRIS)
         self.b_copier.setToolTip("Copier la réponse  (Ctrl+Maj+C)")
+        self.b_copier.teinte = G_BLEU
         self.b_copier.clicked.connect(self.copier)
-        self.b_nouveau = Bouton(self, "nouveau", "Nouvelle discussion")
+        self.b_nouveau = Bouton(self, "nouveau", "Nouvelle discussion", fond=FOND, fond_survol=GRIS)
+        self.b_nouveau.setToolTip("Nouvelle discussion  (Ctrl+N)")
         self.b_nouveau.clicked.connect(self.nouveau)
-        self.b_refaire = Bouton(self, "refaire", "Réessayer")
+        self.b_refaire = Bouton(self, "refaire", "Réessayer", fond=FOND, fond_survol=GRIS)
         self.b_refaire.setToolTip("Réessayer : poser la question à nouveau")
         self.b_refaire.clicked.connect(self.regenerer)
-        self.b_etapes = Bouton(self, "resumer", "Étapes")
+        self.b_etapes = Bouton(self, "resumer", "Étapes", fond=FOND, fond_survol=GRIS)
         self.b_etapes.clicked.connect(self.basculer_etapes)
         self.dictee_active = str(
             self.reglages.value("voix_dictee", True)).lower() in ("true", "1")
@@ -359,10 +380,10 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.voix.provisoire.connect(self._dictee_provisoire)
         self.voix.confirme.connect(self._dictee_confirme)
         self.voix.erreur.connect(self._dictee_erreur)
-        self.b_micro = Bouton(self, "micro")
+        self.b_micro = Bouton(self, "micro", fond=FOND, fond_survol=GRIS)
         self.b_micro.setToolTip("Dicter  (Ctrl+Maj+Espace)")
         self.b_micro.clicked.connect(self.basculer_dictee)
-        self.b_lire = Bouton(self, "lire")
+        self.b_lire = Bouton(self, "lire", fond=FOND, fond_survol=GRIS)
         self.b_lire.setToolTip("Lire la réponse à voix haute")
         self.b_lire.clicked.connect(self.basculer_lecture)
         self.b_voir = Bouton(self, "resumer", "Voir l'envoi")
@@ -413,6 +434,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         for action_id, icone, libelle in actions_config():
             puce = Bouton(self, icone, libelle, fond=FOND, fond_survol=GRIS)
             puce.setToolTip(aides_puces.get(action_id, libelle))
+            puce.rayon = RAYON_PUCE
+            puce.teinte = {"importer": G_BLEU, "web": G_VERT, "image": G_JAUNE}.get(action_id)
             puce.clicked.connect(
                 lambda _=False, aid=action_id: self.basculer_mode(aid))
             self.puces.append(puce)
@@ -525,9 +548,15 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         ligne = self.champ.fontMetrics().lineSpacing()
         haut_champ = self.h_barre - H_BARRE + ligne + 6
         self.champ.setGeometry(
-            MARGE + 74, yb + (self.h_barre - haut_champ) // 2,
-            LARGEUR - 228, haut_champ)
-        self.b_micro.setGeometry(MARGE + LARGEUR - 150, bas - 56, 40, 40)
+            MARGE + 118, yb + (self.h_barre - haut_champ) // 2,
+            LARGEUR - 376, haut_champ)
+        self.b_plus.setGeometry(MARGE + 70, bas - 56, 40, 40)
+        interdit = self.en_ligne_interdit()
+        self.b_choix.setText("Local" if interdit or self.mode_en_ligne == "jamais"
+                             else "Demander" if self.mode_en_ligne == "demander" else "Auto")
+        self.b_choix.setEnabled(not interdit)
+        self.b_choix.setGeometry(MARGE + LARGEUR - 254, bas - 54, 102, 36)
+        self.b_micro.setGeometry(MARGE + LARGEUR - 148, bas - 56, 40, 40)
         self.b_micro.setVisible(bool(self.dictee_active))
         x = MARGE + 14
         for bouton, texte in ((self.p_document, self._texte_pastille_document()),
@@ -542,7 +571,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 large = QFontMetrics(police).horizontalAdvance(court) + 50
                 bouton.setGeometry(x, yb - ECART - H_PASTILLE, large, H_PASTILLE)
                 x += large + 8
-        self.b_envoi.setGeometry(MARGE + LARGEUR - 102, bas - 58, 44, 44)
+        self.b_envoi.setGeometry(MARGE + LARGEUR - 100, bas - 56, 40, 40)
         self.b_fermer.setGeometry(MARGE + LARGEUR - 52, bas - 56, 40, 40)
 
         police_puce = QFont(POLICE)
@@ -608,12 +637,25 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                                         else "Voir l'envoi")
                     self.b_voir.setGeometry(MARGE + 352, yf, 170, 36)
             else:
-                self.b_copier.setGeometry(MARGE + 16, yf, 168, 36)
-                self.b_nouveau.setGeometry(MARGE + 188, yf, 172, 36)
-                self.b_refaire.setGeometry(MARGE + 364, yf, 108, 36)
                 self.b_etapes.setText("Réduire" if self._detail_ouvert else "Étapes")
-                self.b_etapes.setGeometry(MARGE + 476, yf, 88, 36)
-                self.b_lire.setGeometry(MARGE + 568, yf, 40, 36)
+                langue.traduire_interface(self)  # mesurer le libelle affiche
+                police_action = QFont(POLICE)
+                police_action.setPixelSize(13)
+                police_action.setWeight(QFont.DemiBold)
+                mesures = QFontMetrics(police_action)
+                x = MARGE + 14
+                boutons = [(b, mesures.horizontalAdvance(b.text()) + 44)
+                           for b in (self.b_copier, self.b_nouveau, self.b_refaire,
+                                     self.b_etapes)]
+                dispo = MARGE + LARGEUR - 52 - x
+                total = sum(large for _, large in boutons) + 4 * (len(boutons) - 1)
+                echelle = min(1.0, dispo / total) if total > dispo and total > 0 else 1.0
+                for bouton, large in boutons:
+                    large = int(large * echelle)
+                    bouton.setGeometry(x, yf, large, 36)
+                    if not bouton.isHidden():
+                        x += large + 4
+                self.b_lire.setGeometry(MARGE + LARGEUR - 50, yf, 36, 36)
         langue.traduire_interface(self)
         self.update()
 
@@ -624,12 +666,19 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         yb = self.height() - MARGE - self.h_barre
         if self.puces_visibles():
             for puce in self.puces:
-                self.carte(p, QRectF(puce.geometry()), 20)
+                self.carte(p, QRectF(puce.geometry()), RAYON_PUCE)
         for pastille in (self.p_document, self.p_skill):
             if not pastille.isHidden():
-                self.carte(p, QRectF(pastille.geometry()), H_PASTILLE / 2)
+                self.carte(p, QRectF(pastille.geometry()), RAYON_PUCE)
         if self.ouvert:
-            self.carte(p, QRectF(MARGE, MARGE, LARGEUR, self.h_reponse), RAYON)
+            cadre_reponse = QRectF(MARGE, MARGE, LARGEUR, self.h_reponse)
+            self.carte(p, cadre_reponse, RAYON)
+            lueur(p, cadre_reponse, RAYON)
+            if self.busy:  # trait de chargement aux couleurs Google
+                p.setPen(Qt.NoPen)
+                trait = QRectF(MARGE + 40, cadre_reponse.bottom() - 5, LARGEUR - 80, 3)
+                p.setBrush(degrade_google(trait, self.phase))
+                p.drawRoundedRect(trait, 1.5, 1.5)
             # le texte d'etat prend la place que laissent les boutons
             if self.statut and self.b_voir.isHidden():
                 f = QFont(POLICE)
@@ -655,21 +704,30 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                     p.drawText(cadre, Qt.AlignCenter, pastille)
                     p.restore()
                     zone = QRectF(zone.left() + larg + 8, zone.top(), zone.width() - larg - 8, zone.height())
-                if zone.width() >= 8:
+                if zone.width() >= 60:
                     p.drawText(zone, Qt.AlignCenter | Qt.AlignVCenter,
                                p.fontMetrics().elidedText(
                                    self.statut, Qt.ElideRight, int(zone.width()) - 8))
         if self.ouvert and self.busy and not self.recu:  # trois points
             p.setPen(Qt.NoPen)
-            for i in range(3):
+            for i in range(4):
                 saut = max(0.0, math.sin(self.phase * 1.6 - i * 0.9))
-                p.setBrush(QColor(BLEU))
+                p.setBrush(QColor((G_BLEU, G_ROUGE, G_JAUNE, G_VERT)[i]))
                 p.setOpacity(0.35 + 0.65 * saut)
                 p.drawEllipse(
                     QPointF(MARGE + 34 + i * 17, MARGE + 36 - 6 * saut), 5, 5)
             p.setOpacity(1)
-        # barre en forme de pilule
-        self.carte(p, QRectF(MARGE, yb, LARGEUR, self.h_barre), H_BARRE / 2)
+        # barre de saisie
+        ecoute = self.voix.ecoute
+        force = (1.0 if ecoute or self.busy
+                 else 0.8 if self.champ.text() else 0.55)
+        if ecoute or self.busy:
+            force *= 0.85 + 0.15 * math.sin(self.phase * 2)
+        cadre_barre = QRectF(MARGE, yb, LARGEUR, self.h_barre)
+        self.carte(p, cadre_barre, H_BARRE / 2, force)
+        p.setPen(Qt.NoPen)  # poignee : la barre se deplace a la souris
+        p.setBrush(QColor(128, 134, 139, 150))
+        p.drawRoundedRect(QRectF(cadre_barre.center().x() - 18, yb + 7, 36, 4), 2, 2)
         t = 38.0
         if self.busy:
             t *= 0.88 + 0.12 * math.cos(self.phase)
@@ -684,14 +742,16 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 QRectF(centre.x() - t / 2, centre.y() - t / 2, t, t),
                 self._logo_lisse, QRectF(self._logo_lisse.rect()))
 
-    def carte(self, p, r, rayon):
+    def carte(self, p, r, rayon, force_halo=0.0):
         p.setPen(Qt.NoPen)
         for i in range(12, 0, -1):        # ombre douce
-            p.setBrush(QColor(20, 30, 60, 3))
+            p.setBrush(ombre())
             p.drawRoundedRect(
                 r.adjusted(-i, -i + 4, i, i + 4), rayon + i, rayon + i)
+        if force_halo:
+            halo(p, r, rayon, self.phase, force_halo)
         p.setBrush(QColor(FOND))
-        p.setPen(QPen(QColor(BORD), 1))
+        p.setPen(QPen(contour(), 1))
         p.drawRoundedRect(r, rayon, rayon)
 
     def pulser(self):
@@ -739,10 +799,28 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.montrer()
 
     # ---------- actions ----------
+    def choisir_en_ligne_menu(self):
+        """Selecteur de la barre : memes choix que Menu → Modele en ligne."""
+        if self.en_ligne_interdit():
+            return
+        base = self.menu()  # pour le style et les coins arrondis du menu de Sigma
+        choix = QMenu(self)
+        arrondir(choix)
+        choix.setStyleSheet(base.styleSheet())
+        base.deleteLater()
+        choix.setAttribute(Qt.WA_DeleteOnClose)
+        for mode in en_ligne.MODES:
+            action = choix.addAction(en_ligne.LIBELLES[mode])
+            action.setCheckable(True)
+            action.setChecked(mode == self.mode_en_ligne)
+            action.triggered.connect(lambda _=False, m=mode: self.choisir_en_ligne(m))
+        langue.traduire_interface(choix)
+        choix.popup(self.b_choix.mapToGlobal(self.b_choix.rect().bottomLeft()))
+
     def etat_bouton(self):
         if self.busy:
             self.b_envoi.icone = "stop"
-            self.b_envoi.couleurs = (TEXTE, c("#444746"), FOND, FOND)
+            self.b_envoi.couleurs = (c("#d93025"), c("#b3261e"), c("#ffffff"), c("#ffffff"))
             actif, aide = True, "Arrêter (Échap)"
         else:
             # rien d'ecrit et rien de joint : Envoyer reste gris, meme si un mode est bleu
@@ -787,6 +865,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.voix.definir_langue(langue.langue())
         if not self.voix.demarrer():
             return
+        self.pulsation.start()
         self.champ.setPlaceholderText("Écoute… parle maintenant")
         self.b_micro.icone = "stop"
         self.b_micro.setToolTip("Arrêter la dictée  (Ctrl+Maj+Espace)")
@@ -799,6 +878,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         etait = self.voix.ecoute
         if etait:
             self.voix.arreter()
+            if not self.busy:
+                self.pulsation.stop()
         self.champ.regler_discret(False)
         self.champ.setPlaceholderText("Demande à Sigma")
         self.b_micro.icone = "micro"
@@ -2004,8 +2085,8 @@ def charger_police(app):
     app.setFont(police)
     # infobulles : meme style que les cartes (fond de surface, contour fin)
     app.setStyleSheet(c(
-        "QToolTip { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
-        "padding: 5px 8px; font-size: 12px; }"))
+        "QToolTip { background: #f0f2f5; color: #1f1f1f; border: 1px solid #d5d9de; "
+        "border-radius: 8px; padding: 6px 10px; font-size: 12px; }"))
 
 
 if __name__ == "__main__":

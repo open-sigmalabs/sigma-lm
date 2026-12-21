@@ -69,7 +69,7 @@ class TestFinitionsDesign(unittest.TestCase):
         import theme
         for choisi, (r, v, b, fichier) in (
                 ("clair", (58, 111, 216, "coche_ffffff.png")),
-                ("sombre", (122, 167, 242, "coche_17181a.png"))):
+                ("sombre", (66, 133, 244, "coche_131314.png"))):
             corps = (
                 "from PySide6.QtWidgets import QDialog, QVBoxLayout, QCheckBox\n"
                 "d = QDialog(); d.setStyleSheet(FD._STYLE); l = QVBoxLayout(d)\n"

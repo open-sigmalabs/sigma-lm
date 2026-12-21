@@ -58,7 +58,7 @@ import serveur_local
 from chemins import DOSSIER_APP, est_fige
 from config import NIVEAU_DEFAUT, NIVEAUX, VERSION
 from en_ligne import LIBELLES as LIBELLES_EN_LIGNE, MODES
-from interface import BORD, DOSSIER, FOND_PAGE, MARGE, RAYON
+from interface import DOSSIER, FOND_PAGE, MARGE, RAYON, contour, lueur, ombre
 import theme
 from theme import c
 from widgets_ui import Jauge
@@ -84,15 +84,15 @@ _BOUTONS = (
 )
 
 # coche de la case : blanche en theme clair, couleur de fond en theme sombre (bleu clair dessous)
-_FICHIER_COCHE = icones.fichier_coche("#17181a" if theme.SOMBRE else "#ffffff")
+_FICHIER_COCHE = icones.fichier_coche("#131314" if theme.SOMBRE else "#ffffff")
 _COCHE = f"image: url({_FICHIER_COCHE}); " if _FICHIER_COCHE else ""
 
 _CHAMPS = (
     "QLineEdit, QPlainTextEdit, QListWidget, QComboBox { background: #ffffff; "
-    "color: #1f1f1f; border: 1px solid #d5d9de; border-radius: 12px; padding: 6px 10px; "
+    "color: #1f1f1f; border: 1px solid #d5d9de; border-radius: 16px; padding: 8px 14px; "
     "font-size: 13px; selection-background-color: #e4ecfb; selection-color: #1f1f1f; }"
     "QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QListWidget:focus "
-    "{ border: 2px solid #3a6fd8; }"
+    "{ border: 2px solid #3a6fd8; padding: 7px 13px; }"
     "QLineEdit:disabled { color: #a8adb4; background: #f8f9fb; }"
     "QComboBox::drop-down { border: none; width: 24px; }"
     "QComboBox QAbstractItemView { background: #ffffff; color: #1f1f1f; "
@@ -123,7 +123,7 @@ _STYLE_ACCUEIL = c(
     "QStackedWidget { background: transparent; }"
     "QWidget#page { background: transparent; }"
     "QLabel { color: #1f1f1f; background: transparent; font-size: 13px; }"
-    "QLabel#titre { font-size: 20px; font-weight: 600; }"
+    "QLabel#titre { font-size: 22px; font-weight: 600; }"
     "QLabel#sous_titre { color: #686b6e; font-size: 13px; }"
     "QLabel#etape { color: #686b6e; font-size: 12px; }"
     + _CHAMPS + _BOUTONS +
@@ -154,12 +154,12 @@ _STYLE_REGLAGES = _STYLE_MCP + c(
     "outline: 0; font-size: 13px; }"
     "QListWidget#barre_laterale:focus { border: none; }"
     "QListWidget#barre_laterale::item { color: #444746; padding: 10px 12px; "
-    "margin: 2px 0; border-radius: 12px; }"
+    "margin: 3px 0; border-radius: 18px; }"
     "QListWidget#barre_laterale::item:hover { background: #f1f4f9; }"
     "QListWidget#barre_laterale::item:selected { background: #e4ecfb; color: #1f4fb4; "
     "font-weight: 600; }"
     "QListWidget#barre_laterale::item:selected:!active { background: #e4ecfb; color: #1f4fb4; }"
-    "QLabel#page_titre { font-size: 18px; font-weight: 600; color: #1f1f1f; }"
+    "QLabel#page_titre { font-size: 22px; font-weight: 600; color: #1f1f1f; }"
     "QLabel#page_desc { font-size: 13px; color: #686b6e; }"
 )
 
@@ -179,7 +179,7 @@ _STYLE_CLE = _STYLE_REGLAGES + c(
 
 _STYLE_STATUT = _STYLE_REGLAGES + c(
     # cartes au fond legerement plus clair que la page, bordure fine
-    "QFrame#carte { background: #ffffff; border: 1px solid #e3e6ea; border-radius: 16px; }"
+    "QFrame#carte { background: #ffffff; border: 1px solid #e3e6ea; border-radius: 20px; }"
     "QLabel#section { color: #686b6e; font-size: 12px; }"
     "QLabel#carte_titre { color: #444746; font-size: 12px; }"
     "QLabel#grand { font-size: 30px; font-weight: 600; color: #1f1f1f; }"
@@ -294,11 +294,12 @@ class _DialogueCarte(QDialog):
         r = QRectF(self.rect()).adjusted(MARGE, MARGE, -MARGE, -MARGE)
         p.setPen(Qt.NoPen)
         for i in range(12, 0, -1):
-            p.setBrush(QColor(20, 30, 60, 3))
+            p.setBrush(ombre())
             p.drawRoundedRect(r.adjusted(-i, -i + 4, i, i + 4), RAYON + i, RAYON + i)
         p.setBrush(QColor(FOND_PAGE))
-        p.setPen(QPen(QColor(BORD), 1))
+        p.setPen(QPen(contour(), 1))
         p.drawRoundedRect(r, RAYON, RAYON)
+        lueur(p, r, RAYON)
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
@@ -602,7 +603,7 @@ class DialogueReglages(_DialogueCarte):
         self.combo_theme = QComboBox()
         for code, nom in theme.CHOIX:
             self.combo_theme.addItem(nom, code)
-        choix_theme = str(self.fen.reglages.value("theme", "systeme") or "systeme").lower()
+        choix_theme = str(self.fen.reglages.value("theme", "sombre") or "sombre").lower()
         index = self.combo_theme.findData(choix_theme)
         if index >= 0:
             self.combo_theme.setCurrentIndex(index)
@@ -672,7 +673,7 @@ class DialogueReglages(_DialogueCarte):
         code = self.combo_theme.currentData()
         if not code:
             return
-        actuel = str(self.fen.reglages.value("theme", "systeme") or "systeme").lower()
+        actuel = str(self.fen.reglages.value("theme", "sombre") or "sombre").lower()
         if code == actuel:
             return
         self.fen.reglages.setValue("theme", code)
