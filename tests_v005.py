@@ -827,9 +827,9 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
             try:
                 textes = [p.text() for p in fen.puces]
                 self.assertEqual(len(textes), 3)
-                self.assertEqual(textes[0], "Importer une image\nou un document")
-                self.assertEqual(textes[1], "Recherche web")
-                self.assertEqual(textes[2], "Créer une image")
+                self.assertEqual(textes[0], "Joindre")
+                self.assertEqual(textes[1], "Rechercher")
+                self.assertEqual(textes[2], "Créer")
                 for puce in fen.puces:
                     self.assertTrue(puce.toolTip().strip())
                     self.assertTrue(puce.accessibleName().strip())

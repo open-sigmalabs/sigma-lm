@@ -78,16 +78,16 @@ SYSTEM_EN_LIGNE_EN = (
 
 # boutons sous la barre : (id, icone, libelle)
 ACTIONS = (
-    ("importer", "document", "Importer une image\nou un document"),
-    ("web", "globe", "Recherche web"),
-    ("image", "image", "Créer une image"),
+    ("importer", "document", "Joindre"),
+    ("web", "globe", "Rechercher"),
+    ("image", "image", "Créer"),
 )
 
 
 ACTIONS_EN = (
-    ("importer", "document", "Import an image\nor a document"),
-    ("web", "globe", "Web search"),
-    ("image", "image", "Create an image"),
+    ("importer", "document", "Attach"),
+    ("web", "globe", "Search"),
+    ("image", "image", "Create"),
 )
 
 
