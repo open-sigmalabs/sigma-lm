@@ -544,7 +544,6 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.b_envoi.setGeometry(MARGE + LARGEUR - 102, bas - 58, 44, 44)
         self.b_fermer.setGeometry(MARGE + LARGEUR - 52, bas - 56, 40, 40)
 
-        x = MARGE + 14
         police_puce = QFont(POLICE)
         police_puce.setPixelSize(13)
         police_puce.setBold(True)
@@ -556,8 +555,10 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                             for p in textes])
         libre = LARGEUR - 28 - 8 * (len(self.puces) - 1) - 40 * (len(self.puces) - len(textes))
         uniforme = min(voulue, libre // max(1, len(textes)))
-        for puce in self.puces:
-            large = uniforme if puce.text() else 40
+        largeurs = [uniforme if p.text() else 40 for p in self.puces]
+        total = sum(largeurs) + 8 * max(0, len(self.puces) - 1)
+        x = MARGE + max(0, (LARGEUR - total) // 2)
+        for puce, large in zip(self.puces, largeurs):
             puce.setVisible(puces)
             puce.setGeometry(x, MARGE, large, 40)
             x += large + 8

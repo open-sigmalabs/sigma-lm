@@ -833,6 +833,11 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
                 for puce in fen.puces:
                     self.assertTrue(puce.toolTip().strip())
                     self.assertTrue(puce.accessibleName().strip())
+                import interface
+                gauche = min(p.x() for p in fen.puces) - interface.MARGE
+                droite = (interface.MARGE + interface.LARGEUR
+                          - max(p.x() + p.width() for p in fen.puces))
+                self.assertLessEqual(abs(gauche - droite), 1)
                 menu = [a.text() for a in fen.menu().actions()]
                 self.assertIn("Joindre une image ou un document…  (Ctrl+O)", menu)
                 self.assertIn("Créer une image…", menu)
