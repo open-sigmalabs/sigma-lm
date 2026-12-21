@@ -34,20 +34,20 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 ## Screenshots
 
 <p align="center">
-  <img src="screenshots/bar-v005.png" alt="Sigma floating bar" width="520">
+  <img src="screenshots/bar-v005-1.png" alt="Sigma floating bar" width="520">
 </p>
 
 <p align="center"><i>The floating bar: quick actions (Summarize, Fix, Translate) and the input field.</i></p>
 
 <p align="center">
-  <img src="screenshots/answer-v005.png" alt="Answer in the floating bar" width="520">
+  <img src="screenshots/answer-v005-1.png" alt="Answer in the floating bar" width="520">
 </p>
 
 <p align="center"><i>An answer in the bar, with Copier, Nouvelle discussion, Réessayer, Étapes and Lire.</i></p>
 
 <p align="center">
-  <img src="screenshots/settings-v005.png" alt="Settings window" width="420">
-  <img src="screenshots/shortcuts-v005.png" alt="Shortcuts help window" width="400">
+  <img src="screenshots/settings-v005-1.png" alt="Settings window" width="420">
+  <img src="screenshots/shortcuts-v005-1.png" alt="Shortcuts help window" width="400">
 </p>
 
 <p align="center"><i>Left: settings (Model and send, Privacy, System, MCP, Mode, Voice). Right: shortcuts help.</i></p>

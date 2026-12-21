@@ -778,7 +778,7 @@ class TestGardeCI(unittest.TestCase):
         self.assertFalse((_ICI / "setup_sigma.iss").exists())
 
     def test_captures_v005_presentes(self):
-        for nom in ("bar-v005.png", "answer-v005.png", "settings-v005.png", "shortcuts-v005.png"):
+        for nom in ("bar-v005-1.png", "answer-v005-1.png", "settings-v005-1.png", "shortcuts-v005-1.png"):
             chemin = _ICI / "screenshots" / nom
             self.assertTrue(chemin.exists(), nom)
             self.assertGreater(chemin.stat().st_size, 1000, nom)

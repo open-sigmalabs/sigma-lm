@@ -13,7 +13,7 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 - Main menu panel in cards (`fenetre_menu.py`): mode segments, action cards and switches; each row triggers the same action as the classic menu.
 - Design finishes: styled checkboxes (light and dark) with a small check drawn in the temp folder, explicit tab order in Settings, page titles and descriptions, circular rate gauge (`widgets_ui.py`) in the NVIDIA quota dialog.
 - Windows web installer (`installateur_web.py`, `assets/installateur.html`, `build_setup.ps1`): replaces the Inno Setup wizard. It shows a small white square with the Sigma logo for one second, then an HTML window that downloads `Sigma.exe` from the latest GitHub release with real progress, installs it for the current user in `%LOCALAPPDATA%\Programs\Sigma` with the Desktop and Start Menu shortcuts, then closes and opens Sigma. The cross stops the download and deletes the partial installation; minimize sends the window to background and the download continues.
-- Screenshots for 0.0.5 (`bar-v005.png`, `answer-v005.png`, `settings-v005.png`, `shortcuts-v005.png`).
+- Screenshots for 0.0.5 (`bar-v005-1.png`, `answer-v005-1.png`, `settings-v005-1.png`, `shortcuts-v005-1.png`).
 
 ### Changed
 
