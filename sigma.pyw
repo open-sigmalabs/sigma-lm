@@ -448,9 +448,6 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.reglages.value("notes_en_ligne", False)).lower() in ("true", "1")
         self.avis_en_ligne = str(
             self.reglages.value("avis_en_ligne", False)).lower() in ("true", "1")
-        filtre_sensible.regler_mots_prives(
-            [m for m in str(self.reglages.value("mots_prives", "") or "").split(";")
-             if m.strip()])
         filtre_sensible.activer_modele_pii(
             str(self.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
         if filtre_pii.actif() and filtre_pii.disponible():

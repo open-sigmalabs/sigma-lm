@@ -423,13 +423,6 @@ class PanneauMenu(QFrame):
             row_ctx.addWidget(b_ctx, 1)
             self.segments_contexte.append(b_ctx)
         c_mod.addWidget(seg_ctx)
-
-        self._ajouter_ligne(
-            c_mod,
-            self._action("Mots privés (toujours en local)…"),
-            "Mots privés (toujours en local)…",
-            "confidentialite",
-        )
         c_mod.addStretch(1)
 
         # Carte (1, 0) : Web & Outils

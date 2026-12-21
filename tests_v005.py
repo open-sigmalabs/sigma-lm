@@ -706,10 +706,14 @@ class TestDesignMaquettes(unittest.TestCase):
             self.assertNotIn("Lancer au démarrage de Windows", texte, fichier)
             self.assertNotIn("Relancer les tests de démarrage", texte, fichier)
             self.assertNotIn("Diagnostics de démarrage", texte, fichier)
+            self.assertNotIn("Mots privés", texte, fichier)
         for nom, attendu in (("fenetre_reglages.py", "def regler_demarrage"),
                              ("fenetre_reglages.py", "def afficher_diagnostics"),
+                             ("fenetre_reglages.py", "def configurer_mots_prives"),
                              ("fenetre_dialogue.py", "btn_diag"),
-                             ("fenetre_dialogue.py", "case_demarrage")):
+                             ("fenetre_dialogue.py", "case_demarrage"),
+                             ("fenetre_dialogue.py", "champ_mots"),
+                             ("sigma.pyw", "mots_prives")):
             self.assertNotIn(attendu, (_ICI / nom).read_text(encoding="utf-8"),
                              (nom, attendu))
         langue.choisir("fr")

@@ -235,7 +235,7 @@ Requests are routed in the following order:
 4. **Otherwise**, the online setting applies: *Automatic* (default), *Ask each time*, or *Never*. An online request is pseudonymised, then sent to the 550B model; the real values are restored locally.
 5. **Back to local**, with a short reason in the status bar: key missing, quota reached or HTTP 429, *Never* mode, `/local`, a strict enterprise policy, a masking rate above 30 %, or sensitive data left after masking.
 6. **Images, attached documents, and clipboard text** always require a click before any online send. For documents, the confirmation shows the beginning of the text to be sent.
-6. **`/local`** and private words force local processing. The **"View sent content"** option shows the exact text that would leave the machine.
+6. **`/local`** forces local processing. The **"View sent content"** option shows the exact text that would leave the machine.
 
 ## Architecture
 

@@ -152,9 +152,6 @@ _EN = {
     "Medium : équilibré": "Medium: balanced",
     "High : approfondi": "High: in depth",
     "Joindre mes notes pertinentes (Medium et High)": "Attach my relevant notes (Medium and High)",
-    "Mots privés (toujours en local)…": "Private words (always local)…",
-    "Mots privés": "Private words",
-    "Mots privés :": "Private words:",
     "Réglages…": "Settings…",
     "Réglages": "Settings",
     "Web et outils": "Web and tools",
@@ -436,9 +433,6 @@ _EN = {
     " Mo reçus)…": " MB received)…",
     "Le modèle local n'est pas installé : la regex reste active. Installe-le plus tard avec `python installer_filtre.py`.":
         "The local model is not installed: the regex stays active. Install it later with `python installer_filtre.py`.",
-    "Une question qui contient l'un de ces mots reste sur ta machine (sépare-les par des points-virgules) :":
-        "A question that contains one of these words stays on your machine (separate them with semicolons):",
-    "séparés par des points-virgules": "separated by semicolons",
     "Utiliser un modèle en ligne après mon accord": "Use an online model after my approval",
     "Utiliser un modèle en ligne automatiquement": "Use an online model automatically",
     "Comment Sigma doit-il répondre ? Tu pourras changer ce choix dans le menu → Modèle en ligne.":

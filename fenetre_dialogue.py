@@ -523,11 +523,6 @@ class DialogueReglages(_DialogueCarte):
         self.combo_web.currentIndexChanged.connect(
             lambda _i: self.fen.choisir_web(self.combo_web.currentData()))
         form.addRow("Recherche web :", self.combo_web)
-
-        self.champ_mots = QLineEdit(str(self.fen.reglages.value("mots_prives", "") or ""))
-        self.champ_mots.setPlaceholderText("séparés par des points-virgules")
-        self.champ_mots.editingFinished.connect(self._enregistrer_mots)
-        form.addRow("Mots privés :", self.champ_mots)
         page.addLayout(form)
 
         ligne = QHBoxLayout()
@@ -538,12 +533,6 @@ class DialogueReglages(_DialogueCarte):
         page.addLayout(ligne)
         page.addStretch(1)
         return page
-
-    def _enregistrer_mots(self):
-        mots = [m.strip() for m in self.champ_mots.text().split(";") if m.strip()]
-        self.fen.reglages.setValue("mots_prives", ";".join(mots))
-        import filtre_sensible
-        filtre_sensible.regler_mots_prives(mots)
 
     def _statut_nim(self):
         self.accept()

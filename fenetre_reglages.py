@@ -9,8 +9,6 @@ from PySide6.QtGui import (
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import (
     QFileDialog,
-    QInputDialog,
-    QLineEdit,
     QMenu,
     QMessageBox,
 )
@@ -303,7 +301,6 @@ class Reglages:
         notes.setCheckable(True)
         notes.setChecked(self.notes_en_ligne)
         notes.triggered.connect(lambda on: self.basculer_notes_en_ligne(bool(on)))
-        menu.addAction("Mots privés (toujours en local)…", self.configurer_mots_prives)
         menu.addAction("Réglages…", self.ouvrir_reglages)
         # Web et outils
         self._section(menu, "Web et outils")
@@ -477,18 +474,6 @@ class Reglages:
     def basculer_notes_en_ligne(self, actif):
         self.notes_en_ligne = actif
         self.reglages.setValue("notes_en_ligne", actif)
-
-    def configurer_mots_prives(self):
-        actuels = str(self.reglages.value("mots_prives", "") or "")
-        texte, ok = QInputDialog.getText(
-            self, "Mots privés",
-            "Une question qui contient l'un de ces mots reste sur ta machine "
-            "(sépare-les par des points-virgules) :",
-            QLineEdit.Normal, actuels)
-        if ok:
-            mots = [m.strip() for m in texte.split(";") if m.strip()]
-            self.reglages.setValue("mots_prives", ";".join(mots))
-            filtre_sensible.regler_mots_prives(mots)
 
     def exporter(self):
         if not self.historique:

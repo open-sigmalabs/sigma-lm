@@ -2127,6 +2127,7 @@ class TestErgonomie13(unittest.TestCase):
                                 "Réglages…", "Aide et raccourcis clavier…  (?)",
                                 "Appeler un outil MCP…  (/mcp)", "Quitter"):
                     self.assertIn(attendu, textes)
+                self.assertNotIn("Mots privés (toujours en local)…", textes)
                 aide = fenetre_dialogue.DialogueAide(fen)
                 from PySide6.QtCore import Qt
                 self.assertEqual(len(aide.textes()), len(raccourcis.RACCOURCIS))
@@ -2149,10 +2150,8 @@ class TestErgonomie13(unittest.TestCase):
                 self.assertEqual(fen.mode_en_ligne, "demander")
                 dlg.combo_niveau.setCurrentIndex(dlg.combo_niveau.findData("high"))
                 self.assertEqual(fen.niveau_contexte, "high")
-                dlg.champ_mots.setText("alpha; bêta")
-                dlg._enregistrer_mots()
-                self.assertTrue(filtre_sensible.detecter("pour alpha")[0])
-                filtre_sensible.regler_mots_prives([])
+                self.assertFalse(hasattr(dlg, "champ_mots"))
+                self.assertFalse(hasattr(dlg, "_enregistrer_mots"))
                 dlg.close()
             finally:
                 fen.close()
