@@ -770,10 +770,10 @@ class TestDemarrageEtUI(unittest.TestCase):
             QApplication.clipboard().clear()
             fen.historique.clear()
             fen.champ.clear()
-            fen.action_rapide("resumer", "Résumer", "SYS", "Résume :")
+            fen.creer_image()
             self.assertEqual(appels, [])
             self.assertTrue(fen.ouvert)
-            self.assertEqual(fen.statut, "Aucun texte ciblé")
+            self.assertEqual(fen.statut, "Créer une image")
 
             # 2. Texte complexe -> accord demande, rien ne part ni n'est decompte
             fen.lancer("SYS", code_complexe, True)
@@ -3162,8 +3162,9 @@ class TestDocumentDansLaBarre(_AvecFenetre, unittest.TestCase):
             fen = self.fenetre(tmp)
             try:
                 textes = [a.text() for a in fen.menu().actions()]
-                i = next(i for i, t in enumerate(textes) if t.startswith("Joindre une image"))
-                self.assertTrue(textes[i + 1].startswith("Joindre un document…"))
+                i = next(i for i, t in enumerate(textes)
+                         if t.startswith("Joindre une image ou un document"))
+                self.assertTrue(textes[i + 1].startswith("Créer une image…"))
                 self.assertIn("Skill pour la prochaine question", textes)
                 touches = dict(raccourcis.RACCOURCIS)
                 self.assertIn("Ctrl+O", touches)
@@ -4957,12 +4958,15 @@ class TestLangue(unittest.TestCase):
         import langue
         langue.choisir("fr")
         self.assertEqual(config.systeme(), config.SYSTEM)
-        self.assertEqual(config.actions()[0][2], "Résumer")
+        self.assertEqual(config.actions()[0][2], "Importer une image\nou un document")
+        self.assertEqual(config.actions()[1][2], "Recherche web")
+        self.assertEqual(config.actions()[2][2], "Créer une image")
         langue.choisir("en")
         self.assertEqual(config.systeme(), config.SYSTEM_EN)
         self.assertIn("English", config.systeme_en_ligne())
-        self.assertEqual(config.actions()[0][2], "Summarize")
-        self.assertEqual(config.actions()[1][4], "Fix this text:")
+        self.assertEqual(config.actions()[0][2], "Import an image\nor a document")
+        self.assertEqual(config.actions()[1][2], "Web search")
+        self.assertEqual(config.actions()[2][2], "Create an image")
 
     def test_choix_enregistre_dans_les_reglages(self):
         import langue

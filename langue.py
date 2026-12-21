@@ -1011,6 +1011,38 @@ _EN.update({
     "Quota && statut NVIDIA…": "NVIDIA quota and status…",
     "— dossier :": "— folder:",
     "Actions & Médias": "Actions & Media",
+    "Importer une image\nou un document": "Import an image\nor a document",
+    "Créer une image": "Create an image",
+    "Créer une image…": "Create an image…",
+    "Joindre une image ou un document…  (Ctrl+O)": "Attach an image or document…  (Ctrl+O)",
+    "Joindre une image ou un document…": "Attach an image or document…",
+    "Joindre une image ou un document (png, jpg, txt, md, pdf, docx)":
+        "Attach an image or document (png, jpg, txt, md, pdf, docx)",
+    "Importer une image ou un document": "Import an image or document",
+    "Importer une image ou un document (png, jpg, txt, md, pdf, docx)":
+        "Import an image or document (png, jpg, txt, md, pdf, docx)",
+    "Recherche web : envoie ta question avec une recherche sur le web":
+        "Web search: send your question with a web search",
+    "Créer une image gratuitement grâce au web (sans clé)":
+        "Create an image for free through the web (no key)",
+    "Écris ta question dans la barre, puis appuie sur « Recherche web ».":
+        "Write your question in the bar, then press “Web search”.",
+    "Recherche web impossible : la question reste en local.":
+        "Web search unavailable: the question stays local.",
+    "Écris une description de l'image dans la barre, puis appuie sur « Créer une image ».":
+        "Write a description of the image in the bar, then press “Create an image”.",
+    "Ta demande contient des données personnelles : l'image n'est pas créée. Reformule sans elles.":
+        "Your request contains personal data: the image is not created. Rewrite without it.",
+    "Le réseau est coupé : impossible de créer une image.":
+        "The network is cut off: cannot create an image.",
+    "Création de l'image… · Échap pour arrêter": "Creating the image… · Escape to stop",
+    "Création de l'image…": "Creating the image…",
+    "Création impossible.": "Creation failed.",
+    "Image créée": "Image created",
+    "Image non créée": "Image not created",
+    "Image enregistrée : ": "Image saved: ",
+    "Image introuvable.": "Image not found.",
+    "Ouvrir l'image": "Open the image",
     "Modèle & Contexte": "Model & Context",
     "Web & Outils": "Web & Tools",
     "Nouvelle discussion  (Ctrl+N)": "New chat  (Ctrl+N)",

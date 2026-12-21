@@ -31,6 +31,7 @@ except ImportError:
 from formules import BlocFormule
 from bloc_carte import BlocCarte
 
+import langue
 import racines
 from theme import SOMBRE, c
 
@@ -144,6 +145,13 @@ def decouper(texte):
                 lignes_tableau.append(cellules(lignes[i]))
                 i += 1
             morceaux.append(("table", entetes, lignes_tableau, alignements))
+            continue
+
+        image = re.match(r"^\s*!\[([^\]]*)\]\(([^)\s]+)\)\s*$", ligne)
+        if image:
+            vider()
+            morceaux.append(("image", image.group(2), image.group(1)))
+            i += 1
             continue
 
         tampon.append(ligne)
@@ -1122,6 +1130,73 @@ class BlocGraphique(QWidget):
             p.drawText(QPointF(vx + 5, vy - 5), v.get("label", ""))
 
 
+class _ZoneClic(QLabel):
+    """Etiquette cliquable (image de la reponse)."""
+
+    clic = Signal()
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.clic.emit()
+        super().mouseReleaseEvent(e)
+
+
+class BlocImage(QWidget):
+    """Image locale affichee dans la reponse ; un clic l'ouvre dans la visionneuse."""
+
+    genre = "image"
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._url = ""
+        self.chemin = ""
+        self._source = QPixmap()
+        self.image = _ZoneClic(self)
+        self.image.setAlignment(Qt.AlignCenter)
+        self.image.setCursor(Qt.PointingHandCursor)
+        self.image.setToolTip(langue.t("Ouvrir l'image"))
+        self.image.clic.connect(self.ouvrir)
+        self.texte = _ZoneClic(self)
+        self.texte.setCursor(Qt.PointingHandCursor)
+        self.texte.setToolTip(langue.t("Ouvrir l'image"))
+        self.texte.setStyleSheet(c(
+            "color: #686b6e; font-size: 12px; background: transparent;"))
+        self.texte.clic.connect(self.ouvrir)
+
+    def maj(self, morceau, couleur=TEXTE):
+        url = morceau[1] if len(morceau) > 1 else ""
+        if url == self._url and not self._source.isNull():
+            return
+        self._url = url
+        self.chemin = QUrl(url).toLocalFile() if url.startswith("file:") else url
+        self._source = QPixmap(self.chemin)
+        if self._source.isNull():
+            self.image.setText(langue.t("Image introuvable."))
+            self.texte.setText("")
+        else:
+            self.texte.setText(langue.t("Image enregistrée : ") + self.chemin)
+            self.texte.setToolTip(self.chemin)
+            self.image.setToolTip(self.chemin)
+
+    def ouvrir(self):
+        if self.chemin and Path(self.chemin).exists():
+            QDesktopServices.openUrl(QUrl.fromLocalFile(self.chemin))
+
+    def hauteur(self, largeur):
+        largeur = max(120, int(largeur))
+        if self._source.isNull():
+            self.image.setGeometry(0, 0, largeur, 22)
+            self.texte.setGeometry(0, 0, largeur, 0)
+            return 26
+        pix = self._source.scaled(largeur, 380, Qt.KeepAspectRatio,
+                                  Qt.SmoothTransformation)
+        self.image.setPixmap(pix)
+        h = pix.height()
+        self.image.setGeometry(0, 0, largeur, h)
+        self.texte.setGeometry(0, h + 6, largeur, 20)
+        return h + 30
+
+
 class Vue(QScrollArea):
     """Zone de reponse : empile les morceaux de Markdown."""
 
@@ -1183,6 +1258,8 @@ class Vue(QScrollArea):
                     bloc = BlocTableau()
                 elif morceau[0] == "formule":
                     bloc = BlocFormule(_LATEX_SYMBOLES, TEXTE)
+                elif morceau[0] == "image":
+                    bloc = BlocImage()
                 else:
                     bloc = BlocTexte()
                 bloc.maj(morceau, couleur)

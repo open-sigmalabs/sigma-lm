@@ -76,32 +76,18 @@ SYSTEM_EN_LIGNE_EN = (
 )
 
 
-# actions rapides sur texte cible : (id, icone, libelle, consigne systeme, demande)
+# boutons sous la barre : (id, icone, libelle)
 ACTIONS = (
-    ("resumer", "resumer", "Résumer", SYSTEM,
-     "Résume ce texte en quelques points clairs :"),
-    ("corriger", "ok", "Corriger",
-     "Tu corriges l'orthographe et la grammaire sans changer la langue ni le "
-     "sens. Tu réponds uniquement avec le texte corrigé.",
-     "Corrige ce texte :"),
-    ("traduire", "traduire", "Traduire",
-     "Tu es un traducteur précis. Si le texte est en français, traduis-le en "
-     "anglais ; sinon, traduis-le en français. Réponds uniquement avec la traduction.",
-     "Traduis ce texte :"),
+    ("importer", "document", "Importer une image\nou un document"),
+    ("web", "globe", "Recherche web"),
+    ("image", "image", "Créer une image"),
 )
 
 
 ACTIONS_EN = (
-    ("resumer", "resumer", "Summarize", SYSTEM_EN,
-     "Summarize this text in a few clear points:"),
-    ("corriger", "ok", "Fix",
-     "You fix spelling and grammar without changing the language or the "
-     "meaning. You answer only with the fixed text.",
-     "Fix this text:"),
-    ("traduire", "traduire", "Translate",
-     "You are a precise translator. If the text is in English, translate it to "
-     "French; otherwise translate it to English. Answer only with the translation.",
-     "Translate this text:"),
+    ("importer", "document", "Import an image\nor a document"),
+    ("web", "globe", "Web search"),
+    ("image", "image", "Create an image"),
 )
 
 
@@ -118,6 +104,6 @@ def systeme_en_ligne():
 
 
 def actions():
-    """Actions rapides (libelles et consignes) dans la langue de l'interface."""
+    """Boutons sous la barre (libelles) dans la langue de l'interface."""
     import langue
     return ACTIONS if langue.est_fr() else ACTIONS_EN

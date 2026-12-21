@@ -12,7 +12,7 @@ RACCOURCIS = (
     ("↑ (champ vide)", "Rappeler la dernière question"),
     ("? (champ vide)", "Ouvrir cette aide"),
     ("Ctrl+N", "Nouvelle discussion"),
-    ("Ctrl+O", "Joindre un document (.txt, .md, .pdf, .docx)"),
+    ("Ctrl+O", "Importer une image ou un document (png, jpg, txt, md, pdf, docx)"),
     ("/mode", "Voir ou changer de mode (/mode coding) ; une confirmation est demandée"),
     ("/lecons liste", "Leçons du mode Apprentissage ; /lecon <texte> en propose une, tu la valides"),
     ("/fichiers, /lire, /ecrire", "Mode coding : lister, lire (en donnée non fiable), écrire avec diff"),

@@ -37,7 +37,7 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
   <img src="screenshots/bar-v005-1.png" alt="Sigma floating bar" width="520">
 </p>
 
-<p align="center"><i>The floating bar: quick actions (Summarize, Fix, Translate) and the input field.</i></p>
+<p align="center"><i>The floating bar: Import an image or document, Web search, Create an image, and the input field.</i></p>
 
 <p align="center">
   <img src="screenshots/answer-v005-1.png" alt="Answer in the floating bar" width="520">
@@ -78,7 +78,9 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 - **Bounded agent mode.** Up to 5 steps (configurable from 1 to 10) and 120 seconds, local model only. Tools: calculation, web search, reading files in the coding folder, allowlisted MCP calls, and local notes.
 - **Coding mode.** Read and write files inside a user-selected folder, with diffs, confirmation, and backups in `.sauvegarde_coding/`. No command execution, no deletion.
 - **Learning mode.** `/lecon` proposes a lesson that is saved only after your validation, in `Memoire/apprentissage/`.
-- **Web search.** DuckDuckGo with Wikipedia fallback. Results are dated, sourced, and treated as untrusted data. Context levels (Small, Medium, High) control how many results and pages are used.
+- **Web search.** DuckDuckGo with Wikipedia fallback. Results are dated, sourced, and treated as untrusted data. Context levels (Small, Medium, High) control how many results and pages are used. The **Web search** button under the bar forces a web search on the question typed in the input field (like `/web`).
+- **Import an image or document.** One button (and `Ctrl+O`) opens a single dialog for images (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`) and documents (`.txt`, `.md`, `.pdf`, `.docx`); the file type chooses the attachment.
+- **Image creation.** The **Create an image** button under the bar sends the description typed in the input field (or the selected text) to the free public Pollinations web service (`image.pollinations.ai`, no key, no account, no credit limit). The image is saved in `Images\` and shown in the answer; a click opens it. `/image <description>` also works, and *Try again* makes a new image. Personal data blocks the request, like web search; an enterprise online ban refuses it.
 - **Local notes and memory.** Markdown notes, keyword search, optional vector search when a local embedding server runs, and context recovery at startup.
 - **Secure key storage.** The NVIDIA API key is wrapped with a post-quantum envelope: ML-KEM-1024 (FIPS 203), HKDF-SHA256, and AES-256-GCM, with the ML-KEM key sealed by DPAPI.
 - **Enterprise policy (optional).** `C:\ProgramData\Sigma\entreprise.json` (template: `entreprise.exemple.json`) can enforce the mode, disable online calls, fix the coding folder, restrict MCP, and lock options.
@@ -117,7 +119,7 @@ Two ways: the lightweight installer (no Python) or the command-line installer (P
 4. For the local model, copy `llama\llama-server.exe` from the llama.cpp `b13523` CPU build into `%LOCALAPPDATA%\Programs\Sigma\llama\` (or run `installer.ps1` once in a folder with Python), then let the guided setup download the model. Without a local model, Sigma still works with an NVIDIA API key or a local server already listening at `http://127.0.0.1:1234`.
 5. Start Sigma from the shortcut. The guided setup opens on first launch and asks which model you want; it downloads it with a progress animation and a SHA-256 check.
 
-Data stays in the install folder next to `Sigma.exe`: `Memoire\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. It is kept by upgrades and reinstalls. The installer does not contain any AI model. Sigma does not install automatic updates itself: when a new version is out, download the new installer from the releases page. The release notes give the SHA-256 and Ed25519 signature of `Sigma-Setup-0.0.5.exe` (`Sigma-Setup.exe SHA256:` and `Sigma-Setup.exe SIGNATURE:` lines) so you can verify the download.
+Data stays in the install folder next to `Sigma.exe`: `Memoire\`, `Images\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. It is kept by upgrades and reinstalls. The installer does not contain any AI model. Sigma does not install automatic updates itself: when a new version is out, download the new installer from the releases page. The release notes give the SHA-256 and Ed25519 signature of `Sigma-Setup-0.0.5.exe` (`Sigma-Setup.exe SHA256:` and `Sigma-Setup.exe SIGNATURE:` lines) so you can verify the download.
 
 #### Build the lightweight installer yourself
 
@@ -207,7 +209,7 @@ pythonw sigma.pyw
 | `Esc` | Stop generation or interrupt a calculation |
 | `?` (empty field) | Open the shortcut help |
 | `Ctrl+N` | New conversation |
-| `Ctrl+O` | Attach a document (`.txt`, `.md`, `.pdf`, `.docx`) |
+| `Ctrl+O` | Import an image or a document (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.txt`, `.md`, `.pdf`, `.docx`) |
 | `↑` (empty field) | Recall the last question |
 
 ### Slash commands
@@ -215,6 +217,7 @@ pythonw sigma.pyw
 | Command | Purpose |
 |---|---|
 | `/web <question>` | Force a web search |
+| `/image <description>` | Create an image for free through the web (saved in `Images\`) |
 | `/local <question>` | Force the local model |
 | `/skill liste`, `/skill <name>`, `/skill aucune` | List, select, or clear the active skill |
 | `/mode`, `/mode coding` | List modes or switch mode (confirmation required) |
@@ -260,7 +263,7 @@ Requests are routed in the following order:
 | `langue.py` | Interface language: English (default) or French. Setting in Réglages → Système or in the first setup page; the value is stored in QSettings key `langue`; changing it restarts Sigma. Translates widgets, menus, dialogs, status messages and model instructions |
 | `theme.py` | Theme setting in Settings → System: System (default), Light or Dark; stored in QSettings key `theme`; changing it restarts Sigma. `SIGMA_THEME=clair|sombre` forces it |
 | CLI options | `sigma.pyw --verif [--sans-reseau] [--strict] [--fr|--en]` checks the installation; `sigma.pyw --sans-reseau` runs Sigma with the external network cut off. `sigma.cmd` wraps these on Windows |
-| `web.py`, `cartes.py`, `outils.py`, `apps_controle.py`, `problemes_texte.py` | Web search and deterministic local tools |
+| `web.py`, `image_web.py`, `cartes.py`, `outils.py`, `apps_controle.py`, `problemes_texte.py` | Web search, free image creation through Pollinations, and deterministic local tools |
 | `formules.py`, `markdown_vue.py`, `racines.py` | Formula rendering (QPainter), Markdown rendering, n-th root display |
 | `demarrage.py`, `verif_windows.py` | Startup splash and Windows checks |
 | `mise_a_jour.py`, `export_md.py`, `ia.py` | GitHub updates, export, command-line interface |
@@ -281,7 +284,7 @@ Requests are routed in the following order:
 py -3.12 -m unittest tests_assistant
 ```
 
-The suite contains 281 tests (4 skipped outside Windows). It covers solvers, n-th roots, security, the PII filter (regex and simulated or real model), local and simulated remote MCP, guided setup, document extraction and limits, skills and lessons, modes, coding path confinement, the bounded agent, enterprise policy, routing, quota, vision, web search, context levels, history, startup, offscreen rendering, and updates.
+The suite contains 397 tests. It covers solvers, n-th roots, security, the PII filter (regex and simulated or real model), local and simulated remote MCP, guided setup, document extraction and limits, skills and lessons, modes, coding path confinement, the bounded agent, enterprise policy, routing, quota, vision, web search, context levels, history, startup, offscreen rendering, free image creation, and updates.
 
 The `.github/workflows/ci.yml` workflow compiles all files and runs the suite on `windows-latest` on every push to `main` and on every pull request. The file `sigma.pyw` runs as a script, and `build_exe.ps1` builds the single-file executable in `dist\Sigma.exe`.
 
@@ -316,6 +319,7 @@ To publish a release, create a tag (for example `v0.0.3`) higher than `VERSION`,
 - Modes: the agent uses the small local model, which follows tool formats poorly. It may answer without a tool or use the wrong format. The loop remains bounded. Coding mode writes only the last code block of a response, one file at a time.
 - The enterprise file's permission check relies on `icacls` and has not been tested on a real Windows machine in the test suite.
 - Web search takes 1.5 to 4 seconds and does not verify page content.
+- Image creation uses the free public Pollinations service (`image.pollinations.ai`): it needs an internet connection, can be slow or busy, and may add a small watermark. Images are 1024 × 1024 and are saved in `Images\`; they are not part of the conversation history.
 - Remote MCP: HTTPS with JSON-RPC only, host must be in `hotes_autorises`. The test suite uses simulated responses, not a real remote server.
 - The model-based PII filter is not bundled. Run `python installer_filtre.py`, or install `onnxruntime` and `tokenizers` manually.
 - Exponents that are not integers (for example `x^(2/3)`) still display with a fractional power.

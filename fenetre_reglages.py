@@ -34,8 +34,6 @@ import securite
 import serveur_local
 import skills
 from config import (
-    ACTIONS,
-    actions as actions_config,
     URL,
 )
 from interface import (
@@ -257,15 +255,8 @@ class Reglages:
         self._section(menu, "Conversation")
         menu.addAction("Nouvelle discussion  (Ctrl+N)", self.nouveau)
         menu.addAction("Montrer la barre", self.montrer)
-        sous_act = menu.addMenu("Actions rapides")
-        arrondir(sous_act)
-        for action_id, _icone, libelle, systeme, demande in actions_config():
-            sous_act.addAction(
-                libelle,
-                lambda _=False, aid=action_id, lib=libelle, s=systeme, d=demande:
-                self.action_rapide(aid, lib, s, d))
-        menu.addAction("Joindre une image…", self.joindre_image)
-        menu.addAction("Joindre un document…  (Ctrl+O)", self.joindre_document)
+        menu.addAction("Joindre une image ou un document…  (Ctrl+O)", self.importer_fichier)
+        menu.addAction("Créer une image…", self.creer_image)
         sous_skill = menu.addMenu("Skill pour la prochaine question")
         arrondir(sous_skill)
         trouvees, problemes = skills.lister()

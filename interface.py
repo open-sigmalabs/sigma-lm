@@ -162,18 +162,38 @@ class Bouton(QAbstractButton):
         if self.text():
             c = QPointF(r.left() + 20, c.y())
             f = QFont(POLICE)
-            f.setPixelSize(13)
+            f.setPixelSize(12 if "\n" in self.text() else 13)
             f.setBold(True)
             p.setFont(f)
             p.setPen(couleur)
-            p.drawText(r.adjusted(34, 0, -8, 0), Qt.AlignVCenter, self.text())
+            if "\n" in self.text():
+                p.drawText(r.adjusted(34, 2, -6, -2),
+                           Qt.AlignVCenter | Qt.TextWordWrap, self.text())
+            else:
+                p.drawText(r.adjusted(34, 0, -8, 0), Qt.AlignVCenter, self.text())
         self.dessiner_icone(p, c, couleur)
 
     def dessiner_icone(self, p, c, couleur):
         x, y = c.x(), c.y()
         p.setPen(QPen(couleur, 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         p.setBrush(Qt.NoBrush)
-        if self.icone == "envoyer":        # fleche vers le haut
+        if self.icone == "image":          # cadre photo + montagne
+            p.drawRoundedRect(QRectF(x - 8, y - 7, 16, 14), 2.5, 2.5)
+            p.drawEllipse(QPointF(x - 3.5, y - 2.5), 1.2, 1.2)
+            p.drawLine(QPointF(x - 6.5, y + 4), QPointF(x - 2.5, y + 0.5))
+            p.drawLine(QPointF(x - 2.5, y + 0.5), QPointF(x + 1, y + 3.5))
+            p.drawLine(QPointF(x + 1, y + 3.5), QPointF(x + 3.5, y + 1))
+            p.drawLine(QPointF(x + 3.5, y + 1), QPointF(x + 6.5, y + 4))
+        elif self.icone == "document":      # feuille + lignes
+            p.drawRoundedRect(QRectF(x - 5.5, y - 8, 11, 16), 2, 2)
+            p.drawLine(QPointF(x - 2.5, y - 3.5), QPointF(x + 2.5, y - 3.5))
+            p.drawLine(QPointF(x - 2.5, y), QPointF(x + 2.5, y))
+            p.drawLine(QPointF(x - 2.5, y + 3.5), QPointF(x + 0.5, y + 3.5))
+        elif self.icone == "globe":         # cercle, equateur, meridien
+            p.drawEllipse(QPointF(x, y), 8, 8)
+            p.drawLine(QPointF(x - 8, y), QPointF(x + 8, y))
+            p.drawEllipse(QPointF(x, y), 3.5, 8)
+        elif self.icone == "envoyer":        # fleche vers le haut
             p.drawLine(QPointF(x, y + 7), QPointF(x, y - 7))
             p.drawLine(QPointF(x - 6, y - 1), QPointF(x, y - 7))
             p.drawLine(QPointF(x + 6, y - 1), QPointF(x, y - 7))

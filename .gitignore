@@ -18,6 +18,7 @@ dist/
 
 # Donnees personnelles : la memoire contient les notes de l'utilisateur
 Memoire/
+Images/
 *.sqlite
 *.sqlite3
 *.db

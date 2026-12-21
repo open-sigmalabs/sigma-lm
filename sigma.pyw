@@ -70,14 +70,15 @@ import en_ligne
 import etapes
 import filtre_pii
 import filtre_sensible
+import image_web
 import langue
 import maths_numworks
 import mcp
 import memoire_obsidian
 import messages_erreur
 import pseudonymisation
+import reseau
 import routage
-import routeur_gemini
 import routeur_nim
 import securite
 import serveur_local
@@ -86,10 +87,8 @@ import verificateur
 import voix
 import web
 from config import (
-    ACTIONS,
     SYSTEM_EN,
     actions as actions_config,
-    LIMITE_PRESSE_PAPIERS,
     MEMOIRE,
     MEMOIRE_LOCALE,
     MODEL,
@@ -236,6 +235,8 @@ def texte_a_copier(markdown):
             titre = m[1].get("titre", "")
             if titre:
                 sortie.append(f"[Graphique : {titre}]")
+        elif m[0] == "image":
+            sortie.append(m[2] if len(m) > 2 and m[2] else m[1])
         else:
             sortie.append(sans_style(m[1]))
     return "\n\n".join(sortie).strip()
@@ -273,6 +274,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.image_nom = ""
         self._image_utilisee = False
         self.document = None       # document joint (consomme par la prochaine question)
+        self._image_en_cours = False
+        self._image_creee = ""
+        self._erreur_image = None
         self.skill = None          # skill choisie pour la prochaine question
         self._tour_document = None
         self._skill_utilisee = ""
@@ -381,7 +385,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
 
         QShortcut(QKeySequence("Escape"), self, self.echap)
         QShortcut(QKeySequence("Ctrl+N"), self, self.nouveau)
-        QShortcut(QKeySequence("Ctrl+O"), self, self.joindre_document)
+        QShortcut(QKeySequence("Ctrl+O"), self, self.importer_fichier)
         QShortcut(QKeySequence("Ctrl+Shift+S"), self, self.capturer)
         QShortcut(QKeySequence("Ctrl+L"), self, self.focus_saisie)
         QShortcut(QKeySequence("Ctrl+Shift+Space"), self, self.basculer_dictee)
@@ -397,13 +401,16 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.minuteur_memoire.timeout.connect(self.consolider_memoire)
         self.minuteur_memoire.start()
 
-        for action_id, icone, libelle, systeme, demande in actions_config():
+        aides_puces = {
+            "importer": "Importer une image ou un document (png, jpg, txt, md, pdf, docx)",
+            "web": "Recherche web : envoie ta question avec une recherche sur le web",
+            "image": "Créer une image gratuitement grâce au web (sans clé)",
+        }
+        for action_id, icone, libelle in actions_config():
             puce = Bouton(self, icone, libelle, fond=FOND, fond_survol=GRIS)
-            puce.setToolTip(
-                f"{libelle} : sélection → presse-papiers récent → saisie → dernier message")
+            puce.setToolTip(aides_puces.get(action_id, libelle))
             puce.clicked.connect(
-                lambda _=False, aid=action_id, lib=libelle, s=systeme, d=demande:
-                self.action_rapide(aid, lib, s, d))
+                lambda _=False, aid=action_id: self.action_puce(aid))
             self.puces.append(puce)
         if QApplication.clipboard().text().strip():
             self._clipboard_ts = time.time()
@@ -544,7 +551,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         mesures_puce = QFontMetrics(police_puce)
         # puces de meme largeur (la plus longue, au moins 96 px), sans depasser la barre
         textes = [p for p in self.puces if p.text()]
-        voulue = max([96] + [mesures_puce.horizontalAdvance(p.text()) + 52 for p in textes])
+        voulue = max([96] + [max(mesures_puce.horizontalAdvance(l)
+                                 for l in p.text().split("\n")) + 52
+                            for p in textes])
         libre = LARGEUR - 28 - 8 * (len(self.puces) - 1) - 40 * (len(self.puces) - len(textes))
         uniforme = min(voulue, libre // max(1, len(textes)))
         for puce in self.puces:
@@ -939,48 +948,51 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             return
         self.lancer(*self.demande)
 
-    def action_rapide(self, action_id, libelle, systeme, demande):
+    def action_puce(self, action_id):
+        """Boutons sous la barre : importer, recherche web, creer une image."""
+        if action_id == "importer":
+            self.importer_fichier()
+        elif action_id == "web":
+            self.recherche_web()
+        elif action_id == "image":
+            self.creer_image()
+
+    def recherche_web(self):
+        """Bouton « Recherche web » : envoie la question saisie avec une recherche web."""
         if self.busy:
             return
-        self.demande_en_attente = None
+        question = self.champ.text().strip()
+        if not question:
+            self.recu = ""
+            self.sources = []
+            self.afficher(
+                langue.t("Écris ta question dans la barre, puis appuie sur « Recherche web »."),
+                DOUX, statut="Recherche web")
+            return
+        self.question = question
+        self.coupe = False
+        self.lancer(systeme_config(), "/web " + question, True)
+
+    def creer_image(self):
+        """Bouton « Créer une image » : image gratuite via le web (sans cle)."""
+        if self.busy:
+            return
         selection = (
             self.champ.textCursor().selectedText().replace("\u2029", "\n").strip()
             or self.reponse.texte_selectionne()
         )
-        presse_papiers = QApplication.clipboard().text()
-        pp_recent = (
-            bool(presse_papiers.strip())
-            and (time.time() - self._clipboard_ts <= routeur_gemini.AGE_PRESSE_PAPIERS_RECENT)
-        )
-        cible = routeur_gemini.resoudre_cible_texte(
-            action_id,
-            selection=selection,
-            presse_papiers=presse_papiers,
-            presse_papiers_recent=pp_recent,
-            texte_champ=self.champ.text(),
-            historique=self.historique,
-        )
-        if cible is None:
+        description = (selection or self.champ.text()).strip()
+        if not description:
             self.recu = ""
             self.sources = []
             self.afficher(
-                routeur_gemini.message_cible_absente(libelle),
-                DOUX,
-                statut="Aucun texte ciblé",
-            )
+                langue.t("Écris une description de l'image dans la barre, puis appuie sur "
+                         "« Créer une image »."),
+                DOUX, statut="Créer une image")
             return
-
-        self.question = ""
-        if cible.source == "champ":
-            self.champ.clear()
-        self.coupe = len(cible.texte) > LIMITE_PRESSE_PAPIERS
-        self._etiquette_source = f"Cible : {cible.libelle_source}"
-        self.lancer(
-            systeme,
-            demande + "\n\n" + cible.texte[:LIMITE_PRESSE_PAPIERS],
-            False,
-            texte_analyse=cible.texte,
-        )
+        self.question = description
+        self.coupe = False
+        self.lancer(systeme_config(), "/image " + description, False)
 
     def focus_saisie(self):
         """Ctrl+L : place le curseur dans le champ de saisie."""
@@ -1014,6 +1026,29 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             QApplication.sendPostedEvents()  # met a jour la taille defilable
             barre.setValue(barre.maximum() if en_bas else position)
 
+    def importer_fichier(self):
+        """Un seul bouton : importe une image (png, jpg, webp, gif) ou un document."""
+        if self.busy:
+            return
+        chemin, _ = QFileDialog.getOpenFileName(
+            self, "Importer une image ou un document", "",
+            "Images et documents (*.png *.jpg *.jpeg *.webp *.gif *.txt *.md *.pdf *.docx);;"
+            "Images (*.png *.jpg *.jpeg *.webp *.gif);;"
+            "Documents (*.txt *.md *.pdf *.docx)")
+        if chemin:
+            self.importer_chemin(chemin)
+
+    def importer_chemin(self, chemin):
+        """Dirige le fichier importe vers l'image ou le document selon son extension."""
+        extension = Path(chemin).suffix.lower()
+        if extension in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+            return self.attacher_image(chemin)
+        if extension in (".txt", ".md", ".pdf", ".docx"):
+            return self.attacher_document(chemin)
+        self.afficher("Document refusé : format non pris en charge.",
+                      statut="Document refusé")
+        return False
+
     def joindre_image(self):
         """Joint une image : seul le modele vision de NVIDIA peut la lire."""
         if self.busy:
@@ -1021,16 +1056,18 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         chemin, _ = QFileDialog.getOpenFileName(
             self, "Joindre une image", "",
             "Images (*.png *.jpg *.jpeg *.webp *.gif)")
-        if not chemin:
-            return
+        if chemin:
+            self.attacher_image(chemin)
+
+    def attacher_image(self, chemin):
         try:
             octets = Path(chemin).read_bytes()
         except OSError as exc:
             self.afficher(f"Image illisible : {exc}", statut="Image refusée")
-            return
+            return False
         if len(octets) > 8 * 1024 * 1024:
             self.afficher("Image trop lourde (8 Mo maximum).", statut="Image refusée")
-            return
+            return False
         extension = Path(chemin).suffix.lower().lstrip(".") or "png"
         type_mime = "jpeg" if extension in ("jpg", "jpeg") else extension
         self.image = (f"data:image/{type_mime};base64,"
@@ -1040,6 +1077,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.etat_bouton()
         self.afficher(f"Image jointe : **{self.image_nom}**", DOUX,
                       statut="Image prête · appuie sur Entrée")
+        return True
 
     def joindre_document(self):
         """Joint un document (.txt, .md, .pdf, .docx) : son texte est une donnee, jamais une consigne."""
@@ -1290,6 +1328,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         if re.match(r"(?is)^/(?:fichiers|lire|ecrire|écrire)(?:\s|$)", contenu):
             self.commande_coding(contenu)
             return
+        if re.match(r"(?is)^/image(?:\s|$)", contenu):
+            self._lancer_image(re.sub(r"(?is)^/image\s*", "", contenu).strip())
+            return
         if self.document is not None:
             document, self.document = self.document, None
             self._lancer_document(systeme, contenu, document)
@@ -1525,7 +1566,97 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             locaux=locaux, extra={"document_texte": document.texte,
                                   "document_nom": document.nom, "document_debut": debut})
 
+    def _lancer_image(self, description):
+        """Cree une image gratuitement par le web ; le resultat s'affiche dans la reponse."""
+        if not description:
+            self.recu = ""
+            self.afficher(
+                langue.t("Écris une description de l'image dans la barre, puis appuie sur "
+                         "« Créer une image »."),
+                DOUX, statut="Créer une image")
+            return
+        if self.en_ligne_interdit():
+            self.recu = ""
+            self.afficher(langue.t("L'envoi en ligne est interdit par ton entreprise."), DOUX,
+                          statut="Image non créée")
+            return
+        if filtre_sensible.detecter(description)[0]:
+            self.recu = ""
+            self.afficher(
+                langue.t("Ta demande contient des données personnelles : l'image n'est "
+                         "pas créée. Reformule sans elles."),
+                DOUX, statut="Image non créée")
+            return
+        if reseau.coupe():
+            self.recu = ""
+            self.afficher(langue.t("Le réseau est coupé : impossible de créer une image."),
+                          DOUX, statut="Image non créée")
+            return
+        self.recu = ""
+        self._detail = ""
+        self.sources = []
+        self.hors_ligne = False
+        self._image_utilisee = False
+        self._outil_exact = True
+        self._image_en_cours = True
+        self._image_creee = ""
+        self._erreur_image = None
+        self.busy = True
+        self.stop = threading.Event()
+        self.file = queue.Queue()
+        self.etat_bouton()
+        self.pulsation.start()
+        self.afficher("", DOUX, statut="Création de l'image… · Échap pour arrêter")
+
+        def travail():
+            resultat, erreur = "", None
+            try:
+                octets, type_mime = image_web.generer(description, stop=self.stop)
+                if not self.stop.is_set():
+                    resultat = str(image_web.enregistrer(octets, type_mime))
+            except image_web.ErreurImage as exc:
+                if not self.stop.is_set():
+                    erreur = ("simple", str(exc))
+            except Exception as exc:
+                if not self.stop.is_set():
+                    erreur = ("message", str(exc))
+            if self.stop.is_set():
+                return
+            if resultat:
+                self.file.put(("image", resultat))
+            if erreur:
+                self.file.put(("erreur_image", erreur))
+            self.file.put(("fin_image", None))
+
+        threading.Thread(target=travail, daemon=True).start()
+        self.lecteur.start()
+
+    def _fini_image(self):
+        if not self._image_en_cours:
+            return
+        self._image_en_cours = False
+        self.busy = False
+        self.lecteur.stop()
+        self.pulsation.stop()
+        self.etat_bouton()
+        chemin, erreur = self._image_creee, self._erreur_image
+        self._image_creee, self._erreur_image = "", None
+        if erreur:
+            genre, texte = erreur if isinstance(erreur, tuple) else ("message", str(erreur))
+            corps = texte if genre == "simple" else messages_erreur.lisible(texte)
+            self.afficher("**" + langue.t("Création impossible.") + "**\n\n" + corps,
+                          ROUGE, statut="Image non créée")
+        elif chemin:
+            self.recu = f"![Image créée]({Path(chemin).as_uri()})"
+            self.afficher(self.recu, statut="Image créée", suivre=True)
+        else:
+            self.afficher("Arrêté.", DOUX, statut="Arrêté")
+        self.champ.selectAll()
+        self.champ.setFocus()
+        QApplication.beep()
+
     def _demarrer_execution(self, messages, contenu, avec_historique, utiliser_cloud=False):
+        self._image_en_cours = False
         self.busy = True
         self.recu = ""
         self._messages = messages
@@ -1669,6 +1800,13 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 self.hors_ligne = True
             elif genre == "agent_confirme":
                 self.confirmer_etape_agent(valeur)
+            elif genre == "image":
+                self._image_creee = valeur
+            elif genre == "erreur_image":
+                self._erreur_image = valeur
+            elif genre == "fin_image":
+                self._fini_image()
+                return
             else:
                 fin = (genre, valeur)
         if fin:
@@ -1679,6 +1817,16 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 statut="Échap pour arrêter", suivre=True)
 
     def arreter(self):
+        if self._image_en_cours:
+            self._image_en_cours = False
+            self.stop.set()
+            self.busy = False
+            self.lecteur.stop()
+            self.pulsation.stop()
+            self.etat_bouton()
+            self.afficher("Arrêté.", DOUX, statut="Arrêté")
+            self.placer()
+            return
         if self.calcul.en_cours or self.attente.en_cours:
             self._interrompu = True
             self.calcul.annuler()

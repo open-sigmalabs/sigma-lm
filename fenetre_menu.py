@@ -376,10 +376,10 @@ class PanneauMenu(QFrame):
         # Carte (0, 0) : Actions & Medias
         c_act = self._carte_grille(grille_cartes, 0, 0, "Actions & Médias", "media")
         for debut, texte, ic, raccourci in (
-            ("Joindre une image…", "Joindre une image…", "image", None),
-            ("Joindre un document…  (Ctrl+O)", "Joindre un document…", "document", "Ctrl+O"),
+            ("Joindre une image ou un document…  (Ctrl+O)", "Joindre une image ou un document…",
+             "document", "Ctrl+O"),
+            ("Créer une image…", "Créer une image…", "image", None),
             ("Capturer une zone de l'écran…  (Ctrl+Maj+S)", "Capturer l'écran…", "capture", "Ctrl+Maj+S"),
-            ("Actions rapides", "Actions rapides", "eclair", None),
             ("Skill pour la prochaine question", "Skill pour la prochaine question", "ampoule", None),
             ("Montrer la barre", "Montrer la barre", "barre", None),
         ):
