@@ -112,8 +112,18 @@ def detecter(texte: str) -> list[tuple[int, int, str]]:
             spans = modele.detect(texte)
     except Exception:
         return []
-    # bruit connu du modele : un seul caractere isole (ex. le « V » de « Vingt »)
-    return [(int(s), int(e), str(c)) for s, e, c in spans if e - s >= 2]
+    # bruit connu du modele : un seul caractere isole (ex. le « V » de « Vingt »),
+    # ou une longue suite d'un seul caractere repete (« xxxxx » n'est ni un nom ni une cle)
+    propres = []
+    for s, e, c in spans:
+        s, e = int(s), int(e)
+        if e - s < 2:
+            continue
+        morceau = texte[s:e].strip().lower()
+        if len(set(morceau)) < 2:
+            continue
+        propres.append((s, e, str(c)))
+    return propres
 
 
 def libelle(classe: str) -> str:

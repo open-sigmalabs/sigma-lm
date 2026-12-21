@@ -36,7 +36,7 @@ LIGNES_MAX = 6  # hauteur maximale du champ de saisie
 DOSSIER = DOSSIER_RESSOURCES  # images, polices, assets (dossier interne dans l'exe)
 
 
-POLICE = "Google Sans"
+POLICE = "Segoe UI"
 
 
 FOND = c("#ffffff")          # surfaces (cartes, champs)
@@ -206,6 +206,18 @@ class Bouton(QAbstractButton):
             p.drawArc(QRectF(x - 6, y - 6, 12, 12), 60 * 16, 290 * 16)
             p.drawLine(QPointF(x + 3, y - 5), QPointF(x + 7, y - 5))
             p.drawLine(QPointF(x + 3, y - 5), QPointF(x + 3, y - 9))
+        elif self.icone == "micro":        # micro : capsule, arc, pied
+            p.drawRoundedRect(QRectF(x - 3.5, y - 9, 7, 12), 3.5, 3.5)
+            p.drawArc(QRectF(x - 7, y - 6, 14, 14), 200 * 16, 140 * 16)
+            p.drawLine(QPointF(x, y + 8), QPointF(x, y + 11))
+            p.drawLine(QPointF(x - 3, y + 11), QPointF(x + 3, y + 11))
+        elif self.icone == "lire":         # haut-parleur et onde
+            haut = QPainterPath(QPointF(x - 7, y - 3))
+            for px, py in ((x - 3, y - 3), (x + 1, y - 7), (x + 1, y + 7), (x - 3, y + 3), (x - 7, y + 3)):
+                haut.lineTo(px, py)
+            haut.closeSubpath()
+            p.drawPath(haut)
+            p.drawArc(QRectF(x - 1, y - 5, 10, 10), -50 * 16, 100 * 16)
         elif self.icone == "ok":
             chemin = QPainterPath(QPointF(x - 6, y))
             chemin.lineTo(x - 2, y + 4)
@@ -231,6 +243,14 @@ class Saisie(QPlainTextEdit):
 
     def text(self):
         return self.toPlainText()
+
+    def regler_discret(self, discret: bool):
+        """Texte provisoire (dictee en cours) : couleur discrete ; sinon couleur normale."""
+        encre = DOUX if discret else TEXTE
+        self.setStyleSheet(c(
+            "QPlainTextEdit { background: transparent; color: %s; "
+            "font-size: 17px; selection-background-color: %s; "
+            "selection-color: %s; }" % (encre, BLEU_PALE, encre)))
 
     def setText(self, texte):
         self.setPlainText(texte)

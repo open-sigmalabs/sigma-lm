@@ -95,8 +95,10 @@ _EN = {
     "Joindre une image": "Attach an image",
     "Joindre une image…": "Attach an image…",
     "Joindre un document…  (Ctrl+O)": "Attach a document…  (Ctrl+O)",
+    "Joindre un document…": "Attach a document…",
     "Joindre un document": "Attach a document",
     "Joindre un document (.txt, .md, .pdf, .docx)": "Attach a document (.txt, .md, .pdf, .docx)",
+    "Capturer l'écran…": "Capture the screen…",
     "Skill pour la prochaine question": "Skill for the next question",
     "Aucune skill (modèles : skills.exemple/)": "No skill (templates: skills.exemple/)",
     "Lister les skills": "List skills",
@@ -116,11 +118,18 @@ _EN = {
     "Export impossible : ": "Export failed: ",
     "Rien à exporter : la conversation est vide.": "Nothing to export: the conversation is empty.",
     "Aide et raccourcis clavier…  (?)": "Help and keyboard shortcuts…  (?)",
+    "Aide (?)": "Help (?)",
+    "Exporter…": "Export…",
+    "Accueil guidé…": "Guided setup…",
     "Aide et raccourcis clavier": "Help and keyboard shortcuts",
     "Revoir l'accueil guidé…": "See the guided setup again…",
     "Bienvenue — quelques réglages de départ": "Welcome — a few starting settings",
     "Mode": "Mode",
     "Choisir le mode": "Choose the mode",
+    "Actions & Médias": "Actions & Media",
+    "Modèle & Contexte": "Model & Context",
+    "Web & Outils": "Web & Tools",
+    "Agent borné": "Bounded agent",
     "Standard": "Standard",
     "Coding": "Coding",
     "Apprentissage": "Learning",
@@ -511,6 +520,11 @@ _EN = {
     "requêtes restantes": "requests left",
     "appels restants aujourd'hui": "calls left today",
     "appels effectués": "calls made",
+    "API NVIDIA": "NVIDIA API",
+    "Plafond journalier illimité": "Unlimited daily cap",
+    "disponible": "available",
+    "Dernière vérification : à l'instant": "Last check: just now",
+    "Dernière vérification : en cours…": "Last check: in progress…",
     "appels effectués · plafond journalier illimité": "calls made · no daily cap",
     "Trop de demandes pour le moment. Attends un peu puis réessaie.":
         "Too many requests right now. Wait a bit, then try again.",
@@ -990,3 +1004,62 @@ _EN.update({
     "Vérifier les mises à jour au démarrage": "Check for updates at startup",
     "Rechercher une mise à jour…": "Check for updates…",
 })
+
+# --- 0.0.5 : menu en cartes, finitions, voix locale -------------------------------------
+_EN.update({
+    "Quota & statut NVIDIA…": "NVIDIA quota and status…",
+    "Quota && statut NVIDIA…": "NVIDIA quota and status…",
+    "— dossier :": "— folder:",
+    "Actions & Médias": "Actions & Media",
+    "Modèle & Contexte": "Model & Context",
+    "Web & Outils": "Web & Tools",
+    "Nouvelle discussion  (Ctrl+N)": "New chat  (Ctrl+N)",
+    "Exporter": "Export",
+    "Aide ?": "Help?",
+    "Accueil guidé": "Guided welcome",
+    "Capturer l'écran…  (Ctrl+Maj+S)": "Capture the screen…  (Ctrl+Shift+S)",
+    "Configurez les modèles d'IA, le contexte et la recherche web.":
+        "Configure the AI models, the context and web search.",
+    "Ce qui reste sur cet ordinateur et ce qui peut partir en ligne.":
+        "What stays on this computer and what may go online.",
+    "Langue, thème, démarrage et mises à jour.": "Language, theme, startup and updates.",
+    "Outils externes, appelés seulement après ton accord.":
+        "External tools, called only after your approval.",
+    "Choisis la façon dont Sigma travaille.": "Choose how Sigma works.",
+    "Dictée et lecture à voix haute, en local.": "Dictation and reading aloud, locally.",
+    "Voix": "Voice",
+    "Dicter": "Dictate",
+    "Dicter  (Ctrl+Maj+Espace)": "Dictate  (Ctrl+Shift+Space)",
+    "Arrêter la dictée": "Stop dictation",
+    "Arrêter la dictée  (Ctrl+Maj+Espace)": "Stop dictation  (Ctrl+Shift+Space)",
+    "Écoute… parle maintenant": "Listening… speak now",
+    "Dictée indisponible": "Dictation unavailable",
+    "Lecture indisponible": "Read aloud unavailable",
+    "Lire": "Read aloud",
+    "Arrêter": "Stop",
+    "Lire la réponse à voix haute": "Read the answer aloud",
+    "Arrêter la lecture": "Stop reading",
+    "La dictée a besoin du module audio de PySide6 (QtMultimedia), absent ici.":
+        "Dictation needs PySide6's audio module (QtMultimedia), which is missing here.",
+    "La dictée est indisponible : installe la dépendance avec `pip install -r requirements-voix.txt`.":
+        "Dictation is unavailable: install the dependency with `pip install -r requirements-voix.txt`.",
+    "La dictée est indisponible : le modèle vocal est absent. Lance `python installer_voix.py` (une seule fois).":
+        "Dictation is unavailable: the voice model is missing. Run `python installer_voix.py` (once).",
+    "Aucun micro n'est branché ou autorisé.": "No microphone is connected or allowed.",
+    "Le micro ne gère pas le format 16 kHz mono.": "The microphone does not support 16 kHz mono.",
+    "La lecture à voix haute utilise la voix Windows : indisponible ici.":
+        "Reading aloud uses the Windows voice: unavailable here.",
+    "La lecture à voix haute est indisponible ici.":
+        "Reading aloud is unavailable here.",
+    "Ctrl+Maj+Espace": "Ctrl+Shift+Space",
+    "Dicter à la voix (local) : un appui démarre, un autre arrête":
+        "Dictate by voice (local): one press starts, another stops",
+    "La voix reste sur cet ordinateur : aucun son n'est enregistré dans un fichier ni envoyé en ligne, même si le mode en ligne est actif.":
+        "Voice stays on this computer: no sound is saved to a file or sent online, even when online mode is on.",
+    "Dictée vocale (micro, Ctrl+Maj+Espace)": "Voice dictation (microphone, Ctrl+Shift+Space)",
+    "Lecture à voix haute de la réponse (voix neuronale locale)": "Read answers aloud (local neural voice)",
+    "Lecture à voix haute de la réponse (voix Windows)": "Read answers aloud (Windows voice)",
+    "Dictée : prête.": "Dictation: ready.",
+    "Lecture : prête.": "Reading: ready.",
+})
+

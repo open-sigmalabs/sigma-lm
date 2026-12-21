@@ -83,6 +83,7 @@ import securite
 import serveur_local
 import skills
 import verificateur
+import voix
 import web
 from config import (
     ACTIONS,
@@ -345,6 +346,20 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.b_refaire.clicked.connect(self.regenerer)
         self.b_etapes = Bouton(self, "resumer", "Étapes")
         self.b_etapes.clicked.connect(self.basculer_etapes)
+        self.dictee_active = str(
+            self.reglages.value("voix_dictee", True)).lower() in ("true", "1")
+        self.lecture_active = False
+        self._dictee_base = ""
+        self.voix = voix.Dictee(self)
+        self.voix.provisoire.connect(self._dictee_provisoire)
+        self.voix.confirme.connect(self._dictee_confirme)
+        self.voix.erreur.connect(self._dictee_erreur)
+        self.b_micro = Bouton(self, "micro")
+        self.b_micro.setToolTip("Dicter  (Ctrl+Maj+Espace)")
+        self.b_micro.clicked.connect(self.basculer_dictee)
+        self.b_lire = Bouton(self, "lire")
+        self.b_lire.setToolTip("Lire la réponse à voix haute")
+        self.b_lire.clicked.connect(self.basculer_lecture)
         self.b_voir = Bouton(self, "resumer", "Voir l'envoi")
         self.b_voir.clicked.connect(self.basculer_apercu)
 
@@ -369,11 +384,13 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         QShortcut(QKeySequence("Ctrl+O"), self, self.joindre_document)
         QShortcut(QKeySequence("Ctrl+Shift+S"), self, self.capturer)
         QShortcut(QKeySequence("Ctrl+L"), self, self.focus_saisie)
+        QShortcut(QKeySequence("Ctrl+Shift+Space"), self, self.basculer_dictee)
         QShortcut(QKeySequence("Ctrl+Shift+C"), self, self.copier)
         QShortcut(QKeySequence("Ctrl+Shift+R"), self, self.regenerer)
         QShortcut(QKeySequence("Ctrl+."), self, self.arreter)
 
         self.lecteur = QTimer(self, interval=60, timeout=self.lire)
+        self.minuteur_lecture = QTimer(self, interval=200, timeout=self._verifier_lecture)
         self.pulsation = QTimer(self, interval=16, timeout=self.pulser)
         # consolidation de la memoire quand Sigma est au repos
         self.minuteur_memoire = QTimer(self, singleShot=True, interval=90000)
@@ -501,7 +518,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         haut_champ = self.h_barre - H_BARRE + ligne + 6
         self.champ.setGeometry(
             MARGE + 74, yb + (self.h_barre - haut_champ) // 2,
-            LARGEUR - 188, haut_champ)
+            LARGEUR - 228, haut_champ)
+        self.b_micro.setGeometry(MARGE + LARGEUR - 150, bas - 56, 40, 40)
+        self.b_micro.setVisible(bool(self.dictee_active))
         x = MARGE + 14
         for bouton, texte in ((self.p_document, self._texte_pastille_document()),
                               (self.p_skill, self._texte_pastille_skill())):
@@ -546,6 +565,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             en_confirm and self.demande_en_attente.get("type") not in ("app_fermeture", "maj", "mcp"))
         self.b_etapes.setVisible(
             self.ouvert and not en_confirm and not self.busy and bool(self._detail))
+        self.b_lire.setVisible(
+            self.ouvert and not en_confirm and bool(self.recu)
+            and (not self.busy or self.lecture_active))
         if self.ouvert:
             self.reponse.setGeometry(
                 MARGE + 28, MARGE + 22, LARGEUR - 46, self.h_reponse - 86)
@@ -575,11 +597,12 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                                         else "Voir l'envoi")
                     self.b_voir.setGeometry(MARGE + 352, yf, 170, 36)
             else:
-                self.b_copier.setGeometry(MARGE + 16, yf, 174, 36)
-                self.b_nouveau.setGeometry(MARGE + 196, yf, 176, 36)
-                self.b_refaire.setGeometry(MARGE + 378, yf, 116, 36)
+                self.b_copier.setGeometry(MARGE + 16, yf, 168, 36)
+                self.b_nouveau.setGeometry(MARGE + 188, yf, 172, 36)
+                self.b_refaire.setGeometry(MARGE + 364, yf, 108, 36)
                 self.b_etapes.setText("Réduire" if self._detail_ouvert else "Étapes")
-                self.b_etapes.setGeometry(MARGE + 500, yf, 96, 36)
+                self.b_etapes.setGeometry(MARGE + 476, yf, 88, 36)
+                self.b_lire.setGeometry(MARGE + 568, yf, 40, 36)
         langue.traduire_interface(self)
         self.update()
 
@@ -602,9 +625,13 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 f.setPixelSize(12)
                 p.setFont(f)
                 p.setPen(QColor(DOUX))
-                gauche = 430 if self.b_etapes.isHidden() else 546
-                zone = QRectF(MARGE + gauche, MARGE + self.h_reponse - 52,
-                              LARGEUR - gauche - 16, 36)
+                # centré entre le dernier bouton à gauche (Réessayer / Étapes) et Lire
+                a_gauche = [b for b in (self.b_copier, self.b_nouveau, self.b_refaire,
+                                        self.b_etapes) if not b.isHidden()]
+                gauche = max((b.geometry().right() for b in a_gauche), default=MARGE + 16) + 1
+                droite = (self.b_lire.geometry().left() - 1 if not self.b_lire.isHidden()
+                          else MARGE + LARGEUR - 16)
+                zone = QRectF(gauche, MARGE + self.h_reponse - 52, max(0, droite - gauche), 36)
                 pastille = self.pastille_mode()
                 if pastille and zone.width() >= 150:
                     larg = p.fontMetrics().horizontalAdvance(pastille) + 18
@@ -617,17 +644,10 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                     p.drawText(cadre, Qt.AlignCenter, pastille)
                     p.restore()
                     zone = QRectF(zone.left() + larg + 8, zone.top(), zone.width() - larg - 8, zone.height())
-                if zone.width() >= 120:
-                    # « Medium · Nemotron Super · 38/40 » tient sur deux lignes, sans couper le niveau
-                    p.save()
-                    p.setClipRect(zone)
-                    p.drawText(zone, Qt.AlignRight | Qt.AlignVCenter | Qt.TextWordWrap,
-                               self.statut)
-                    p.restore()
-                else:
-                    p.drawText(zone, Qt.AlignRight | Qt.AlignVCenter,
+                if zone.width() >= 8:
+                    p.drawText(zone, Qt.AlignCenter | Qt.AlignVCenter,
                                p.fontMetrics().elidedText(
-                                   self.statut, Qt.ElideRight, int(zone.width())))
+                                   self.statut, Qt.ElideRight, int(zone.width()) - 8))
         if self.ouvert and self.busy and not self.recu:  # trois points
             p.setPen(Qt.NoPen)
             for i in range(3):
@@ -687,7 +707,14 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.reglages.setValue("x", self.px_x)
         self.reglages.setValue("bas", self.bas)
 
+    def hideEvent(self, e):
+        self.arreter_dictee()
+        self.arreter_lecture()
+        super().hideEvent(e)
+
     def closeEvent(self, e):
+        self.arreter_dictee()
+        self.arreter_lecture()
         self.memoriser()
         self.calcul.annuler()
         self.calcul.arreter()
@@ -723,6 +750,109 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         else:
             self.envoyer()
 
+    # ---------- voix ----------
+    def maj_voix(self):
+        """Reglages -> Voix : le bouton micro suit le reglage, la dictee s'arrete si coupee."""
+        self.dictee_active = str(
+            self.reglages.value("voix_dictee", True)).lower() in ("true", "1")
+        if not self.dictee_active and self.voix.ecoute:
+            self.arreter_dictee()
+        self.b_micro.setVisible(bool(self.dictee_active))
+        self.placer()
+
+    def basculer_dictee(self):
+        if self.voix.ecoute:
+            self.arreter_dictee()
+            return
+        if not self.dictee_active:
+            return
+        ok, raison = self.voix.disponible()
+        if not ok:
+            self.afficher(raison, statut="Dictée indisponible")
+            return
+        self._dictee_base = self.champ.text()
+        self.voix.definir_langue(langue.langue())
+        if not self.voix.demarrer():
+            return
+        self.champ.setPlaceholderText("Écoute… parle maintenant")
+        self.b_micro.icone = "stop"
+        self.b_micro.setToolTip("Arrêter la dictée  (Ctrl+Maj+Espace)")
+        self.b_micro.update()
+        self.etat_bouton()
+
+    def arreter_dictee(self):
+        if getattr(self, "voix", None) is None:
+            return
+        etait = self.voix.ecoute
+        if etait:
+            self.voix.arreter()
+        self.champ.regler_discret(False)
+        self.champ.setPlaceholderText("Demande à Sigma")
+        self.b_micro.icone = "micro"
+        self.b_micro.setToolTip("Dicter  (Ctrl+Maj+Espace)")
+        self.b_micro.update()
+        self.etat_bouton()
+        if etait:
+            self.placer()
+
+    def _dictee_provisoire(self, texte):
+        self.champ.setText(self._dictee_base + texte)
+        self.champ.regler_discret(True)
+        self.etat_bouton()
+
+    def _dictee_confirme(self, texte):
+        self.champ.setText(self._dictee_base + texte)
+        self.champ.regler_discret(False)
+        self.etat_bouton()
+
+    def _dictee_erreur(self, message):
+        if self.voix.ecoute:
+            self.arreter_dictee()
+        self.afficher(message, statut="Dictée indisponible")
+
+    def basculer_lecture(self):
+        if self.lecture_active:
+            self.arreter_lecture()
+            return
+        texte = texte_a_copier(self.recu.strip())
+        if not texte or self.busy:
+            return
+        ok, raison = voix.lecture_disponible()
+        if not ok:
+            self.afficher(raison, statut="Lecture indisponible")
+            return
+        if not voix.lire(texte):
+            self.afficher("La lecture à voix haute est indisponible ici.",
+                          statut="Lecture indisponible")
+            return
+        self.lecture_active = True
+        self.minuteur_lecture.start()
+        self._maj_lecture()
+
+    def arreter_lecture(self):
+        if not getattr(self, "lecture_active", False):
+            return
+        voix.arreter_lecture()
+        self.lecture_active = False
+        self.minuteur_lecture.stop()
+        self._maj_lecture()
+
+    def _verifier_lecture(self):
+        if self.lecture_active and not voix.lecture_en_cours():
+            self.lecture_active = False
+            self.minuteur_lecture.stop()
+            self._maj_lecture()
+
+    def _maj_lecture(self):
+        if self.lecture_active:
+            self.b_lire.icone = "stop"
+            self.b_lire.setToolTip("Arrêter la lecture")
+        else:
+            self.b_lire.icone = "lire"
+            self.b_lire.setToolTip("Lire la réponse à voix haute")
+        self.b_lire.update()
+        self.placer()
+
     def copier(self):
         texte = texte_a_copier(self.recu.strip())
         if not texte:
@@ -740,6 +870,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
 
     def echap(self):
         """Echap : arrete, puis annule confirmation ou referme la reponse, puis quitte."""
+        if self.voix.ecoute:
+            self.arreter_dictee()
+            return
         if self.busy:
             self.arreter()
         elif self.demande_en_attente is not None:
@@ -753,6 +886,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.close()
 
     def nouveau(self):
+        if self.voix.ecoute:
+            self.arreter_dictee()
+        self.arreter_lecture()
         if self.busy:
             self.arreter()
         if self.demande_en_attente:
@@ -1006,6 +1142,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                       DOUX, statut="Image prête")
 
     def envoyer(self):
+        if self.voix.ecoute:
+            self.arreter_dictee()
         question = self.champ.text().strip()
         if not question and self.image:  # « appuie sur Entree » doit suffire
             question = "Décris cette image en détail."
@@ -1311,16 +1449,10 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             return
         en_ligne_msgs = self.avec_mode(self.avec_lecons(self._avec_skill(
             self._messages_en_ligne(systeme, contenu, avec_historique), skill), True))
-        premier = action == "en_ligne" and not self.avis_en_ligne
-        if action == "demander" or premier:
-            if premier:
-                motif = ("**Premier envoi en mode automatique.** Désormais, ce qui n'est "
-                         "ni simple, ni personnel, ni un calcul exact part vers les grands "
-                         "modèles sans te redemander. Tu peux changer cela dans le menu "
-                         "→ Modèle en ligne.")
+        if action == "demander":  # mode « Demander à chaque fois » seulement
             self._proposer_cloud(
                 "relais", motif, self.quota_nim.etat(), en_ligne_msgs, contenu,
-                avec_historique, locaux=messages, avis=premier)
+                avec_historique, locaux=messages, avis=False)
             return
         self._lancer_en_ligne({
             "type": "relais", "messages": en_ligne_msgs, "locaux": messages,
@@ -1658,11 +1790,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
 
 
 def charger_police(app):
-    for fichier in sorted((DOSSIER / "fonts").glob("*.ttf")):
-        QFontDatabase.addApplicationFont(str(fichier))
     police = QFont(POLICE)
-    # Google Sans (police fournie dans fonts\) ; sur les autres systemes (tests, captures), une police sans empattement
-    police.setFamilies([POLICE, "Segoe UI", "Inter", "Noto Sans", "DejaVu Sans", "Arial"])
+    # Segoe UI partout (0.0.5) ; sur les autres systemes (tests, captures), une police sans empattement
+    police.setFamilies([POLICE, "Inter", "Noto Sans", "DejaVu Sans", "Arial"])
     police.setPixelSize(15)
     app.setFont(police)
     # infobulles : meme style que les cartes (fond de surface, contour fin)

@@ -269,12 +269,10 @@ class Cloud:
             self._repli_local(attente, f"{etat.raison_blocage or 'Quota atteint'} · mode standard")
             return
         categorie = "vision" if vision else "profond"  # 5.8 : tout texte en ligne passe par le 550B
-        modele = routeur_nim.NOMS_COURTS.get(categorie, "NVIDIA")
         niveau = self._niveau()["libelle"]
         table = attente.get("table")
         self._note_routage = (
-            f"{niveau} · {modele} · {etat.rpm_restant}/{etat.rpm_limite}"
-            + (" · pseudonymisé" if table is not None and len(table) else ""))
+            niveau + (" · pseudonymisé" if table is not None and len(table) else ""))
         self._table_pseudo = table
         self._demarrer_execution(
             attente["messages"],
@@ -307,7 +305,7 @@ class Cloud:
         """Reponse locale evasive : on propose NVIDIA, sans l'appeler."""
         if (arrete or self._outil_exact or self._cloud_utilise or self._reessai_cloud
                 or self._reessai_local or self._cle_nim_invalide
-                or self.mode_en_ligne == "jamais"
+                or self.mode_en_ligne != "demander"  # jamais de demande en mode auto
                 or not (self.demande and self.demande[2])
                 or not routeur_gemini.reponse_locale_faible(self.recu.strip())
                 or not self.cle_nim()):

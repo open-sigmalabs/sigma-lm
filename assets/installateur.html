@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sigma — Téléchargement en cours</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+    }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Google Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: #f1f3f4;
+      padding: 0;
+      overflow: hidden;
+    }
+    /* Fenêtre principale */
+    .window {
+      position: relative;
+      width: 100%;
+      max-width: none;
+      height: 100%;
+      background-color: #161618;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 56px;
+    }
+    /* Boutons de contrôle de fenêtre (en haut à droite) */
+    .window-controls {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      z-index: 2;
+    }
+    .control-btn {
+      width: 30px;
+      height: 30px;
+      border: none;
+      background: transparent;
+      color: #a8c7fa;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .control-btn:hover {
+      background-color: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+    .control-btn.close:hover {
+      background-color: rgba(234, 67, 53, 0.25);
+      color: #f28b82;
+    }
+    /* Titre */
+    .title {
+      font-size: 28px;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+      color: #e8eaed;
+      margin-bottom: 44px;
+      z-index: 1;
+    }
+    /* Barre de progression */
+    .progress-track {
+      position: relative;
+      width: 100%;
+      height: 8px;
+      background-color: #3c4043;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 48px;
+      z-index: 1;
+    }
+    .progress-bar {
+      position: relative;
+      height: 100%;
+      width: 0%;
+      background-color: #a8c7fa;
+      border-radius: 999px;
+      transition: width 0.25s ease-out;
+    }
+    /* Reflet animé qui glisse sur la barre */
+    /* Logo Sigma */
+    .logo-container {
+      width: 84px;
+      height: 84px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+    }
+    .logo-container svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="window">
+    <!-- Boutons Réduire / Fermer -->
+    <div class="window-controls">
+      <button class="control-btn" id="btnReduire" title="Réduire" aria-label="Réduire">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+      <button class="control-btn close" id="btnFermer" title="Fermer" aria-label="Fermer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Titre -->
+    <h1 class="title" id="statusTitle">Téléchargement en cours...</h1>
+
+    <!-- Barre de progression -->
+    <div class="progress-track">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <!-- Logo Sigma -->
+    <div class="logo-container">
+      <svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1024" height="1024" viewBox="0 0 1024 1024">
+        <defs>
+          <linearGradient id="gradUpper" gradientUnits="userSpaceOnUse" x1="254.00" y1="308.80" x2="472.44" y2="574.37">
+            <stop offset="0.0000" stop-color="#4e85fe"></stop>
+            <stop offset="0.1017" stop-color="#5387fd"></stop>
+            <stop offset="0.1453" stop-color="#737dec"></stop>
+            <stop offset="0.2267" stop-color="#956ec9"></stop>
+            <stop offset="0.3488" stop-color="#c2528c"></stop>
+            <stop offset="0.4331" stop-color="#d9476e"></stop>
+            <stop offset="0.5145" stop-color="#f73943"></stop>
+            <stop offset="0.5959" stop-color="#ff3f1f"></stop>
+            <stop offset="0.6773" stop-color="#fe6515"></stop>
+            <stop offset="0.7587" stop-color="#ff8609"></stop>
+            <stop offset="0.8430" stop-color="#ffa801"></stop>
+            <stop offset="0.9099" stop-color="#febd01"></stop>
+            <stop offset="0.9651" stop-color="#fecb00"></stop>
+            <stop offset="1.0000" stop-color="#fec900"></stop>
+          </linearGradient>
+          <linearGradient id="gradLower" gradientUnits="userSpaceOnUse" x1="474.70" y1="520.00" x2="258.80" y2="782.50">
+            <stop offset="0.0000" stop-color="#ffd400"></stop>
+            <stop offset="0.0820" stop-color="#f9d80a"></stop>
+            <stop offset="0.1620" stop-color="#fcd00b"></stop>
+            <stop offset="0.2090" stop-color="#f2d701"></stop>
+            <stop offset="0.2760" stop-color="#ddd800"></stop>
+            <stop offset="0.3590" stop-color="#bfd705"></stop>
+            <stop offset="0.4410" stop-color="#9bd713"></stop>
+            <stop offset="0.5240" stop-color="#77d624"></stop>
+            <stop offset="0.6060" stop-color="#50d12f"></stop>
+            <stop offset="0.6880" stop-color="#1bc83b"></stop>
+            <stop offset="0.7710" stop-color="#19c942"></stop>
+            <stop offset="0.9410" stop-color="#19ca3f"></stop>
+            <stop offset="1.0000" stop-color="#19ca3f"></stop>
+          </linearGradient>
+          <linearGradient id="gradTop" gradientUnits="userSpaceOnUse" x1="388.70" y1="270" x2="560.00" y2="270">
+            <stop offset="0.0000" stop-color="#2a5ad0"></stop>
+            <stop offset="0.2412" stop-color="#2d60d3"></stop>
+            <stop offset="0.3580" stop-color="#3368dc"></stop>
+            <stop offset="0.6499" stop-color="#3e76ed"></stop>
+            <stop offset="0.9414" stop-color="#4280f9"></stop>
+            <stop offset="1.0000" stop-color="#4382fd"></stop>
+          </linearGradient>
+          <linearGradient id="gradBottom" gradientUnits="userSpaceOnUse" x1="388.70" y1="750" x2="700.00" y2="750">
+            <stop offset="0.0000" stop-color="#06922d"></stop>
+            <stop offset="0.1327" stop-color="#079d31"></stop>
+            <stop offset="0.1969" stop-color="#0da632"></stop>
+            <stop offset="0.3576" stop-color="#14b937"></stop>
+            <stop offset="0.5181" stop-color="#18c23b"></stop>
+            <stop offset="0.6788" stop-color="#18c23b"></stop>
+            <stop offset="0.8072" stop-color="#19c741"></stop>
+            <stop offset="0.9678" stop-color="#19c43c"></stop>
+            <stop offset="1.0000" stop-color="#19c43c"></stop>
+          </linearGradient>
+          <linearGradient id="gradShade" gradientUnits="userSpaceOnUse" x1="428.00" y1="512.00" x2="472.00" y2="650.00">
+            <stop offset="0.0000" stop-color="#f1b21a"></stop>
+            <stop offset="0.3000" stop-color="#eaaf15"></stop>
+            <stop offset="0.6000" stop-color="#e5ad10"></stop>
+            <stop offset="0.8500" stop-color="#e5b60a"></stop>
+            <stop offset="1.0000" stop-color="#e8bb09"></stop>
+          </linearGradient>
+          <clipPath id="starClip">
+            <path d="M 700.00 408.60 C 714.50 408.60 709.33 449.34 729.25 460.84 C 749.17 472.34 781.86 447.49 789.11 460.05 C 796.36 472.61 758.50 488.50 758.50 511.50 C 758.50 534.50 796.36 550.39 789.11 562.95 C 781.86 575.51 749.17 550.66 729.25 562.16 C 709.33 573.66 714.50 614.40 700.00 614.40 C 685.50 614.40 690.67 573.66 670.75 562.16 C 650.83 550.66 618.14 575.51 610.89 562.95 C 603.64 550.39 641.50 534.50 641.50 511.50 C 641.50 488.50 603.64 472.61 610.89 460.05 C 618.14 447.49 650.83 472.34 670.75 460.84 C 690.67 449.34 685.50 408.60 700.00 408.60 Z"></path>
+          </clipPath>
+          <filter id="starBlur" filterUnits="userSpaceOnUse" x="430" y="270" width="540" height="500" color-interpolation-filters="sRGB">
+            <feGaussianBlur stdDeviation="19"></feGaussianBlur>
+          </filter>
+        </defs>
+        <path d="M 426.51 514.87 L 255.38 722.56 A 42.88 42.88 0 0 0 288.48 792.70 L 460 792.70 L 460 699.50 L 428.97 699.50 L 553.34 547.73 L 427.70 511.59 A 5.20 5.20 0 0 1 426.51 514.87 Z" fill="url(#gradLower)"></path>
+        <path d="M 427.70 511.59 C 464.20 556.00 502.80 600.50 464.62 656.00 C 489.90 619.20 443.00 549.50 403.80 542.50 L 426.51 514.87 A 5.20 5.20 0 0 0 427.70 511.59 Z" fill="url(#gradShade)"></path>
+        <path d="M 287.71 230.35 L 460 230.35 L 460 323.20 L 428.91 323.20 L 553.46 476.20 A 56.54 56.54 0 0 1 553.34 547.73 L 464.62 656.00 C 502.80 600.50 464.20 556.00 427.70 511.59 A 5.20 5.20 0 0 0 426.51 508.30 L 255.14 299.15 A 42.11 42.11 0 0 1 287.71 230.35 Z" fill="url(#gradUpper)"></path>
+        <path d="M 420.75 230.35 A 32.05 32.05 0 0 0 395.89 282.63 L 428.91 323.20 L 636.00 323.20 C 673.50 323.20 689.90 356.50 689.90 370.50 A 9.41 9.41 0 0 0 708.72 370.50 C 708.70 345.00 714.00 230.35 600.00 230.35 L 420.75 230.35 Z" fill="url(#gradTop)"></path>
+        <g transform="translate(0,1023.04) scale(1,-1)">
+          <path d="M 420.75 230.35 A 32.05 32.05 0 0 0 395.89 282.63 L 428.91 323.20 L 636.00 323.20 C 673.50 323.20 689.90 356.50 689.90 370.50 A 9.41 9.41 0 0 0 708.72 370.50 C 708.70 345.00 714.00 230.35 600.00 230.35 L 420.75 230.35 Z" fill="url(#gradBottom)"></path>
+        </g>
+        <g clip-path="url(#starClip)">
+          <rect x="580" y="390" width="250" height="250" fill="#499ed4"></rect>
+          <g filter="url(#starBlur)">
+            <circle cx="696" cy="412" r="56" fill="#ff1a2a"></circle>
+            <circle cx="771" cy="482" r="58" fill="#4788ff"></circle>
+            <circle cx="771" cy="536" r="46" fill="#437ff1"></circle>
+            <circle cx="684" cy="595" r="42" fill="#27be4b"></circle>
+            <circle cx="622" cy="550" r="52" fill="#e6e708"></circle>
+            <circle cx="622" cy="465" r="48" fill="#ff7f0a"></circle>
+            <circle cx="692" cy="451" r="30" fill="#ff4f9d"></circle>
+          </g>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <script>
+    const progressBar = document.getElementById("progressBar");
+    const statusTitle = document.getElementById("statusTitle");
+
+    // Pilotée par l'installateur (0 à 100).
+    window.setDownloadProgress = function (value) {
+      const clamped = Math.max(0, Math.min(100, Number(value) || 0));
+      progressBar.style.width = clamped + "%";
+      if (clamped >= 100) {
+        statusTitle.textContent = "Téléchargement terminé";
+      }
+    };
+
+    window.setDownloadError = function (message) {
+      statusTitle.textContent = "Téléchargement impossible";
+      statusTitle.title = message || "";
+    };
+
+    function actionSigma(nom) {
+      window.location.hash = nom + "-" + Date.now();
+    }
+    document.getElementById("btnReduire").addEventListener("click", function () {
+      actionSigma("reduire");
+    });
+    document.getElementById("btnFermer").addEventListener("click", function () {
+      actionSigma("fermer");
+    });
+  </script>
+
+</body>
+</html>

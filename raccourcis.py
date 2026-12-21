@@ -5,6 +5,7 @@ RACCOURCIS = (
     ("Maj+Entrée", "Aller à la ligne"),
     ("Échap", "Arrêter, refermer la réponse, puis quitter"),
     ("Ctrl+L", "Mettre le curseur dans le champ de saisie"),
+    ("Ctrl+Maj+Espace", "Dicter à la voix (local) : un appui démarre, un autre arrête"),
     ("Ctrl+Maj+C", "Copier la dernière réponse"),
     ("Ctrl+.", "Arrêter la réponse en cours"),
     ("Ctrl+Maj+R", "Réessayer : poser la question à nouveau"),

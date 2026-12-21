@@ -1,6 +1,6 @@
 # Feuille de route Sigma
 
-État au 19 décembre 2026. Les versions 5.5, 5.6 et 5.7 sont publiées, puis Sigma 0.0.1 et 0.0.2.
+État au 21 décembre 2026. Les versions 5.5, 5.6 et 5.7 sont publiées, puis Sigma 0.0.1 et 0.0.2.
 
 **Sigma 0.0.2 (publiée)** : routage à trois voies (outils exacts, Gemma 3 1B local, Nemotron Ultra 550B en ligne) et pseudonymisation locale avant tout envoi en ligne. C'est le travail prévu comme « 5.8 » côté routage ; la signature des mises à jour est déjà livrée en 0.0.1.
 
@@ -19,6 +19,7 @@ Les notes sont **estimées**, pas mesurées. Elles restent des projections.
 | 0.0.2 | Routage à trois voies (outils exacts, Gemma 3 1B local, Nemotron Ultra 550B) et pseudonymisation locale avant tout envoi en ligne | — |
 | Plus tard (ex-5.8) | Reporté : dépendances figées + SBOM, bac à sable Windows, tests d'attaque en CI et revue externe. La signature des mises à jour est déjà livrée en 0.0.1 | 86–87 |
 | 0.0.4 | Diagnostic `sigma --verif`, repli vérifié de `.sauvegarde/`, rotation/révocation des clés, dépendances figées + SBOM, migration depuis 5.2, `--sans-reseau`, filtre durci, thème clair/sombre/système | — |
+| 0.0.5 | Menu en cartes, finitions du design (cases à cocher, ordre de tabulation, Segoe UI partout), voix locale (dictée et lecture), corrections du filtre et des mises à jour, captures v005 | — |
 | 5.9 | Reste : provenance SLSA. Déjà livré en 0.0.4 : rotation et révocation des clés, repli vérifié de `.sauvegarde/`, diagnostic `sigma --verif`, tests de migration depuis 5.2 | 87–88 |
 | 6.0 | Serveur d'équipe auto-hébergé séparé (`sigma-serveur`), OIDC + mTLS, relais MCP/modèles et journal d'audit chaîné, avec mode solo conservé | 88–89 |
 

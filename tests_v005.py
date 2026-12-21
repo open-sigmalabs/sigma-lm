@@ -1,0 +1,788 @@
+"""Tests de la version 0.0.5 (finitions du design, tests d'attaque, voix locale).
+
+Charges par tests_assistant.py : `python -m unittest tests_assistant` les lance tous
+(donc la CI aussi).
+"""
+from __future__ import annotations
+
+import base64
+import io
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+import langue
+
+_ICI = Path(__file__).resolve().parent
+
+
+def _sous_processus(theme_choisi, code, corps):
+    """Execute `corps` dans un Qt tout neuf avec SIGMA_THEME ; renvoie la sortie standard."""
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=tempfile.mkdtemp(),
+               SIGMA_THEME=theme_choisi)
+    script = ("import sys, tempfile; sys.path.insert(0, %r)\n"
+              "from PySide6.QtWidgets import QApplication\n"
+              "app = QApplication([])\n"
+              "import tests_assistant as T, langue, theme, fenetre_dialogue as FD\n"
+              "m = T.charger_sigma_module(); m.charger_police(app); langue.choisir(%r)\n"
+              % (str(_ICI), code)) + corps
+    proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
+                          timeout=120, env=env, cwd=str(_ICI))
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr[-500:])
+    return proc.stdout
+
+
+class TestFinitionsDesign(unittest.TestCase):
+    """Cases a cocher, ordre de tabulation, Segoe UI partout, titres de pages."""
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        from tests_assistant import charger_sigma_module
+        cls.app = QApplication.instance() or QApplication([])
+        cls.sigma_mod = charger_sigma_module()
+
+    def tearDown(self):
+        langue.choisir("fr")
+
+    def test_police_segoe_ui_et_plus_de_google(self):
+        import demarrage
+        import interface
+        import fenetre_dialogue  # noqa: F401
+        self.assertEqual(interface.POLICE, "Segoe UI")
+        self.assertEqual(demarrage.POLICE, "Segoe UI")
+        for fichier in ("interface.py", "demarrage.py", "fenetre_dialogue.py",
+                        "fenetre_menu.py", "fenetre_reglages.py", "sigma.pyw"):
+            self.assertNotIn("Google Sans", (_ICI / fichier).read_text(encoding="utf-8"), fichier)
+        self.assertNotIn("GoogleSans", (_ICI / "build_exe.ps1").read_text(encoding="utf-8"))
+        self.assertFalse((_ICI / "fonts").exists())
+
+    def test_case_a_cocher_dessinee_dans_les_deux_themes(self):
+        import theme
+        for choisi, (r, v, b, fichier) in (
+                ("clair", (58, 111, 216, "coche_ffffff.png")),
+                ("sombre", (122, 167, 242, "coche_17181a.png"))):
+            corps = (
+                "from PySide6.QtWidgets import QDialog, QVBoxLayout, QCheckBox\n"
+                "d = QDialog(); d.setStyleSheet(FD._STYLE); l = QVBoxLayout(d)\n"
+                "c = QCheckBox('Case cochee'); c.setChecked(True); l.addWidget(c)\n"
+                "d.resize(260, 80); d.show(); app.processEvents(); app.processEvents()\n"
+                "im = d.grab().toImage()\n"
+                "cible = (%d, %d, %d)\n"
+                "trouve = any(im.pixelColor(x, y).red() == cible[0]\n"
+                "             and im.pixelColor(x, y).green() == cible[1]\n"
+                "             and im.pixelColor(x, y).blue() == cible[2]\n"
+                "             for y in range(im.height()) for x in range(min(80, im.width())))\n"
+                "print('CASE', 'OK' if trouve else 'NON', FD._FICHIER_COCHE)\n" % (r, v, b)
+            )
+            sortie = _sous_processus(choisi, "fr", corps)
+            self.assertIn("CASE OK", sortie, (choisi, sortie))
+            self.assertIn(fichier, sortie, choisi)
+
+    def test_ordre_de_tabulation_des_reglages(self):
+        import fenetre_dialogue as fd
+        from tests_assistant import _Isole
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            dlg = fd.DialogueReglages(fen)
+            try:
+                dlg.show()
+                self.app.processEvents()
+                suivant = dlg.barre_laterale.nextInFocusChain()
+                for _ in range(6):   # le QListWidget a un widget interne avant la page
+                    if dlg.onglets.isAncestorOf(suivant):
+                        break
+                    suivant = suivant.nextInFocusChain()
+                self.assertTrue(dlg.onglets.isAncestorOf(suivant), type(suivant).__name__)
+                # chaque page a un titre et une description
+                for i in range(dlg.onglets.count()):
+                    page = dlg.onglets.widget(i)
+                    titres = [w for w in page.findChildren(fd.QLabel)
+                              if w.objectName() == "page_titre"]
+                    self.assertEqual(len(titres), 1, i)
+                    self.assertTrue(titres[0].text().strip())
+            finally:
+                dlg.close()
+                fen.close()
+
+    def test_titres_des_pages_traduits(self):
+        import fenetre_dialogue as fd
+        from tests_assistant import _Isole
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            dlg = fd.DialogueReglages(fen)
+            try:
+                dlg.show()
+                self.app.processEvents()
+                self.assertEqual(dlg.onglets.tabText(5), "Voix")
+                langue.choisir("en")
+                langue.traduire_interface(dlg)
+                self.assertEqual(dlg.onglets.tabText(5), "Voice")
+                page = dlg.onglets.widget(5)
+                titres = [w.text() for w in page.findChildren(fd.QLabel)
+                          if w.objectName() == "page_titre"]
+                self.assertEqual(titres, ["Voice"])
+            finally:
+                dlg.close()
+                fen.close()
+
+    def test_esperluette_du_bouton_quota_et_label_dossier(self):
+        import fenetre_dialogue as fd
+        from tests_assistant import _Isole
+        from config import VERSION
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            dlg = fd.DialogueReglages(fen)
+            try:
+                self.assertEqual(dlg.btn_statut.text(), "Quota && statut NVIDIA…")
+                textes = [w.text() for w in dlg.findChildren(fd.QLabel)]
+                self.assertTrue(any(t.startswith(f"Version {VERSION}") and "dossier :" in t
+                                    for t in textes), textes)
+                langue.choisir("en")
+                self.assertEqual(langue.t("Quota && statut NVIDIA…"), "NVIDIA quota and status…")
+                self.assertEqual(langue.t("— dossier :"), "— folder:")
+            finally:
+                dlg.close()
+                fen.close()
+
+
+class _AppareilFactice:
+    """Faux peripherique audio : readAll() rend ce qu'on lui a prepare. Aucun vrai micro."""
+
+    def __init__(self):
+        self.pret = b""
+
+    def readAll(self):
+        donnees, self.pret = self.pret, b""
+        return donnees
+
+
+class _SourceFactice:
+    def __init__(self, echec=None):
+        self.appareil = _AppareilFactice()
+        self.departs = self.arrets = 0
+        self.echec = echec
+
+    def demarrer(self):
+        if self.echec:
+            raise OSError(self.echec)
+        self.departs += 1
+        return self.appareil
+
+    def arreter(self):
+        self.arrets += 1
+
+
+def _son(secondes, niveau=3000):
+    """Audio int16 mono 16 kHz : un carre d'amplitude `niveau` (0 = silence)."""
+    from array import array
+    import voix
+    n = int(secondes * voix.FREQUENCE)
+    return array("h", [niveau if (i // 40) % 2 else -niveau for i in range(n)]).tobytes()
+
+
+class TestVoixDictee(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def _dictee(self, textes, source=None):
+        import voix
+        textes = list(textes)
+
+        def transcrire(_donnees, _langue="fr"):
+            return textes.pop(0) if textes else ""
+
+        source = source or _SourceFactice()
+        d = voix.Dictee(source=source, transcribe=transcrire)
+        recu = []
+        erreurs = []
+        d.provisoire.connect(recu.append)
+        d.confirme.connect(lambda t: recu.append(t))
+        d.erreur.connect(erreurs.append)
+        return d, source, recu, erreurs
+
+    def test_demarrage_et_arret_sans_vrai_micro(self):
+        d, source, _recu, erreurs = self._dictee(["bonjour"])
+        self.assertTrue(d.demarrer())
+        self.assertEqual(source.departs, 1)
+        self.assertTrue(d.ecoute)
+        d.arreter()
+        self.assertFalse(d.ecoute)
+        self.assertEqual(source.arrets, 1)
+        self.assertEqual(erreurs, [])
+        d.arreter()             # second arret : sans effet
+        self.assertEqual(source.arrets, 1)
+
+    def test_erreur_micro_message_clair(self):
+        source = _SourceFactice(echec="Aucun micro n'est branché ou autorisé.")
+        d, _s, _recu, erreurs = self._dictee(["x"], source=source)
+        self.assertFalse(d.demarrer())
+        self.assertFalse(d.ecoute)
+        self.assertTrue(any("micro" in e for e in erreurs), erreurs)
+
+    def test_texte_incremental_provisoire_puis_confirme(self):
+        d, _source, recu, _erreurs = self._dictee(["bonjour", "bonjour à tous"])
+        self.assertTrue(d.demarrer())
+        d.traiter(_son(1.0))              # 1 s : texte provisoire
+        self.assertEqual(recu[-1], "bonjour")
+        d.traiter(_son(1.0))              # 2 s : texte provisoire mis a jour
+        self.assertEqual(recu[-1], "bonjour à tous")
+        d.traiter(_son(1.0, niveau=0))    # silence : le segment est confirme
+        self.assertEqual(recu[-1], "bonjour à tous")
+        d.arreter()
+
+    def test_disponibilite_sans_dependance(self):
+        import voix
+        with mock.patch("voix.importlib.util.find_spec", return_value=None):
+            ok, message = voix.disponibilite()
+        self.assertFalse(ok)
+        self.assertIn("requirements-voix.txt", message)
+        with mock.patch("voix.DOSSIER_MODELE", Path(tempfile.gettempdir()) / "absent_sigma_voix"):
+            with mock.patch("voix.importlib.util.find_spec", return_value=object()):
+                ok, message = voix.disponibilite()
+        self.assertFalse(ok)
+        self.assertIn("installer_voix.py", message)
+
+    def test_lecture_windows_hors_ligne(self):
+        import voix
+
+        class _Flux:
+            def __init__(self):
+                self.pret = False
+
+        class _Entree:
+            def __init__(self):
+                self.ecrit = b""
+
+            def write(self, donnees):
+                self.ecrit += donnees
+
+            def close(self):
+                pass
+
+        class _Proces:
+            def __init__(self):
+                self.stdin = _Entree()
+                self.termine = 0
+
+            def poll(self):
+                return 0 if self.termine else None
+
+            def terminate(self):
+                self.termine += 1
+
+        proc = _Proces()
+        with mock.patch.object(voix, "lecture_disponible", return_value=(True, "")), \
+                mock.patch.object(voix, "_piper_pret", return_value=False), \
+                mock.patch.object(voix.subprocess, "Popen", return_value=proc):
+            self.assertTrue(voix.lire("bonjour"))
+            self.assertTrue(voix.lecture_en_cours())
+            voix.arreter_lecture()
+        self.assertEqual(proc.termine, 1)
+        self.assertFalse(voix.lecture_en_cours())
+        with mock.patch.object(voix.sys, "platform", "linux"):
+            ok, message = voix.lecture_disponible()
+            self.assertFalse(ok)
+            self.assertIn("Windows", message)
+
+
+class TestVoixDansLaBarre(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        from tests_assistant import charger_sigma_module
+        cls.app = QApplication.instance() or QApplication([])
+        cls.sigma_mod = charger_sigma_module()
+
+    def tearDown(self):
+        langue.choisir("fr")
+
+    def _fen(self, tmp, valeurs=None, textes=("bonjour",)):
+        import voix
+        from tests_assistant import _Isole
+        fen, _ini = _Isole.fenetre(self.sigma_mod, tmp, valeurs)
+        fen.appels = []
+        fen._demarrer_execution = (
+            lambda msgs, c, h, utiliser_cloud=False: fen.appels.append((utiliser_cloud, msgs)))
+        source = _SourceFactice()
+        file_textes = list(textes)
+
+        def transcrire(_donnees, _langue="fr"):
+            return file_textes.pop(0) if file_textes else ""
+
+        fen.voix = voix.Dictee(fen, source=source, transcribe=transcrire)
+        fen.voix.provisoire.connect(fen._dictee_provisoire)
+        fen.voix.confirme.connect(fen._dictee_confirme)
+        fen.voix.erreur.connect(fen._dictee_erreur)
+        return fen, source
+
+    def test_texte_insere_sans_envoi_et_partie_tapee_conservee(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, source = self._fen(tmp)
+            try:
+                fen.show()
+                fen.champ.setText("note : ")
+                fen.basculer_dictee()
+                self.assertTrue(fen.voix.ecoute)
+                self.assertEqual(source.departs, 1)
+                source.appareil.pret = _son(1.0)
+                fen.voix.traiter(source.appareil.readAll())
+                self.assertEqual(fen.champ.text(), "note : bonjour")
+                self.assertEqual(fen.appels, [])
+            finally:
+                fen.close()
+
+    def test_envoi_arrete_le_micro_puis_envoie_une_fois(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, source = self._fen(tmp)
+            try:
+                fen.show()
+                fen.basculer_dictee()
+                source.appareil.pret = _son(1.0)
+                fen.voix.traiter(source.appareil.readAll())
+                self.assertEqual(fen.champ.text(), "bonjour")
+                fen.envoyer()
+                self.assertFalse(fen.voix.ecoute)
+                self.assertGreaterEqual(source.arrets, 1)
+                self.assertEqual(len(fen.appels), 1)
+                self.assertIn("bonjour", fen.appels[0][1][-1]["content"])
+            finally:
+                fen.close()
+
+    def test_micro_libere_au_masquage_et_a_la_fermeture(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, source = self._fen(tmp)
+            try:
+                fen.show()
+                fen.basculer_dictee()
+                self.assertEqual(source.departs, 1)
+                fen.hide()
+                self.assertFalse(fen.voix.ecoute)
+                self.assertEqual(source.arrets, 1)
+                fen.show()
+                fen.basculer_dictee()
+                self.assertEqual(source.departs, 2)
+                fen.close()
+                self.assertEqual(source.arrets, 2)
+            finally:
+                fen.close()
+
+    def test_reglage_desactive_la_dictee(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _source = self._fen(tmp, {"voix_dictee": False})
+            try:
+                fen.show()
+                self.app.processEvents()
+                self.assertFalse(fen.dictee_active)
+                self.assertFalse(fen.b_micro.isVisible())
+                fen.basculer_dictee()
+                self.assertFalse(fen.voix.ecoute)
+                fen.reglages.setValue("voix_dictee", True)
+                fen.maj_voix()
+                self.assertTrue(fen.dictee_active)
+                self.assertTrue(fen.b_micro.isVisible())
+            finally:
+                fen.close()
+
+    def test_dictee_locale_sans_reseau(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, source = self._fen(tmp)
+            try:
+                fen.show()
+                with mock.patch("socket.create_connection", side_effect=AssertionError("réseau")), \
+                        mock.patch("urllib.request.urlopen", side_effect=AssertionError("réseau")):
+                    fen.basculer_dictee()
+                    source.appareil.pret = _son(1.0)
+                    fen.voix.traiter(source.appareil.readAll())
+                self.assertEqual(fen.champ.text(), "bonjour")
+            finally:
+                fen.close()
+
+    def test_bouton_lire(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _source = self._fen(tmp)
+            try:
+                fen.recu = "Bonjour"
+                fen.ouvert = True
+                fen.placer()
+                appels = []
+                with mock.patch("voix.lecture_disponible", return_value=(True, "")), \
+                        mock.patch("voix.lire", side_effect=lambda t: appels.append(t) or True), \
+                        mock.patch("voix.arreter_lecture"), \
+                        mock.patch("voix.lecture_en_cours", return_value=False):
+                    fen.basculer_lecture()
+                    self.assertTrue(fen.lecture_active)
+                    self.assertEqual(appels, ["Bonjour"])
+                    self.assertEqual(fen.b_lire.icone, "stop")
+                    fen.arreter_lecture()
+                self.assertFalse(fen.lecture_active)
+                self.assertEqual(fen.b_lire.icone, "lire")
+            finally:
+                fen.close()
+
+    def test_page_voix_des_reglages(self):
+        import fenetre_dialogue as fd
+        from tests_assistant import _Isole
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ini = _Isole.fenetre(self.sigma_mod, tmp)
+            dlg = fd.DialogueReglages(fen)
+            try:
+                self.assertEqual(dlg.onglets.tabText(5), "Voix")
+                self.assertTrue(dlg.case_dictee.isChecked())
+                self.assertFalse(dlg.case_lecture.isChecked())
+                dlg.case_dictee.setChecked(False)
+                self.assertEqual(str(fen.reglages.value("voix_dictee")).lower(), "false")
+                self.assertFalse(fen.dictee_active)
+            finally:
+                dlg.close()
+                fen.close()
+
+
+def _empreinte_dossier(dossier):
+    """Liste (chemin, contenu) sous `dossier` : prouve que rien n'a change."""
+    dossier = Path(dossier)
+    return sorted(
+        (p.relative_to(dossier).as_posix(), p.read_bytes() if p.is_file() else None)
+        for p in dossier.rglob("*")
+        if not any(part in (".sauvegarde", ".maj_staging") for part in p.parts))
+
+
+class TestAttaquesMiseAJour(unittest.TestCase):
+    """Chaque attaque doit etre refusee, et rien ne doit etre ecrit ni execute."""
+
+    def setUp(self):
+        import mise_a_jour
+        self.mj = mise_a_jour
+        self.tmp = Path(tempfile.mkdtemp())
+        self.prog = self.tmp / "bin"
+        self.prog.mkdir()
+        (self.prog / "sigma.pyw").write_text("# ancien", encoding="utf-8")
+        (self.prog / "config.py").write_text("VERSION = '0.0.4'\n", encoding="utf-8")
+        self.avant = _empreinte_dossier(self.prog)
+
+    def _zip(self, fichiers, symlinks=()):
+        tampon = io.BytesIO()
+        with zipfile.ZipFile(tampon, "w") as z:
+            for nom, contenu in fichiers.items():
+                z.writestr(nom, contenu)
+            for nom, cible in symlinks:
+                info = zipfile.ZipInfo(nom)
+                info.external_attr = (0o120777 << 16)
+                z.writestr(info, cible)
+        return tampon.getvalue()
+
+    def _refuse(self, octets, motif=""):
+        sauvegarde = self.prog / ".sauvegarde" / "20260101-000000"
+        with self.assertRaises(self.mj.ErreurMiseAJour) as ctx:
+            self.mj.appliquer(octets, self.prog, sauvegarde)
+        self.assertIn(motif.lower(), str(ctx.exception).lower())
+        self.assertEqual(_empreinte_dossier(self.prog), self.avant)
+
+    def test_zip_slip_et_chemins_dangereux(self):
+        self._refuse(self._zip({"sigma.pyw": "# neuf", "../evil.txt": "x"}), "nom interdit")
+        self.assertFalse((self.tmp / "evil.txt").exists())
+        self._refuse(self._zip({"sigma.pyw": "# neuf", "/absolu.txt": "x"}), "absolu")
+        self._refuse(self._zip({"sigma.pyw": "# neuf", "C:/evil.txt": "x"}), "absolu")
+        self._refuse(self._zip({"sigma.pyw": "# neuf"}, symlinks=[("lien", "/etc/passwd")]),
+                     "lien symbolique")
+
+    def test_sigma_pyw_absent_refuse(self):
+        self._refuse(self._zip({"config.py": "VERSION = '9.9.9'\n"}), "sigma.pyw")
+
+    def test_fichiers_proteges_et_trop_gros_ignores(self):
+        (self.prog / ".env").write_text("CLE=secret", encoding="utf-8")
+        for dossier, nom in (("skills", "skill.md"), ("modele_pii", "modele.onnx"),
+                             ("modeles", "modele.gguf"), ("llama", "llama-server.exe"),
+                             ("Memoire", "note.md")):
+            (self.prog / dossier).mkdir()
+            (self.prog / dossier / nom).write_text("local", encoding="utf-8")
+        (self.prog / "gros.py").write_bytes(b"x" * (self.mj.LIMITE_FICHIER + 1))
+        (self.prog / "binaire.exe").write_bytes(b"MZ")
+        avant = {k: v for k, v in _empreinte_dossier(self.prog)}
+        octets = self._zip({
+            "sigma.pyw": "# neuf",
+            ".env": "CLE=vole",
+            "cle.pem": "cle",
+            "Memoire/note.md": "ecrase",
+            "skills/skill.md": "ecrase",
+            "modele_pii/modele.onnx": "ecrase",
+            "modeles/modele.gguf": "ecrase",
+            "llama/llama-server.exe": "ecrase",
+            "gros.py": b"x" * (self.mj.LIMITE_FICHIER + 1),
+            "binaire.exe": "MZ",
+            "nouveau.py": "x",
+        })
+        resultat = self.mj.appliquer(octets, self.prog, self.prog / ".sauvegarde" / "20260101-000000")
+        self.assertEqual(resultat["fichiers"], 2)   # sigma.pyw et nouveau.py seulement
+        apres = dict(_empreinte_dossier(self.prog))
+        self.assertEqual(apres["sigma.pyw"], b"# neuf")
+        for cle in (".env", "Memoire/note.md", "skills/skill.md", "modele_pii/modele.onnx",
+                    "modeles/modele.gguf", "llama/llama-server.exe", "gros.py",
+                    "binaire.exe"):
+            self.assertEqual(apres[cle], avant[cle], cle)
+        self.assertNotIn("cle.pem", apres)
+
+    def test_signature_absente_mauvaise_et_valide(self):
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        privee = Ed25519PrivateKey.generate()
+        pub = base64.b64encode(privee.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw)).decode()
+        octets = b"archive"
+        sig = base64.b64encode(privee.sign(octets)).decode()
+        self.mj.verifier_signature(octets, sig, cle=pub)
+        with self.assertRaises(self.mj.ErreurMiseAJour):
+            self.mj.verifier_signature(octets, base64.b64encode(b"x" * 64).decode(), cle=pub)
+        with self.assertRaises(self.mj.ErreurMiseAJour):
+            self.mj.verifier_signature(octets, "")
+        # installer() refuse avant tout telechargement
+        appel = mock.Mock()
+        with self.assertRaises(self.mj.ErreurMiseAJour):
+            self.mj.installer({"zip": "https://github.com/a/b"}, self.prog, appel)
+        appel.assert_not_called()
+        with self.assertRaises(self.mj.ErreurMiseAJour):
+            self.mj.installer({"zip": "https://github.com/a/b", "sha256": "0" * 64},
+                              self.prog, appel)
+        appel.assert_not_called()
+
+    def test_sha256(self):
+        import hashlib
+        octets = b"archive"
+        self.mj.verifier_empreinte(octets, hashlib.sha256(octets).hexdigest())
+        with self.assertRaises(self.mj.ErreurMiseAJour):
+            self.mj.verifier_empreinte(octets, "0" * 64)
+        with self.assertRaises(self.mj.ErreurMiseAJour):
+            self.mj.verifier_empreinte(octets, "")
+
+    def test_redirection_hors_github_refusee(self):
+        import urllib.request
+        self.assertTrue(self.mj.hote_autorise("https://github.com/a/b"))
+        self.assertTrue(self.mj.hote_autorise("https://codeload.github.com/a/b"))
+        self.assertFalse(self.mj.hote_autorise("http://github.com/a/b"))
+        self.assertFalse(self.mj.hote_autorise("https://evil.example/a"))
+        req = urllib.request.Request("https://github.com/seed")
+        with self.assertRaises(self.mj.ErreurMiseAJour):
+            self.mj._Redirection().redirect_request(
+                req, None, 302, "Found", {}, "https://evil.example/x")
+        with self.assertRaises(self.mj.ErreurMiseAJour):
+            self.mj.telecharger("https://evil.example/x")
+
+    def test_archive_trop_volumineuse(self):
+        classe = type("_Reponse", (), {})
+
+        class _TropGrande:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def geturl(self):
+                return "https://github.com/a/b"
+
+            def read(self, n):
+                return b"x" * min(n, limite + 1)
+
+        limite = self.mj.LIMITE_ARCHIVE
+        with mock.patch.object(self.mj, "_ouvrir", return_value=_TropGrande()):
+            with self.assertRaises(self.mj.ErreurMiseAJour) as ctx:
+                self.mj.telecharger("https://github.com/a/b")
+        self.assertIn("trop volumineuse", str(ctx.exception).lower())
+
+
+class TestAttaquesFiltreEtPolitiques(unittest.TestCase):
+    def test_contournements_supplementaires_restent_locaux(self):
+        import filtre_sensible
+        for texte in ("ma carte 4970\u2009 1234\u2009 5678\u2009 9012",
+                      "ma carte 4970\u00a0 1234 5678 9012",
+                      "ma carte 4970\u30001234\u2009 5678 9012",
+                      "ma carte 4970  1234  5678  9012"):
+            self.assertTrue(filtre_sensible.detecter(texte)[0], repr(texte))
+
+    def test_mcp_sans_accord_ou_outil_non_autorise(self):
+        import mcp
+        with self.assertRaises(mcp.ErreurMcp) as ctx:
+            mcp.appeler_outil("serveur", "outil")
+        self.assertIn("accord", str(ctx.exception))
+        serveurs = {"s": {"commande": "python", "outils": ["autorise"]}}
+        with self.assertRaises(mcp.ErreurMcp) as ctx:
+            mcp.appeler_outil("s", "autre", serveurs=serveurs, consentement=True)
+        self.assertIn("non autorisé", str(ctx.exception))
+
+    def test_politique_entreprise(self):
+        import entreprise
+        import en_ligne
+        e = entreprise.valider({"version": 1, "en_ligne": False, "mode": "standard",
+                                "mcp": {"outils": ["s/outil"], "hotes": ["mcp.example"]}})
+        self.assertEqual(e.etat, "ok")
+        ok, raison = e.mcp_autorise("s", "autre")
+        self.assertFalse(ok)
+        self.assertIn("entreprise", raison)
+        ok, raison = e.mcp_autorise("s", "outil", hote="evil.example")
+        self.assertFalse(ok)
+        self.assertTrue(e.mcp_autorise("s", "outil", hote="mcp.example")[0])
+        voie, _raison = en_ligne.decider("Explique la relativité générale en détail " * 4,
+                                         mode="toujours", entreprise_interdit=True)
+        self.assertEqual(voie, "local")
+        self.assertIn("entreprise", entreprise.valider({"version": 1, "mode": "inconnu"}).message.lower())
+
+    def test_sans_reseau_coupe_le_reseau_externe(self):
+        import reseau
+        import urllib.request
+        reseau.couper()
+        try:
+            with self.assertRaises(reseau.ErreurReseauCoupe):
+                urllib.request.urlopen("https://example.com/", timeout=1)
+            self.assertEqual(os.environ.get(reseau.VARIABLE), "1")
+        finally:
+            reseau.rouvrir()
+
+
+class TestDesignMaquettes(unittest.TestCase):
+    """Panneau de menu en cartes, jauge du quota, interrupteurs, titres de pages."""
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        from tests_assistant import charger_sigma_module
+        cls.app = QApplication.instance() or QApplication([])
+        cls.sigma_mod = charger_sigma_module()
+
+    def tearDown(self):
+        langue.choisir("fr")
+
+    def _fen(self, tmp, valeurs=None):
+        from tests_assistant import _Isole
+        return _Isole.fenetre(self.sigma_mod, tmp, valeurs)[0]
+
+    def test_panneau_menu_reprend_les_actions_du_menu(self):
+        import modes
+        from PySide6.QtWidgets import QPushButton
+        from fenetre_menu import PanneauMenu
+        attendus = {
+            "fr": ["Nouvelle discussion", "Exporter", "Aide ?", "Accueil guidé",
+                   "Joindre un document", "Capturer l'écran", "Réglages…", "Quitter",
+                   "Quota", "Modèle local", "Recherche web"],
+            "en": ["New chat", "Export", "Help?", "Guided welcome", "Attach a document",
+                   "Capture the screen", "Settings…", "Quit"],
+        }
+        for code in ("fr", "en"):
+            with tempfile.TemporaryDirectory() as tmp:
+                fen = self._fen(tmp)
+                try:
+                    langue.choisir(code)
+                    fen.menu_actif = PanneauMenu(fen, fen.menu())
+                    p = fen.menu_actif
+                    p.show()
+                    self.app.processEvents()
+                    boutons = p.findChildren(QPushButton)
+                    textes = " | ".join(b.text() for b in boutons)
+                    for attendu in attendus[code]:
+                        self.assertIn(attendu, textes, (code, attendu, textes))
+                    self.assertEqual(len(p.segments_mode), len(modes.MODES))
+                    self.assertTrue(p.interrupteurs)
+                    for bouton in boutons:
+                        self.assertTrue(bouton.accessibleName().strip() or bouton.objectName())
+                    self.assertEqual(sum(b.isChecked() for b in p.segments_mode), 1)
+                    p.close()
+                finally:
+                    fen.close()
+        self.assertIn("PanneauMenu", (_ICI / "fenetre_reglages.py").read_text(encoding="utf-8"))
+
+    def test_jauge_du_quota(self):
+        import fenetre_dialogue as fd
+        import routeur_nim
+        import time
+        from widgets_ui import Jauge
+        with tempfile.TemporaryDirectory() as tmp:
+            fen = self._fen(tmp)
+            try:
+                fen.quota_nim.reserver_appel()
+                with mock.patch.object(routeur_nim, "tester_disponibilite_nim",
+                                       return_value=(True, "API NVIDIA joignable et clé validée")):
+                    d = fd.DialogueStatut(fen)
+                    d.show()
+                    limite = time.time() + 3
+                    while time.time() < limite and d.pastille.text() == "Vérification…":
+                        self.app.processEvents()
+                        time.sleep(0.02)
+                    for _ in range(10):
+                        self.app.processEvents()
+                        time.sleep(0.01)
+                    self.assertIsInstance(d.barre_minute, Jauge)
+                    self.assertEqual(d.valeur_minute.text(), "39 / 40")
+                    self.assertTrue(d.barre_minute.isVisible())
+                    self.assertGreater(d.barre_minute.part, 0.9)
+                    self.assertFalse(d.barre_jour.isVisible())
+                    self.assertIn("illimité", d.sous_jour.text())
+                    self.assertFalse(d.alerte.isVisible())
+                    d.close()
+            finally:
+                fen.close()
+
+    def test_interrupteur_se_bascule(self):
+        from widgets_ui import Interrupteur
+        i = Interrupteur()
+        recu = []
+        i.toggled.connect(recu.append)
+        self.assertEqual((i.sizeHint().width(), i.sizeHint().height()), (44, 26))
+        i.setChecked(True)
+        self.assertEqual(recu, [True])
+        self.assertFalse(i.grab().toImage().isNull())
+
+
+class TestGardeCI(unittest.TestCase):
+    def test_tout_compile_et_tests_v005_charges(self):
+        import pathlib
+        import py_compile
+        for p in list(_ICI.glob("*.py")) + [_ICI / "sigma.pyw"]:
+            py_compile.compile(str(p), doraise=True)
+        texte = (_ICI / "tests_assistant.py").read_text(encoding="utf-8")
+        self.assertIn("from tests_v005 import", texte)
+
+    def test_version_et_documents_a_jour(self):
+        import config
+        self.assertEqual(config.VERSION, "0.0.5")
+        self.assertIn("v0.0.5", (_ICI / "assets" / "badges" / "version.svg").read_text(encoding="utf-8"))
+        self.assertIn("Sigma-Setup-0.0.5.exe", (_ICI / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## [0.0.5]", (_ICI / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn("0.0.5", (_ICI / "ROADMAP.md").read_text(encoding="utf-8"))
+        self.assertIn("Local voice", (_ICI / "SECURITY.md").read_text(encoding="utf-8"))
+
+    def test_dependance_voix_optionnelle(self):
+        texte = (_ICI / "requirements-voix.txt").read_text(encoding="utf-8").lower()
+        self.assertIn("faster-whisper", texte)
+        self.assertTrue((_ICI / "installer_voix.py").exists())
+        self.assertTrue((_ICI / "voix.py").exists())
+
+    def test_installateur_web_remplace_inno(self):
+        html = (_ICI / "assets" / "installateur.html").read_text(encoding="utf-8")
+        for attendu in ("btnReduire", "btnFermer", "setDownloadProgress",
+                        "setDownloadError", "Téléchargement terminé"):
+            self.assertIn(attendu, html)
+        script = (_ICI / "build_setup.ps1").read_text(encoding="utf-8")
+        self.assertIn("PyInstaller", script)
+        self.assertIn("installateur_web.py", script)
+        self.assertNotIn("ISCC", script)
+        self.assertNotIn("Inno Setup 6", script)
+        self.assertTrue((_ICI / "installateur_web.py").exists())
+        self.assertFalse((_ICI / "setup_sigma.iss").exists())
+
+    def test_captures_v005_presentes(self):
+        for nom in ("bar-v005.png", "answer-v005.png", "settings-v005.png", "shortcuts-v005.png"):
+            chemin = _ICI / "screenshots" / nom
+            self.assertTrue(chemin.exists(), nom)
+            self.assertGreater(chemin.stat().st_size, 1000, nom)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

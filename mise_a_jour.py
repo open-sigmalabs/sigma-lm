@@ -37,7 +37,9 @@ LIMITE_FICHIER = 8 * 1024 * 1024
 EXTENSIONS = {".py", ".pyw", ".md", ".txt", ".tsv", ".bat", ".cmd", ".yml", ".yaml",
               ".ttf", ".png", ".ico", ".js", ".css", ".json", ""}
 PROTEGES = {"memoire", ".git", ".venv", "venv", "__pycache__",
-            ".sauvegarde", ".maj_staging"}
+            ".sauvegarde", ".maj_staging",
+            # donnees locales de l'utilisateur : une mise a jour n'y touche jamais (0.0.5)
+            "skills", "modele_pii", "modeles", "llama"}
 SUFFIXES_PROTEGES = (".db", ".sqlite", ".sqlite3", ".pem", ".key")
 RESERVES = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)),
             *(f"lpt{i}" for i in range(1, 10))}

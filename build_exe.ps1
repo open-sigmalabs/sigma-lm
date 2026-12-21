@@ -18,12 +18,16 @@
 .PARAMETER SkipInstall
     Do not run pip install pyinstaller; use the installed version.
 
+.PARAMETER SkipSign
+    Do not sign Sigma.exe.
+
 .EXAMPLE
     .\build_exe.ps1
 #>
 [CmdletBinding()]
 param(
-    [switch]$SkipInstall
+    [switch]$SkipInstall,
+    [switch]$SkipSign
 )
 
 Set-StrictMode -Version Latest
@@ -70,7 +74,6 @@ try {
         '--add-data', ((Join-Path $root 'logo.png') + ';.'),
         '--add-data', ((Join-Path $root 'logo.ico') + ';.'),
         '--add-data', ((Join-Path $root 'logo_barre.png') + ';.'),
-        '--add-data', ((Join-Path $root 'fonts') + ';fonts'),
         '--add-data', ((Join-Path $root 'assets') + ';assets'),
         '--add-data', ((Join-Path $root 'mcp.exemple.json') + ';.'),
         '--add-data', ((Join-Path $root 'entreprise.exemple.json') + ';.'),
@@ -90,8 +93,28 @@ try {
     if (-not (Test-Path -LiteralPath $exe)) {
         throw 'dist\Sigma.exe was not created.'
     }
+
+    if (-not $SkipSign) {
+        $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert |
+            Where-Object { $_.Subject -like 'CN=Sigma*' -and $_.HasPrivateKey } |
+            Sort-Object NotAfter -Descending |
+            Select-Object -First 1
+        if ($cert) {
+            Write-Host 'Signing Sigma.exe (Authenticode SHA-256)...' -ForegroundColor Cyan
+            $sig = Set-AuthenticodeSignature -FilePath $exe -Certificate $cert -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com'
+            if ($sig.Status -notin @('Valid', 'UnknownError')) {
+                throw "Sigma.exe signature failed: $($sig.Status) $($sig.StatusMessage)"
+            }
+            Write-Host "Signature: $($sig.Status)"
+        } else {
+            Write-Host 'Warning: no CN=Sigma code-signing certificate found; Sigma.exe not signed.' -ForegroundColor Yellow
+        }
+    }
+
+    $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
     $size = [Math]::Round((Get-Item -LiteralPath $exe).Length / 1MB, 1)
     Write-Host "Built: $exe ($size MB)" -ForegroundColor Green
+    Write-Host "SHA256: $hash"
 } finally {
     Pop-Location
 }

@@ -1,0 +1,4 @@
+# Optionnel (0.0.5) : dictee locale et lecture a voix haute.
+# Le module audio vient de PySide6 (QtMultimedia), deja dans requirements.txt.
+faster-whisper>=1.1
+piper-tts>=1.9

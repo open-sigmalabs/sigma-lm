@@ -76,7 +76,8 @@ def normaliser(texte: str) -> str:
     norm = "".join(ch for ch in norm if unicodedata.category(ch) not in ("Cf", "Cs", "Co")
                    or ch in "\n\t")
     norm = norm.replace("\u00ad", "").replace("\u200b", "").replace("\ufeff", "")
-    return norm.translate(_SOSIES)
+    norm = norm.translate(_SOSIES)
+    return re.sub(r"[ 	]{2,}", " ", norm)   # espaces doubles (ex. fine + normale) : un seul
 
 _MOTS_PRIVES: tuple[str, ...] = ()
 

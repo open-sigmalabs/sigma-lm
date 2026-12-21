@@ -67,7 +67,7 @@ def decider(question: str, mode: str = "auto", cle: bool = True,
         if sensible:
             return "local", f"Données personnelles ({pourquoi}) · reste en local"
     if est_simple(question):
-        return "local", "Local · question simple"
+        return "local", "Local"
     if not cle:
         return "local", "NVIDIA non configuré · mode standard"
     if cle_refusee:

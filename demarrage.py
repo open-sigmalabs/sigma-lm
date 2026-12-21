@@ -46,7 +46,7 @@ RAYON = 36
 from chemins import DOSSIER_RESSOURCES
 
 DOSSIER = DOSSIER_RESSOURCES
-POLICE = "Google Sans"
+POLICE = "Segoe UI"
 
 
 @dataclass

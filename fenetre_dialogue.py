@@ -6,7 +6,15 @@ import sys
 import threading
 
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QFont,
+    QLinearGradient,
+    QPainter,
+    QPen,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -24,6 +32,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
     QSpinBox,
     QStackedWidget,
     QTabWidget,
@@ -52,6 +61,7 @@ from en_ligne import LIBELLES as LIBELLES_EN_LIGNE, MODES
 from interface import BORD, DOSSIER, FOND_PAGE, MARGE, RAYON
 import theme
 from theme import c
+from widgets_ui import Jauge
 
 # Jetons de style (clair -> sombre par c()) : fond de page #f8f9fb, surfaces blanches,
 # texte gris fonce, un seul accent bleu doux (#3a6fd8). Bouton plein = action principale ;
@@ -73,6 +83,10 @@ _BOUTONS = (
     "QPushButton#texte:hover { background: #e4ecfb; }"
 )
 
+# coche de la case : blanche en theme clair, couleur de fond en theme sombre (bleu clair dessous)
+_FICHIER_COCHE = icones.fichier_coche("#17181a" if theme.SOMBRE else "#ffffff")
+_COCHE = f"image: url({_FICHIER_COCHE}); " if _FICHIER_COCHE else ""
+
 _CHAMPS = (
     "QLineEdit, QPlainTextEdit, QListWidget, QComboBox { background: #ffffff; "
     "color: #1f1f1f; border: 1px solid #d5d9de; border-radius: 12px; padding: 6px 10px; "
@@ -86,6 +100,16 @@ _CHAMPS = (
     "border: 1px solid #e3e6ea; outline: 0; }"
     "QCheckBox { color: #1f1f1f; font-size: 13px; spacing: 8px; }"
     "QCheckBox:focus { color: #1f4fb4; }"
+    "QCheckBox:disabled { color: #a8adb4; }"
+    "QCheckBox::indicator { width: 16px; height: 16px; border: 1.5px solid #686b6e; "
+    "border-radius: 5px; background: #ffffff; }"
+    "QCheckBox::indicator:hover { border-color: #3a6fd8; background: #e4ecfb; }"
+    "QCheckBox::indicator:focus { border: 2px solid #3a6fd8; }"
+    "QCheckBox::indicator:disabled { border-color: #a8adb4; background: #f8f9fb; }"
+    "QCheckBox::indicator:checked { background: #3a6fd8; border-color: #3a6fd8; "
+    + _COCHE + "}"
+    "QCheckBox::indicator:checked:hover { background: #2f5fc0; border-color: #2f5fc0; }"
+    "QCheckBox::indicator:checked:disabled { background: #a9bfe9; border-color: #a9bfe9; }"
 )
 
 _STYLE = c(
@@ -135,6 +159,8 @@ _STYLE_REGLAGES = _STYLE_MCP + c(
     "QListWidget#barre_laterale::item:selected { background: #e4ecfb; color: #1f4fb4; "
     "font-weight: 600; }"
     "QListWidget#barre_laterale::item:selected:!active { background: #e4ecfb; color: #1f4fb4; }"
+    "QLabel#page_titre { font-size: 18px; font-weight: 600; color: #1f1f1f; }"
+    "QLabel#page_desc { font-size: 13px; color: #686b6e; }"
 )
 
 _STYLE_AIDE = _STYLE_REGLAGES + c(
@@ -152,31 +178,57 @@ _STYLE_CLE = _STYLE_REGLAGES + c(
 )
 
 _STYLE_STATUT = _STYLE_REGLAGES + c(
-    # cartes blanches, bordure fine : legere elevation sans ombre portee
+    # cartes au fond legerement plus clair que la page, bordure fine
     "QFrame#carte { background: #ffffff; border: 1px solid #e3e6ea; border-radius: 16px; }"
-    "QLabel#carte_titre { color: #444746; font-size: 12px; font-weight: 600; }"
-    "QLabel#grand { font-size: 28px; font-weight: 600; color: #1f1f1f; }"
+    "QLabel#section { color: #686b6e; font-size: 12px; }"
+    "QLabel#carte_titre { color: #444746; font-size: 12px; }"
+    "QLabel#grand { font-size: 30px; font-weight: 600; color: #1f1f1f; }"
     "QLabel#sous { color: #686b6e; font-size: 12px; }"
+    "QLabel#modele_nom { color: #1f1f1f; font-size: 13px; font-weight: 600; }"
+    "QLabel#modele_id { color: #686b6e; font-size: 10px; }"
+    "QLabel#texte_acces { color: #1f1f1f; font-size: 13px; font-weight: 600; }"
+    "QLabel#pastille_info { color: #444746; background: #f0f2f5; border: 1px solid #e3e6ea; "
+    "border-radius: 11px; padding: 4px 10px; font-size: 12px; }"
     "QLabel#pastille_ok { color: #146c2e; background: #e6f4ea; border-radius: 11px; "
-    "padding: 5px 12px; font-size: 12px; font-weight: 600; }"
+    "padding: 4px 10px; font-size: 12px; font-weight: 600; }"
     "QLabel#pastille_ko { color: #b3261e; background: #fce8e6; border-radius: 11px; "
-    "padding: 5px 12px; font-size: 12px; font-weight: 600; }"
+    "padding: 4px 10px; font-size: 12px; font-weight: 600; }"
     "QLabel#pastille_attente { color: #8a5a00; background: #fef3d9; border-radius: 11px; "
-    "padding: 5px 12px; font-size: 12px; font-weight: 600; }"
+    "padding: 4px 10px; font-size: 12px; font-weight: 600; }"
+    "QLabel#acces_ok { color: #146c2e; font-size: 14px; font-weight: 700; }"
+    "QLabel#acces_ko { color: #b3261e; font-size: 14px; font-weight: 700; }"
+    "QLabel#acces_attente { color: #8a5a00; font-size: 14px; font-weight: 700; }"
     "QLabel#alerte { color: #b3261e; background: #fce8e6; border-radius: 12px; "
     "padding: 10px 12px; font-size: 13px; }"
-    "QProgressBar { background: #e3e6ea; border: none; border-radius: 5px; "
-    "min-height: 10px; max-height: 10px; }"
-    "QProgressBar::chunk { background: #3a6fd8; border-radius: 5px; }"
+    "QFrame#filet { background: #e3e6ea; border: none; }"
+    "QProgressBar { background: #e3e6ea; border: none; border-radius: 3px; "
+    "min-height: 5px; max-height: 5px; }"
+    "QProgressBar::chunk { background: #3a6fd8; border-radius: 3px; }"
     "QProgressBar#moyen::chunk { background: #f9ab00; }"
     "QProgressBar#bas::chunk { background: #d93025; }"
 )
 
 
-def _onglet(layout):
+def _onglet(layout, titre="", description=""):
+    """Page de reglages : un titre et une phrase d'aide au-dessus du contenu."""
     page = QWidget()
     page.setObjectName("page")
-    layout.setContentsMargins(4, 12, 4, 4)
+    layout.setContentsMargins(4, 4, 4, 4)
+    if titre:
+        entete = QVBoxLayout()
+        entete.setSpacing(2)
+        t = QLabel(titre)
+        t.setObjectName("page_titre")
+        entete.addWidget(t)
+        if description:
+            d = QLabel(description)
+            d.setObjectName("page_desc")
+            d.setWordWrap(True)
+            entete.addWidget(d)
+        layout.insertLayout(0, entete)
+        layout.insertSpacing(1, 6)
+    else:
+        layout.setContentsMargins(4, 12, 4, 4)
     page.setLayout(layout)
     return page
 
@@ -335,11 +387,22 @@ class DialogueReglages(_DialogueCarte):
         self._entete(racine, "Réglages")
         onglets = QTabWidget()
         self.onglets = onglets
-        onglets.addTab(_onglet(self._page_modele()), "Modèle et envoi")
-        onglets.addTab(_onglet(self._page_confidentialite()), "Confidentialité")
-        onglets.addTab(_onglet(self._page_systeme()), "Système")
-        onglets.addTab(_onglet(self._page_mcp()), "MCP")
-        onglets.addTab(_onglet(self._page_mode()), "Mode")
+        pages = (
+            (self._page_modele(), "Modèle et envoi",
+             "Configurez les modèles d'IA, le contexte et la recherche web."),
+            (self._page_confidentialite(), "Confidentialité",
+             "Ce qui reste sur cet ordinateur et ce qui peut partir en ligne."),
+            (self._page_systeme(), "Système",
+             "Langue, thème, démarrage et mises à jour."),
+            (self._page_mcp(), "MCP",
+             "Outils externes, appelés seulement après ton accord."),
+            (self._page_mode(), "Mode",
+             "Choisis la façon dont Sigma travaille."),
+            (self._page_voix(), "Voix",
+             "Dictée et lecture à voix haute, en local."),
+        )
+        for page, titre, description in pages:
+            onglets.addTab(_onglet(page, titre, description), titre)
         onglets.tabBar().hide()   # la navigation est la barre laterale (icones + texte)
         corps = QHBoxLayout()
         corps.setSpacing(14)
@@ -352,6 +415,23 @@ class DialogueReglages(_DialogueCarte):
         bouton.clicked.connect(self.accept)
         ligne.addWidget(bouton)
         racine.addLayout(ligne)
+        self._fixer_ordre_tabulation()
+
+    def _fixer_ordre_tabulation(self):
+        """Tab : la barre laterale, puis les champs de la page, puis retour a la barre."""
+        focus = []
+        for i in range(self.onglets.count()):
+            page = self.onglets.widget(i)
+            for widget in page.findChildren(QWidget):
+                if widget.focusPolicy() == Qt.NoFocus:
+                    continue
+                if widget.__class__.__name__ in (
+                        "QLineEdit", "QPlainTextEdit", "QComboBox", "QCheckBox",
+                        "QPushButton", "QListWidget", "QSpinBox"):
+                    focus.append(widget)
+        focus.insert(0, self.barre_laterale)
+        for a, b in zip(focus, focus[1:]):
+            self.setTabOrder(a, b)
 
     def _construire_barre_laterale(self):
         """Liste verticale : une icone et un texte par page, la page active est surlignee."""
@@ -451,7 +531,7 @@ class DialogueReglages(_DialogueCarte):
         page.addLayout(form)
 
         ligne = QHBoxLayout()
-        self.btn_statut = self._bouton("Quota et statut NVIDIA…", "secondaire")
+        self.btn_statut = self._bouton("Quota && statut NVIDIA…", "secondaire")
         self.btn_statut.clicked.connect(self._statut_nim)
         self.btn_diag = self._bouton("Diagnostics de démarrage", "secondaire")
         self.btn_diag.clicked.connect(self._diagnostics)
@@ -567,9 +647,43 @@ class DialogueReglages(_DialogueCarte):
         self.btn_verif.setToolTip("Même contrôle que « sigma --verif » : lecture seule.")
         self.btn_verif.clicked.connect(self._verifier_installation)
         page.addWidget(self.btn_verif, alignment=Qt.AlignLeft)
-        page.addWidget(QLabel(f"Version {VERSION} — dossier : {DOSSIER_APP}"))
+        page.addWidget(QLabel(f"Version {VERSION} {langue.t('— dossier :')} {DOSSIER_APP}"))
         page.addStretch(1)
         return page
+
+    def _page_voix(self):
+        """Dictee et lecture : tout reste sur la machine, aucun audio n'est ecrit sur le disque."""
+        import voix
+        page = QVBoxLayout()
+        note = QLabel("La voix reste sur cet ordinateur : aucun son n'est enregistré dans un "
+                      "fichier ni envoyé en ligne, même si le mode en ligne est actif.")
+        note.setWordWrap(True)
+        page.addWidget(note)
+        self.case_dictee = QCheckBox("Dictée vocale (micro, Ctrl+Maj+Espace)")
+        self.case_dictee.setChecked(
+            str(self.fen.reglages.value("voix_dictee", True)).lower() in ("true", "1"))
+        self.case_lecture = QCheckBox("Lecture à voix haute de la réponse (voix neuronale locale)")
+        self.case_lecture.setChecked(
+            str(self.fen.reglages.value("voix_lecture", False)).lower() in ("true", "1"))
+        for case, cle in ((self.case_dictee, "voix_dictee"), (self.case_lecture, "voix_lecture")):
+            case.toggled.connect(lambda actif, k=cle: self._regler_voix(k, actif))
+            page.addWidget(case)
+        ok, raison = voix.disponibilite()
+        lecture_ok, raison_lecture = voix.lecture_disponible()
+        self.etat_voix = QLabel("Dictée : prête." if ok else raison)
+        self.etat_voix.setWordWrap(True)
+        page.addWidget(self.etat_voix)
+        self.etat_lecture = QLabel("Lecture : prête." if lecture_ok else raison_lecture)
+        self.etat_lecture.setWordWrap(True)
+        page.addWidget(self.etat_lecture)
+        page.addStretch(1)
+        return page
+
+    def _regler_voix(self, cle, actif):
+        self.fen.reglages.setValue(cle, bool(actif))
+        self.fen.reglages.sync()
+        if hasattr(self.fen, "maj_voix"):
+            self.fen.maj_voix()
 
     def _changer_langue(self, _index=None):
         code = self.combo_langue.currentData()
@@ -777,7 +891,7 @@ class DialogueCle(_DialogueCarte):
 
 
 class DialogueStatut(_DialogueCarte):
-    """Quota et statut NVIDIA dans une carte moderne : pastille, jauges, modele."""
+    """Quota et statut NVIDIA : jauge de debit, compteur du jour, API et modeles."""
 
     def __init__(self, fen):
         super().__init__(fen)
@@ -785,42 +899,103 @@ class DialogueStatut(_DialogueCarte):
         self._etat = None
         self.setWindowTitle(f"Sigma {VERSION} — Quota et statut NVIDIA")
         self.setStyleSheet(_STYLE_STATUT)
-        self.resize(580, 478)
+        self.resize(760, 690)
         racine = QVBoxLayout(self)
-        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setContentsMargins(MARGE + 24, MARGE + 16, MARGE + 24, MARGE + 12)
         racine.setSpacing(12)
         self._entete(racine, "Quota et statut NVIDIA")
 
-        # Acces API
-        acces = QFrame()
-        acces.setObjectName("carte")
-        la = QVBoxLayout(acces)
-        la.setContentsMargins(16, 14, 16, 14)
-        la.setSpacing(6)
-        ligne = QHBoxLayout()
-        titre = QLabel("Accès API NVIDIA")
-        titre.setObjectName("carte_titre")
-        ligne.addWidget(titre)
-        ligne.addStretch(1)
+        # Corps : a gauche le debit par minute, a droite le jour et l'API
+        corps = QHBoxLayout()
+        corps.setSpacing(12)
+
+        # Debit par minute : jauge circulaire
+        carte_minute = QFrame()
+        carte_minute.setObjectName("carte")
+        gauche = QVBoxLayout(carte_minute)
+        gauche.setContentsMargins(18, 16, 18, 16)
+        gauche.setSpacing(8)
+        titre_minute = QLabel("Débit par minute")
+        titre_minute.setObjectName("carte_titre")
+        gauche.addWidget(titre_minute)
+        gauche.addStretch(1)
+        self.barre_minute = Jauge()
+        gauche.addWidget(self.barre_minute, 0, Qt.AlignHCenter)
+        gauche.addStretch(1)
+        self.dispo_minute = QLabel("—")
+        self.dispo_minute.setObjectName("pastille_info")
+        self.dispo_minute.setAlignment(Qt.AlignCenter)
+        gauche.addWidget(self.dispo_minute, 0, Qt.AlignHCenter)
+        self.valeur_minute = QLabel("—")
+        self.valeur_minute.hide()
+        self.sous_minute = QLabel("requêtes restantes")
+        self.sous_minute.hide()
+        corps.addWidget(carte_minute, 1)
+
+        # Colonne droite : aujourd'hui, puis API NVIDIA
+        droite = QVBoxLayout()
+        droite.setSpacing(12)
+
+        carte_jour = QFrame()
+        carte_jour.setObjectName("carte")
+        jour = QVBoxLayout(carte_jour)
+        jour.setContentsMargins(18, 16, 18, 16)
+        jour.setSpacing(6)
+        titre_jour = QLabel("Aujourd'hui (heure du Pacifique)")
+        titre_jour.setObjectName("carte_titre")
+        jour.addWidget(titre_jour)
+        self.valeur_jour = QLabel("—")
+        self.valeur_jour.setObjectName("grand")
+        jour.addWidget(self.valeur_jour)
+        self.texte_jour = QLabel("appels effectués")
+        self.texte_jour.setObjectName("sous")
+        jour.addWidget(self.texte_jour)
+        ligne_jour = QHBoxLayout()
+        ligne_jour.setSpacing(8)
+        self.sous_jour = QLabel("")
+        self.sous_jour.setObjectName("pastille_info")
+        self.sous_jour.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
+        ligne_jour.addWidget(self.sous_jour)
+        self.barre_jour = QProgressBar()
+        self.barre_jour.setTextVisible(False)
+        self.barre_jour.setRange(0, 100)
+        self.barre_jour.setValue(0)
+        ligne_jour.addWidget(self.barre_jour, 1)
+        jour.addLayout(ligne_jour)
+        droite.addWidget(carte_jour)
+
+        carte_api = QFrame()
+        carte_api.setObjectName("carte")
+        api = QVBoxLayout(carte_api)
+        api.setContentsMargins(18, 14, 18, 14)
+        api.setSpacing(8)
+        ligne_api = QHBoxLayout()
+        ligne_api.setSpacing(8)
+        titre_api = QLabel("API NVIDIA")
+        titre_api.setObjectName("carte_titre")
+        ligne_api.addWidget(titre_api)
+        ligne_api.addStretch(1)
         self.pastille = QLabel("Vérification…")
         self.pastille.setObjectName("pastille_attente")
-        ligne.addWidget(self.pastille)
-        la.addLayout(ligne)
+        ligne_api.addWidget(self.pastille)
+        api.addLayout(ligne_api)
+        statut = QHBoxLayout()
+        statut.setSpacing(8)
+        self.icone_acces = QLabel("•")
+        self.icone_acces.setObjectName("acces_attente")
+        statut.addWidget(self.icone_acces)
         self.texte_acces = QLabel("Test de la clé API et de l'accès NVIDIA en cours…")
+        self.texte_acces.setObjectName("texte_acces")
         self.texte_acces.setWordWrap(True)
-        la.addWidget(self.texte_acces)
-        racine.addWidget(acces)
-
-        # Jauges de quota
-        grille = QHBoxLayout()
-        grille.setSpacing(12)
-        carte_minute, self.valeur_minute, self.sous_minute, self.barre_minute = \
-            self._carte_quota("Débit par minute", "requêtes restantes")
-        carte_jour, self.valeur_jour, self.sous_jour, self.barre_jour = \
-            self._carte_quota("Aujourd'hui (heure du Pacifique)", "appels effectués")
-        grille.addWidget(carte_minute, 1)
-        grille.addWidget(carte_jour, 1)
-        racine.addLayout(grille)
+        statut.addWidget(self.texte_acces, 1)
+        api.addLayout(statut)
+        self.label_verif = QLabel("")
+        self.label_verif.setObjectName("sous")
+        api.addWidget(self.label_verif)
+        droite.addWidget(carte_api)
+        droite.addStretch(1)
+        corps.addLayout(droite, 1)
+        racine.addLayout(corps, 1)
 
         self.alerte = QLabel()
         self.alerte.setObjectName("alerte")
@@ -828,56 +1003,42 @@ class DialogueStatut(_DialogueCarte):
         self.alerte.hide()
         racine.addWidget(self.alerte)
 
-        # Modeles en ligne
-        modeles = QFrame()
-        modeles.setObjectName("carte")
-        lm = QVBoxLayout(modeles)
-        lm.setContentsMargins(16, 12, 16, 12)
-        lm.setSpacing(4)
+        # Modeles en ligne : trois petites cartes cote a cote
         titre_modeles = QLabel("Modèles en ligne")
-        titre_modeles.setObjectName("carte_titre")
-        lm.addWidget(titre_modeles)
+        titre_modeles.setObjectName("section")
+        racine.addWidget(titre_modeles)
+        rangee = QHBoxLayout()
+        rangee.setSpacing(12)
         for categorie in ("profond", "generaliste", "rapide"):
-            nom = routeur_nim.NOMS_COURTS.get(categorie, categorie)
-            identifiant = routeur_nim.modele_pour(categorie)
-            ligne_modele = QLabel(f"{nom}  ·  {identifiant}")
-            ligne_modele.setObjectName("sous")
-            ligne_modele.setWordWrap(True)
-            lm.addWidget(ligne_modele)
-        racine.addWidget(modeles)
-        racine.addStretch(1)
+            carte = QFrame()
+            carte.setObjectName("carte")
+            v = QVBoxLayout(carte)
+            v.setContentsMargins(14, 10, 14, 10)
+            v.setSpacing(2)
+            nom = QLabel(routeur_nim.NOMS_COURTS.get(categorie, categorie))
+            nom.setObjectName("modele_nom")
+            v.addWidget(nom)
+            identifiant = QLabel(routeur_nim.modele_pour(categorie))
+            identifiant.setObjectName("modele_id")
+            identifiant.setWordWrap(True)
+            v.addWidget(identifiant)
+            rangee.addWidget(carte, 1)
+        racine.addLayout(rangee)
 
+        # Pied : filet fin, Actualiser a gauche, Fermer a droite
+        filet = QFrame()
+        filet.setObjectName("filet")
+        filet.setFixedHeight(1)
+        racine.addWidget(filet)
         pied = QHBoxLayout()
-        pied.addStretch(1)
         self.btn_actualiser = self._bouton("Actualiser", "secondaire")
         self.btn_actualiser.clicked.connect(self._charger)
         self.btn_fermer = self._bouton("Fermer", "primaire")
         self.btn_fermer.clicked.connect(self.accept)
         pied.addWidget(self.btn_actualiser)
+        pied.addStretch(1)
         pied.addWidget(self.btn_fermer)
         racine.addLayout(pied)
-
-    def _carte_quota(self, titre, sous_texte):
-        carte = QFrame()
-        carte.setObjectName("carte")
-        page = QVBoxLayout(carte)
-        page.setContentsMargins(16, 14, 16, 14)
-        page.setSpacing(4)
-        label_titre = QLabel(titre)
-        label_titre.setObjectName("carte_titre")
-        page.addWidget(label_titre)
-        valeur = QLabel("—")
-        valeur.setObjectName("grand")
-        page.addWidget(valeur)
-        sous = QLabel(sous_texte)
-        sous.setObjectName("sous")
-        page.addWidget(sous)
-        barre = QProgressBar()
-        barre.setTextVisible(False)
-        barre.setRange(0, 100)
-        barre.setValue(0)
-        page.addWidget(barre)
-        return carte, valeur, sous, barre
 
     @staticmethod
     def _appliquer(widget, nom):
@@ -888,6 +1049,10 @@ class DialogueStatut(_DialogueCarte):
 
     @staticmethod
     def _regler_barre(barre, restant, limite):
+        if isinstance(barre, Jauge):
+            part = (restant / limite) if limite else 0
+            barre.regler(f"{restant} / {limite}", langue.t("requêtes restantes"), part)
+            return
         if limite >= 10**8:
             barre.hide()
             return
@@ -907,7 +1072,10 @@ class DialogueStatut(_DialogueCarte):
         self._afficher_etat(etat)
         self._appliquer(self.pastille, "pastille_attente")
         self.pastille.setText("Vérification…")
+        self._appliquer(self.icone_acces, "acces_attente")
+        self.icone_acces.setText("•")
         self.texte_acces.setText("Test de la clé API et de l'accès NVIDIA en cours…")
+        self.label_verif.setText("Dernière vérification : en cours…")
         cle = self.fen.cle_nim()
 
         def fini(resultat, erreur):
@@ -921,12 +1089,17 @@ class DialogueStatut(_DialogueCarte):
 
     def _afficher_etat(self, etat):
         self.valeur_minute.setText(f"{etat.rpm_restant} / {etat.rpm_limite}")
-        self._regler_barre(self.barre_minute, etat.rpm_restant, etat.rpm_limite)
+        part = (etat.rpm_restant / etat.rpm_limite) if etat.rpm_limite else 0
+        self.barre_minute.regler(self.valeur_minute.text(), langue.t("requêtes restantes"), part)
+        pourcentage = int(round(part * 100))
+        self.dispo_minute.setText(f"✓  {pourcentage}% " + langue.t("disponible"))
         if etat.rpd_limite >= 10**8:
             self.valeur_jour.setText(str(etat.rpd_utilise))
-            self.sous_jour.setText("appels effectués · plafond journalier illimité")
+            self.texte_jour.setText("appels effectués")
+            self.sous_jour.setText("∞  " + langue.t("Plafond journalier illimité"))
         else:
             self.valeur_jour.setText(f"{etat.rpd_restant} / {etat.rpd_limite}")
+            self.texte_jour.setText("appels restants aujourd'hui")
             self.sous_jour.setText("appels restants aujourd'hui")
         self._regler_barre(self.barre_jour, etat.rpd_restant, etat.rpd_limite)
         if etat.raison_blocage:
@@ -939,7 +1112,10 @@ class DialogueStatut(_DialogueCarte):
     def _afficher_acces(self, ok, message):
         self._appliquer(self.pastille, "pastille_ok" if ok else "pastille_ko")
         self.pastille.setText("Accès OK" if ok else "Indisponible")
+        self._appliquer(self.icone_acces, "acces_ok" if ok else "acces_ko")
+        self.icone_acces.setText("✓" if ok else "✕")
         self.texte_acces.setText(message)
+        self.label_verif.setText("Dernière vérification : à l'instant")
         langue.traduire_interface(self)
 
 

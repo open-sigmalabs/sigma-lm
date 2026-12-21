@@ -94,6 +94,7 @@ Never commit private keys (`*.pem`, `*.key` are ignored by git).
 - **Skills:** skills are written by the user. They are not a mechanism for running code.
 - **Guided setup:** makes no network call, and local mode is the default choice.
 - **Local data:** the local model and notes stay on the machine. `Memoire/` and `.env` are never committed.
+- **Local voice:** dictation captures the microphone in memory only (no audio file) and transcribes with a local model; reading aloud uses a local neural voice (Piper) in memory, with the offline Windows voice (SAPI) as fallback. Audio is never sent over the network, even when online mode is on.
 
 ## Existing Security Measures
 
@@ -121,6 +122,7 @@ Never commit private keys (`*.pem`, `*.key` are ignored by git).
 - Downloads are limited to HTTPS on GitHub hosts.
 - Archives are rejected if they do not contain `sigma.pyw`, if their Ed25519 signature does not match the public key, or if their SHA-256 hash is invalid.
 - The previous version is kept in `.sauvegarde/`.
+- Updates never modify local user folders: `skills/`, `modele_pii/`, `modeles/` and `llama/` are protected like `Memoire/` and `.git`.
 
 ### MCP
 

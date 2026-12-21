@@ -814,19 +814,15 @@ class TestDemarrageEtUI(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             q = routeur_nim.quota_defaut(Path(tmp) / "nim.json")
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp, quota=q)
-            appels = []
-            fen._demarrer_execution = lambda msgs, c, h, utiliser_cloud=False: appels.append(utiliser_cloud)
+            envois = []
+            fen._demarrer_execution = lambda msgs, c, h, utiliser_cloud=False: envois.append((utiliser_cloud, msgs))
             fen.lancer("SYS", texte, True)
-            # premier envoi automatique : l'accord est demande, avec le texte transforme
-            attente = fen.demande_en_attente
-            self.assertIsNotNone(attente)
-            self.assertNotIn("06 12 34 56 78", attente["texte"] + attente["apercu"])
-            self.assertIn("[TEL_1]", attente["apercu"])
-            for m in attente["messages"]:
-                self.assertNotIn("06 12 34 56 78", m["content"])
-            self.assertEqual(appels, [])
-            fen.accepter_confirmation()
-            self.assertEqual(appels, [True])
+            # mode automatique : l'envoi part sans accord, avec le texte transforme
+            self.assertIsNone(fen.demande_en_attente)
+            self.assertEqual([c for c, _ in envois], [True])
+            contenu = "\n".join(m["content"] for m in envois[0][1])
+            self.assertNotIn("06 12 34 56 78", contenu)
+            self.assertIn("[TEL_1]", contenu)
             self.assertEqual(q.etat().rpd_utilise, 1)
             self.assertIn("pseudonymisé", fen._note_routage)
             fen.close()
@@ -1193,14 +1189,15 @@ class TestModeEnLigne(unittest.TestCase):
             fen, q = self.fenetre(tmp)
             fen.lancer("SYS", "bonjour", True)
             self.assertEqual([c for c, _ in fen.appels], [False])
-            self.assertIn("simple", fen._note_routage)
+            self.assertEqual(fen._note_routage, "Local")
             self.assertEqual(q.etat().rpd_utilise, 0)
             fen.appels.clear()
             fen.lancer(self.sigma_mod.SYSTEM, "explique la photosynthèse aux enfants", True)
             self.assertEqual([c for c, _ in fen.appels], [True])
             self.assertIsNone(fen.demande_en_attente)
             self.assertEqual(q.etat().rpd_utilise, 1)
-            self.assertTrue(fen._note_routage.startswith("Medium · Nemotron"))
+            self.assertEqual(fen._note_routage, "Medium")
+            self.assertNotIn("Nemotron", fen._note_routage)
             envoi = fen.appels[0][1]
             self.assertIn("Date du jour", envoi[0]["content"])
             self.assertNotIn("phrases courtes", envoi[0]["content"])
@@ -1232,15 +1229,11 @@ class TestModeEnLigne(unittest.TestCase):
             self.assertEqual(q.etat().rpd_utilise, 0)
             fen.close()
 
-    def test_avis_unique_puis_automatique(self):
+    def test_automatique_envoie_sans_avis(self):
         with tempfile.TemporaryDirectory() as tmp:
             fen, q = self.fenetre(tmp, avis=False)
             fen.lancer(self.sigma_mod.SYSTEM, "explique la photosynthèse", True)
-            self.assertEqual(fen.demande_en_attente["type"], "relais")
-            self.assertTrue(fen.demande_en_attente["avis"])
-            self.assertEqual(fen.appels, [])
-            fen.accepter_confirmation()
-            self.assertTrue(fen.avis_en_ligne)
+            self.assertIsNone(fen.demande_en_attente)
             self.assertEqual([c for c, _ in fen.appels], [True])
             fen.close()
 
@@ -1382,11 +1375,12 @@ class TestNiveauxContexte(unittest.TestCase):
                 self.assertEqual(len(fil), 2 * cfg["echanges"], cle)
                 self.assertTrue(all(len(m["content"]) <= cfg["caracteres"] for m in fil), cle)
                 self.assertEqual(msgs[-1]["content"], "suite ?")
-                # statut : niveau affiche a cote du modele
+                # statut : niveau affiche, sans nom de modele
                 appels = []
                 fen._demarrer_execution = lambda m, c, h, utiliser_cloud=False: appels.append(utiliser_cloud)
                 fen.lancer(self.sigma_mod.SYSTEM, "explique la photosynthèse", True)
-                self.assertTrue(fen._note_routage.startswith(cfg["libelle"] + " · Nemotron"), fen._note_routage)
+                self.assertEqual(fen._note_routage, cfg["libelle"])
+                self.assertNotIn("Nemotron", fen._note_routage)
                 self.assertEqual(appels, [True])
             fen.close()
 
@@ -1520,7 +1514,8 @@ class TestNiveauxContexte(unittest.TestCase):
                 _pomper(self.app, fen)
                 self.assertEqual(len(appels), 2)
                 self.assertIn("après reprise", fen.recu)
-                self.assertIn("Nemotron", fen.statut)
+                self.assertEqual(fen.statut, "Medium")
+                self.assertNotIn("Nemotron", fen.statut)
                 self.assertNotIn("reprise en local", fen._note_routage)
                 fen.close()
         finally:
@@ -2144,7 +2139,8 @@ class TestErgonomie13(unittest.TestCase):
                 dlg = fenetre_dialogue.DialogueReglages(fen)
                 from PySide6.QtCore import Qt
                 self.assertEqual([dlg.onglets.tabText(i) for i in range(dlg.onglets.count())],
-                                 ["Modèle et envoi", "Confidentialité", "Système", "MCP", "Mode"])
+                                 ["Modèle et envoi", "Confidentialité", "Système", "MCP", "Mode",
+                                  "Voix"])
                 self.assertTrue(dlg.testAttribute(Qt.WA_TranslucentBackground))
                 self.assertTrue(bool(dlg.windowFlags() & Qt.FramelessWindowHint))
                 self.assertTrue(bool(dlg.windowFlags() & Qt.WindowStaysOnTopHint))
@@ -4701,7 +4697,8 @@ class TestRoutageTroisVoies(_AvecFenetre, unittest.TestCase):
             try:
                 fen.lancer(self.sigma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
                 self.assertEqual([c for c, *_ in fen.appels], [True])
-                self.assertIn("550B", fen._note_routage)
+                self.assertNotIn("Nemotron", fen._note_routage)
+                self.assertEqual(fen._note_routage, "Medium")
             finally:
                 fen.close()
 
@@ -5225,6 +5222,13 @@ try:
     from tests_v004 import *  # noqa: E402,F401,F403
     import tests_v004  # noqa: E402,F401
     globals().update({k: v for k, v in vars(tests_v004).items()
+                      if isinstance(v, type) and issubclass(v, unittest.TestCase)})
+except Exception:  # pragma: no cover
+    pass
+try:
+    from tests_v005 import *  # noqa: E402,F401,F403
+    import tests_v005  # noqa: E402,F401
+    globals().update({k: v for k, v in vars(tests_v005).items()
                       if isinstance(v, type) and issubclass(v, unittest.TestCase)})
 except Exception:  # pragma: no cover
     pass

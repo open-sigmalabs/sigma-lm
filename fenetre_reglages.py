@@ -247,7 +247,7 @@ class Reglages:
         arrondir(menu)
         menu.setStyleSheet(c(
             "QMenu { background: #ffffff; color: #1f1f1f; "
-            "font-family: 'Google Sans'; font-size: 13px; "
+            "font-size: 13px; "
             "border: 1px solid #e3e6ea; border-radius: 14px; padding: 6px; }"
             "QMenu::item { padding: 4px 16px; border-radius: 8px; }"
             "QMenu::item:selected { background: #f0f2f5; color: #1f1f1f; }"
@@ -579,7 +579,9 @@ class Reglages:
         self.reglages.setValue("web", mode)
 
     def ouvrir_menu(self):
-        self.menu_actif = self.menu()
+        from fenetre_menu import PanneauMenu
+        self.actualiser_modeles()
+        self.menu_actif = PanneauMenu(self, self.menu())
         self.menu_actif.popup(QCursor.pos())
 
     def contextMenuEvent(self, e):

@@ -5,6 +5,33 @@ All notable changes to Sigma.
 The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 [`archive/CHANGELOG-Gemma.md`](archive/CHANGELOG-Gemma.md).
 
+## [0.0.5] — 2026-12-21
+
+### Added
+
+- Local voice (`voix.py`): dictation with the microphone (QtMultimedia, 16 kHz mono) and a local speech model (`faster-whisper` tiny in `modeles/whisper-tiny`, `installer_voix.py`), plus read-aloud with a local neural voice (Piper `fr_FR-siwis-medium` in `modeles/piper/`, installed by `installer_voix.py`; offline Windows voice as fallback). Audio stays in memory (no file) and never goes online, even when online mode is on. Microphone button, `Ctrl+Maj+Espace` shortcut, new Settings → Voice page, and `requirements-voix.txt` (optional dependencies: faster-whisper, piper-tts).
+- Main menu panel in cards (`fenetre_menu.py`): mode segments, action cards and switches; each row triggers the same action as the classic menu.
+- Design finishes: styled checkboxes (light and dark) with a small check drawn in the temp folder, explicit tab order in Settings, page titles and descriptions, circular rate gauge (`widgets_ui.py`) in the NVIDIA quota dialog.
+- Windows web installer (`installateur_web.py`, `assets/installateur.html`, `build_setup.ps1`): replaces the Inno Setup wizard. It shows a small white square with the Sigma logo for one second, then an HTML window that downloads `Sigma.exe` from the latest GitHub release with real progress, installs it for the current user in `%LOCALAPPDATA%\Programs\Sigma` with the Desktop and Start Menu shortcuts, then closes and opens Sigma. The cross stops the download and deletes the partial installation; minimize sends the window to background and the download continues.
+- Screenshots for 0.0.5 (`bar-v005.png`, `answer-v005.png`, `settings-v005.png`, `shortcuts-v005.png`).
+
+### Changed
+
+- Font is Segoe UI everywhere; `fonts/GoogleSans*.ttf` are removed and no longer bundled.
+- The Settings button label shows a real `&` in “Quota & statut NVIDIA…”, and the version/folder line is translated.
+- Automatic online mode sends without any confirmation: the one-time “first send” notice is removed, and the weak-answer NVIDIA proposal only appears in “Ask every time” mode.
+- Answer status line: only the context level (“Medium”) or “Local” is shown, centered between the Réessayer/Étapes and Lire buttons; no model name and no quota counter. Response bubble status shows the level only.
+
+### Fixed
+
+- Sensitive-data filter: double spaces (for example a narrow space followed by a normal space) are collapsed before detection, so card numbers split this way stay local.
+- Local PII model: spans made of a single repeated character (such as a long run of “x”) are ignored, removing false positives that forced tests and messages to stay local.
+- Updates never touch local user folders: `skills/`, `modele_pii/`, `modeles/` and `llama/` are protected like `Memoire/`.
+
+### Tests
+
+- `tests_v005.py`: design (checkbox in both themes, menu panel, quota gauge), attack tests (update zip slip, missing `sigma.pyw`, signature, SHA-256, redirect, size, protected folders; filter bypasses; MCP consent; enterprise policy; `--sans-reseau`) and voice tests without a real microphone.
+
 ## [0.0.4] — 2026-12-20
 
 ### Added
