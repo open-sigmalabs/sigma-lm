@@ -459,13 +459,37 @@ def _charger_piper():
     return _voix_piper
 
 
+def _vers_flottant(obj):
+    """Remet en float32 les tenseurs float16 du modele (poids stockes en float16)."""
+    import torch
+    if isinstance(obj, torch.Tensor):
+        return obj.float() if obj.dtype == torch.float16 else obj
+    if isinstance(obj, dict):
+        return type(obj)((cle, _vers_flottant(valeur)) for cle, valeur in obj.items())
+    if isinstance(obj, list):
+        return [_vers_flottant(valeur) for valeur in obj]
+    if isinstance(obj, tuple):
+        return tuple(_vers_flottant(valeur) for valeur in obj)
+    return obj
+
+
 def _charger_xtts():
     """Charge le modele XTTS (voix clonee) une seule fois, en local."""
     global _voix_xtts
     if _voix_xtts is None and _voix_clonee_pret():
         _preparer_clone()
+        import torch
         from TTS.api import TTS
-        _voix_xtts = TTS(MODELE_XTTS).to("cpu")
+        charger = torch.load
+
+        def charger_flottant(*args, **kwargs):
+            return _vers_flottant(charger(*args, **kwargs))
+
+        torch.load = charger_flottant
+        try:
+            _voix_xtts = TTS(MODELE_XTTS).to("cpu")
+        finally:
+            torch.load = charger
     return _voix_xtts
 
 
