@@ -31,7 +31,7 @@ FREQUENCE = 16000               # Hz, mono, 16 bits
 OCTETS_PAR_SECONDE = FREQUENCE * 2
 PAS = 1.0                       # une transcription par seconde d'audio recu
 MAX_SEGMENT = 10.0              # au-dela, le texte du segment est « confirme » et l'audio repart a zero
-SILENCE_RMS = 350               # en dessous : silence (int16)
+SILENCE_RMS = 120               # en dessous : silence (int16)
 SILENCE_DUREE = 0.8             # secondes de silence qui confirment un segment
 NOM_MODELE = "tiny"
 DOSSIER_MODELE = DOSSIER_APP / "modeles" / "whisper-tiny"
@@ -107,6 +107,9 @@ def transcrire(donnees: bytes, langue: str = "fr") -> str:
         _transcripteur = WhisperModel(str(DOSSIER_MODELE), device="cpu", compute_type="int8")
     flottants = np.frombuffer(donnees[: len(donnees) // 2 * 2], dtype="<i2").astype("float32")
     flottants = flottants / 32768.0
+    niveau = _rms(donnees)
+    if niveau > 8:                  # micro faible : on remonte le signal avant Whisper
+        flottants = flottants * min(40.0, 3000.0 / niveau)
     segments, _info = _transcripteur.transcribe(
         flottants, language=(langue or "fr"), beam_size=1, vad_filter=False)
     return " ".join(s.text.strip() for s in segments).strip()

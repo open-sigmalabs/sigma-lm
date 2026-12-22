@@ -570,7 +570,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
     def _animer_ecoute(self):
         if not self.voix.en_pause:
             self.phase += 0.07
-            cible = min(1.0, self.voix.volume / 4000)
+            cible = min(1.0, self.voix.volume / 1200)
             self._volume += (cible - self._volume) * 0.25
         self.update()
 
