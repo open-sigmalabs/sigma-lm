@@ -2,3 +2,5 @@
 # Le module audio vient de PySide6 (QtMultimedia), deja dans requirements.txt.
 faster-whisper>=1.1
 piper-tts>=1.9
+# Voix clonee (XTTS) : installer a part dans modeles/voix_clonee/python
+# (torch CPU + coqui-tts) ; voir README.md.

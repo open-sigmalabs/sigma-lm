@@ -4,8 +4,9 @@ Tout reste sur la machine :
 - la dictee capte le micro avec QAudioSource (mono, 16 kHz), garde l'audio EN MEMOIRE
   seulement (jamais de fichier), et le transcrit avec un modele de parole local
   (faster-whisper, dossier `modeles/whisper-tiny`) ;
-- la lecture utilise une voix neuronale locale (Piper, modele fr_FR-siwis-medium
-  dans `modeles/piper/`), hors ligne ; la voix Windows (SAPI) sert de repli.
+- la lecture utilise la voix clonee locale (XTTS, reference audio dans
+  `modeles/voix_clonee/reference.wav` et moteur dans `modeles/voix_clonee/`),
+  sinon la voix neuronale Piper (`modeles/piper/`), sinon la voix Windows (SAPI).
 Aucune donnee ne part sur le reseau, meme si le mode en ligne est actif.
 
 Le module s'importe sans QtMultimedia ni faster-whisper : s'il manque quelque chose,
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import os
 import re
 import subprocess
 import sys
@@ -38,6 +40,11 @@ DOSSIER_MODELE = DOSSIER_APP / "modeles" / "whisper-tiny"
 DOSSIER_PIPER = DOSSIER_APP / "modeles" / "piper"
 NOM_VOIX_PIPER = "fr_FR-siwis-medium"
 FICHIER_PIPER = DOSSIER_PIPER / f"{NOM_VOIX_PIPER}.onnx"
+DOSSIER_CLONE = DOSSIER_APP / "modeles" / "voix_clonee"
+REFERENCE_CLONE = DOSSIER_CLONE / "reference.wav"
+DOSSIER_XTTS = DOSSIER_CLONE / "xtts"
+DOSSIER_PY_CLONE = DOSSIER_CLONE / "python"
+MODELE_XTTS = "tts_models/multilingual/multi-dataset/xtts_v2"
 
 # ------------------------------------------------------------ disponibilite
 def _audio_present() -> bool:
@@ -74,6 +81,40 @@ def _piper_pret() -> bool:
     if importlib.util.find_spec("piper_tts") is None:
         return False
     return FICHIER_PIPER.is_file() and FICHIER_PIPER.with_suffix(".onnx.json").is_file()
+
+
+def _preparer_clone() -> None:
+    """Rend le moteur XTTS (installe dans `modeles/voix_clonee/python`) importable."""
+    if not DOSSIER_PY_CLONE.is_dir():
+        return
+    chemin = str(DOSSIER_PY_CLONE)
+    if chemin in sys.path:
+        sys.path.remove(chemin)
+    sys.path.insert(0, chemin)
+    if hasattr(os, "add_dll_directory"):
+        for dossier in (DOSSIER_PY_CLONE, DOSSIER_PY_CLONE / "torch" / "lib",
+                        DOSSIER_PY_CLONE / "torchaudio" / "lib"):
+            if dossier.is_dir():
+                try:
+                    os.add_dll_directory(str(dossier))
+                except Exception:
+                    pass
+    os.environ.setdefault("TTS_HOME", str(DOSSIER_XTTS))
+    os.environ.setdefault("HF_HOME", str(DOSSIER_XTTS))
+    os.environ.setdefault("COQUI_TOS_AGREED", "1")
+
+
+def _voix_clonee_pret() -> bool:
+    """Voix clonee prete : reference audio, modele XTTS et moteur importable ?"""
+    if not REFERENCE_CLONE.is_file() or not DOSSIER_XTTS.is_dir():
+        return False
+    if not any(DOSSIER_XTTS.rglob("model.pth")):
+        return False
+    try:
+        _preparer_clone()
+        return importlib.util.find_spec("TTS") is not None
+    except Exception:
+        return False
 
 
 def lecture_disponible() -> tuple[bool, str]:
@@ -403,6 +444,8 @@ class Dictee(QObject):
 # ------------------------------------------------------------ lecture (Piper, repli SAPI)
 _processus_lecture = None
 _voix_piper = None
+_voix_xtts = None
+_cond_xtts = None
 _fil_lecture = None
 _arret_lecture = None
 _fin_lecture = 0.0
@@ -414,6 +457,16 @@ def _charger_piper():
         from piper_tts import PiperVoice
         _voix_piper = PiperVoice.load(str(FICHIER_PIPER))
     return _voix_piper
+
+
+def _charger_xtts():
+    """Charge le modele XTTS (voix clonee) une seule fois, en local."""
+    global _voix_xtts
+    if _voix_xtts is None and _voix_clonee_pret():
+        _preparer_clone()
+        from TTS.api import TTS
+        _voix_xtts = TTS(MODELE_XTTS).to("cpu")
+    return _voix_xtts
 
 
 def _texte_lisible(texte: str) -> str:
@@ -451,27 +504,82 @@ def _lire_piper(texte: str, arret: threading.Event) -> None:
         duree = octets / max(1, premier.sample_rate * premier.sample_width * premier.sample_channels)
         if not arret.is_set():
             _fin_lecture = time.monotonic() + duree
-            winsound.PlaySound(tampon.getvalue(), winsound.SND_MEMORY | winsound.SND_ASYNC)
+            winsound.PlaySound(tampon.getvalue(), winsound.SND_MEMORY)
+            _fin_lecture = 0.0
     except Exception:
         _fin_lecture = 0.0
 
 
-def lire(texte: str) -> bool:
-    """Lit `texte` a voix haute, hors ligne : Piper si installe, sinon voix Windows (SAPI)."""
-    global _processus_lecture, _fil_lecture, _arret_lecture
-    arreter_lecture()
-    texte = _texte_lisible(texte)
-    if not texte:
-        return False
-    ok, _raison = lecture_disponible()
-    if not ok:
-        return False
+def _decouper_texte(texte: str, taille: int = 280) -> list[str]:
+    """Decoupe un texte long en phrases (XTTS limite la longueur par passage)."""
+    phrases = [p.strip() for p in re.split(r"(?<=[.!?…])\s+", texte) if p.strip()]
+    morceaux: list[str] = []
+    courant = ""
+    for phrase in phrases:
+        if courant and len(courant) + 1 + len(phrase) > taille:
+            morceaux.append(courant)
+            courant = phrase
+        else:
+            courant = (courant + " " + phrase).strip()
+    if courant:
+        morceaux.append(courant)
+    return morceaux or [texte]
+
+
+def _lire_xtts(texte: str, arret: threading.Event) -> None:
+    """Synthese avec la voix clonee (XTTS) puis lecture en memoire (aucun fichier)."""
+    global _fin_lecture, _cond_xtts
+    try:
+        import numpy as np
+        import winsound
+        modele = _charger_xtts()
+        if modele is None:
+            return
+        modele_xtts = modele.synthesizer.tts_model
+        if _cond_xtts is None:
+            _cond_xtts = modele_xtts.get_conditioning_latents(
+                audio_path=[str(REFERENCE_CLONE)])
+        gpt_cond, speaker_embedding = _cond_xtts
+        audio = []
+        for morceau in _decouper_texte(texte):
+            if arret.is_set():
+                return
+            sortie = modele_xtts.inference(morceau, "fr", gpt_cond, speaker_embedding)
+            audio.append(np.asarray(sortie["wav"], dtype=np.float32))
+        if arret.is_set() or len(audio) == 0:
+            return
+        frequence = int(getattr(modele.synthesizer, "output_sample_rate", 24000) or 24000)
+        for morceau_audio in audio:
+            if arret.is_set():
+                return
+            pcm = (np.clip(morceau_audio, -1.0, 1.0) * 32767).astype("<i2")
+            tampon = io.BytesIO()
+            with wave.open(tampon, "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(frequence)
+                w.writeframes(pcm.tobytes())
+            _fin_lecture = time.monotonic() + len(pcm) / frequence
+            winsound.PlaySound(tampon.getvalue(), winsound.SND_MEMORY)
+        _fin_lecture = 0.0
+    except Exception:
+        _fin_lecture = 0.0
+        _lire_repli(texte, arret)
+
+
+def _lire_repli(texte: str, arret: threading.Event) -> None:
+    """Si la voix clonee echoue, lit avec Piper ou la voix Windows."""
+    if arret.is_set():
+        return
     if _piper_pret():
-        _arret_lecture = threading.Event()
-        _fil_lecture = threading.Thread(
-            target=_lire_piper, args=(texte, _arret_lecture), daemon=True)
-        _fil_lecture.start()
-        return True
+        _lire_piper(texte, arret)
+    else:
+        _lancer_sapi(texte)
+
+
+def _lancer_sapi(texte: str) -> bool:
+    """Lit `texte` avec la voix Windows (SAPI) via PowerShell."""
+    global _processus_lecture
     script = (
         "Add-Type -AssemblyName System.Speech;"
         "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
@@ -491,8 +599,33 @@ def lire(texte: str) -> bool:
     return True
 
 
+def lire(texte: str) -> bool:
+    """Lit `texte` a voix haute, hors ligne : voix clonee XTTS, sinon Piper, sinon voix Windows (SAPI)."""
+    global _processus_lecture, _fil_lecture, _arret_lecture
+    arreter_lecture()
+    texte = _texte_lisible(texte)
+    if not texte:
+        return False
+    ok, _raison = lecture_disponible()
+    if not ok:
+        return False
+    if _voix_clonee_pret():
+        _arret_lecture = threading.Event()
+        _fil_lecture = threading.Thread(
+            target=_lire_xtts, args=(texte, _arret_lecture), daemon=True)
+        _fil_lecture.start()
+        return True
+    if _piper_pret():
+        _arret_lecture = threading.Event()
+        _fil_lecture = threading.Thread(
+            target=_lire_piper, args=(texte, _arret_lecture), daemon=True)
+        _fil_lecture.start()
+        return True
+    return _lancer_sapi(texte)
+
+
 def arreter_lecture() -> None:
-    """Coupe la lecture en cours (Piper ou SAPI)."""
+    """Coupe la lecture en cours (XTTS, Piper ou SAPI)."""
     global _processus_lecture, _arret_lecture, _fin_lecture
     if _arret_lecture is not None:
         _arret_lecture.set()

@@ -283,6 +283,7 @@ class TestVoixDictee(unittest.TestCase):
 
         proc = _Proces()
         with mock.patch.object(voix, "lecture_disponible", return_value=(True, "")), \
+                mock.patch.object(voix, "_voix_clonee_pret", return_value=False), \
                 mock.patch.object(voix, "_piper_pret", return_value=False), \
                 mock.patch.object(voix.subprocess, "Popen", return_value=proc):
             self.assertTrue(voix.lire("bonjour"))

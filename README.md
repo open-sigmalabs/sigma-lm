@@ -105,7 +105,7 @@ To report a vulnerability, **do not open a public issue**. Use the private advis
 - Python 3.12 (tested with 3.12.10), only for the command-line install; the lightweight installer and the executable need no Python
 - The installer downloads llama.cpp (`llama-server.exe`, CPU build, SHA-256 verified) and the GGUF model you choose (SHA-256 verified). No separate application is needed.
 - *(Optional)* An NVIDIA API key for remote models and vision
-- *(Optional)* Local voice: microphone dictation and read-aloud. Install the optional dependencies with `pip install -r requirements-voix.txt` and the local speech models with `python installer_voix.py`; reading aloud uses the local neural Piper voice (`fr_FR-siwis-medium`), with the offline Windows voice as fallback.
+- *(Optional)* Local voice: microphone dictation and read-aloud. Install the optional dependencies with `pip install -r requirements-voix.txt` and the local speech models with `python installer_voix.py`; reading aloud uses the local neural Piper voice (`fr_FR-siwis-medium`), with the offline Windows voice as fallback. A cloned voice can replace Piper: put the reference sample in `modeles/voix_clonee/reference.wav`, the XTTS model in `modeles/voix_clonee/xtts/` and its Python packages (torch CPU + coqui-tts) in `modeles/voix_clonee/python/`; Sigma then reads aloud with the cloned voice, entirely offline.
 
 ## Installation
 
