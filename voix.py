@@ -4,9 +4,10 @@ Tout reste sur la machine :
 - la dictee capte le micro avec QAudioSource (mono, 16 kHz), garde l'audio EN MEMOIRE
   seulement (jamais de fichier), et le transcrit avec un modele de parole local
   (faster-whisper, dossier `modeles/whisper-tiny`) ;
-- la lecture utilise la voix clonee locale (XTTS, reference audio dans
-  `modeles/voix_clonee/reference.wav` et moteur dans `modeles/voix_clonee/`),
-  sinon la voix neuronale Piper (`modeles/piper/`), sinon la voix Windows (SAPI).
+- la lecture utilise la voix clonee locale (MOSS-TTS-Nano ONNX, reference audio
+  dans `modeles/voix_clonee/reference_moss.wav` et moteur dans
+  `modeles/voix_clonee/moss/`), sinon la voix neuronale Piper (`modeles/piper/`),
+  sinon la voix Windows (SAPI).
 Aucune donnee ne part sur le reseau, meme si le mode en ligne est actif.
 
 Le module s'importe sans QtMultimedia ni faster-whisper : s'il manque quelque chose,
@@ -20,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import wave
@@ -41,10 +43,11 @@ DOSSIER_PIPER = DOSSIER_APP / "modeles" / "piper"
 NOM_VOIX_PIPER = "fr_FR-siwis-medium"
 FICHIER_PIPER = DOSSIER_PIPER / f"{NOM_VOIX_PIPER}.onnx"
 DOSSIER_CLONE = DOSSIER_APP / "modeles" / "voix_clonee"
-REFERENCE_CLONE = DOSSIER_CLONE / "reference.wav"
-DOSSIER_XTTS = DOSSIER_CLONE / "xtts"
-DOSSIER_PY_CLONE = DOSSIER_CLONE / "python"
-MODELE_XTTS = "tts_models/multilingual/multi-dataset/xtts_v2"
+REFERENCE_CLONE = DOSSIER_CLONE / "reference_moss.wav"
+DOSSIER_MOSS = DOSSIER_CLONE / "moss"
+DOSSIER_PY_CLONE = DOSSIER_MOSS / "py"
+DOSSIER_MOSS_LM = DOSSIER_MOSS / "MOSS-TTS-Nano-100M-ONNX"
+DOSSIER_MOSS_CODEC = DOSSIER_MOSS / "MOSS-Audio-Tokenizer-Nano-ONNX"
 
 # ------------------------------------------------------------ disponibilite
 def _audio_present() -> bool:
@@ -84,7 +87,7 @@ def _piper_pret() -> bool:
 
 
 def _preparer_clone() -> None:
-    """Rend le moteur XTTS (installe dans `modeles/voix_clonee/python`) importable."""
+    """Rend le moteur MOSS (installe dans `modeles/voix_clonee/moss/py`) importable."""
     if not DOSSIER_PY_CLONE.is_dir():
         return
     chemin = str(DOSSIER_PY_CLONE)
@@ -92,27 +95,26 @@ def _preparer_clone() -> None:
         sys.path.remove(chemin)
     sys.path.insert(0, chemin)
     if hasattr(os, "add_dll_directory"):
-        for dossier in (DOSSIER_PY_CLONE, DOSSIER_PY_CLONE / "torch" / "lib",
-                        DOSSIER_PY_CLONE / "torchaudio" / "lib"):
+        for dossier in (DOSSIER_PY_CLONE, DOSSIER_PY_CLONE / "sentencepiece.libs",
+                        DOSSIER_PY_CLONE / "_soundfile_data"):
             if dossier.is_dir():
                 try:
                     os.add_dll_directory(str(dossier))
                 except Exception:
                     pass
-    os.environ.setdefault("TTS_HOME", str(DOSSIER_XTTS))
-    os.environ.setdefault("HF_HOME", str(DOSSIER_XTTS))
-    os.environ.setdefault("COQUI_TOS_AGREED", "1")
 
 
 def _voix_clonee_pret() -> bool:
-    """Voix clonee prete : reference audio, modele XTTS et moteur importable ?"""
-    if not REFERENCE_CLONE.is_file() or not DOSSIER_XTTS.is_dir():
+    """Voix clonee prete : reference audio, modeles MOSS et moteur importable ?"""
+    if not REFERENCE_CLONE.is_file():
         return False
-    if not any(DOSSIER_XTTS.rglob("model.pth")):
+    if not (DOSSIER_MOSS_LM / "moss_tts_prefill.onnx").is_file():
+        return False
+    if not (DOSSIER_MOSS_CODEC / "moss_audio_tokenizer_decode_full.onnx").is_file():
         return False
     try:
         _preparer_clone()
-        return importlib.util.find_spec("TTS") is not None
+        return importlib.util.find_spec("onnx_tts_runtime") is not None
     except Exception:
         return False
 
@@ -444,8 +446,7 @@ class Dictee(QObject):
 # ------------------------------------------------------------ lecture (Piper, repli SAPI)
 _processus_lecture = None
 _voix_piper = None
-_voix_xtts = None
-_cond_xtts = None
+_voix_moss = None
 _fil_lecture = None
 _arret_lecture = None
 _fin_lecture = 0.0
@@ -459,38 +460,14 @@ def _charger_piper():
     return _voix_piper
 
 
-def _vers_flottant(obj):
-    """Remet en float32 les tenseurs float16 du modele (poids stockes en float16)."""
-    import torch
-    if isinstance(obj, torch.Tensor):
-        return obj.float() if obj.dtype == torch.float16 else obj
-    if isinstance(obj, dict):
-        return type(obj)((cle, _vers_flottant(valeur)) for cle, valeur in obj.items())
-    if isinstance(obj, list):
-        return [_vers_flottant(valeur) for valeur in obj]
-    if isinstance(obj, tuple):
-        return tuple(_vers_flottant(valeur) for valeur in obj)
-    return obj
-
-
-def _charger_xtts():
-    """Charge le modele XTTS (voix clonee) une seule fois, en local."""
-    global _voix_xtts
-    if _voix_xtts is None and _voix_clonee_pret():
+def _charger_moss():
+    """Charge le moteur MOSS-TTS-Nano (voix clonee) une seule fois, en local."""
+    global _voix_moss
+    if _voix_moss is None and _voix_clonee_pret():
         _preparer_clone()
-        import torch
-        from TTS.api import TTS
-        charger = torch.load
-
-        def charger_flottant(*args, **kwargs):
-            return _vers_flottant(charger(*args, **kwargs))
-
-        torch.load = charger_flottant
-        try:
-            _voix_xtts = TTS(MODELE_XTTS).to("cpu")
-        finally:
-            torch.load = charger
-    return _voix_xtts
+        from onnx_tts_runtime import OnnxTtsRuntime
+        _voix_moss = OnnxTtsRuntime(model_dir=str(DOSSIER_MOSS), thread_count=4)
+    return _voix_moss
 
 
 def _texte_lisible(texte: str) -> str:
@@ -535,7 +512,7 @@ def _lire_piper(texte: str, arret: threading.Event) -> None:
 
 
 def _decouper_texte(texte: str, taille: int = 280) -> list[str]:
-    """Decoupe un texte long en phrases (XTTS limite la longueur par passage)."""
+    """Decoupe un texte long en phrases (chaque phrase est lue separement)."""
     phrases = [p.strip() for p in re.split(r"(?<=[.!?…])\s+", texte) if p.strip()]
     morceaux: list[str] = []
     courant = ""
@@ -550,39 +527,47 @@ def _decouper_texte(texte: str, taille: int = 280) -> list[str]:
     return morceaux or [texte]
 
 
-def _lire_xtts(texte: str, arret: threading.Event) -> None:
-    """Synthese avec la voix clonee (XTTS) puis lecture en memoire (aucun fichier)."""
-    global _fin_lecture, _cond_xtts
+def _lire_moss(texte: str, arret: threading.Event) -> None:
+    """Synthese avec la voix clonee (MOSS-TTS-Nano ONNX) puis lecture en memoire."""
+    global _fin_lecture
     try:
         import numpy as np
         import winsound
-        modele = _charger_xtts()
-        if modele is None:
+        moteur = _charger_moss()
+        if moteur is None:
             return
-        modele_xtts = modele.synthesizer.tts_model
-        if _cond_xtts is None:
-            _cond_xtts = modele_xtts.get_conditioning_latents(
-                audio_path=[str(REFERENCE_CLONE)])
-        gpt_cond, speaker_embedding = _cond_xtts
-        audio = []
         for morceau in _decouper_texte(texte):
             if arret.is_set():
                 return
-            sortie = modele_xtts.inference(morceau, "fr", gpt_cond, speaker_embedding)
-            audio.append(np.asarray(sortie["wav"], dtype=np.float32))
-        if arret.is_set() or len(audio) == 0:
-            return
-        frequence = int(getattr(modele.synthesizer, "output_sample_rate", 24000) or 24000)
-        for morceau_audio in audio:
-            if arret.is_set():
-                return
-            pcm = (np.clip(morceau_audio, -1.0, 1.0) * 32767).astype("<i2")
+            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+                chemin = tmp.name
+            try:
+                sortie = moteur.synthesize(
+                    text=morceau,
+                    prompt_audio_path=str(REFERENCE_CLONE),
+                    output_audio_path=chemin,
+                    sample_mode="fixed",
+                    enable_wetext=False,
+                    enable_normalize_tts_text=True,
+                )
+            finally:
+                try:
+                    os.remove(chemin)
+                except OSError:
+                    pass
+            audio = np.asarray(sortie["waveform"], dtype=np.float32)
+            if audio.ndim == 2:
+                audio = audio.mean(axis=1)
+            frequence = int(sortie["sample_rate"])
+            pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype("<i2")
             tampon = io.BytesIO()
             with wave.open(tampon, "wb") as w:
                 w.setnchannels(1)
                 w.setsampwidth(2)
                 w.setframerate(frequence)
                 w.writeframes(pcm.tobytes())
+            if arret.is_set():
+                return
             _fin_lecture = time.monotonic() + len(pcm) / frequence
             winsound.PlaySound(tampon.getvalue(), winsound.SND_MEMORY)
         _fin_lecture = 0.0
@@ -624,7 +609,7 @@ def _lancer_sapi(texte: str) -> bool:
 
 
 def lire(texte: str) -> bool:
-    """Lit `texte` a voix haute, hors ligne : voix clonee XTTS, sinon Piper, sinon voix Windows (SAPI)."""
+    """Lit `texte` a voix haute, hors ligne : voix clonee MOSS, sinon Piper, sinon voix Windows (SAPI)."""
     global _processus_lecture, _fil_lecture, _arret_lecture
     arreter_lecture()
     texte = _texte_lisible(texte)
@@ -636,7 +621,7 @@ def lire(texte: str) -> bool:
     if _voix_clonee_pret():
         _arret_lecture = threading.Event()
         _fil_lecture = threading.Thread(
-            target=_lire_xtts, args=(texte, _arret_lecture), daemon=True)
+            target=_lire_moss, args=(texte, _arret_lecture), daemon=True)
         _fil_lecture.start()
         return True
     if _piper_pret():
@@ -649,7 +634,7 @@ def lire(texte: str) -> bool:
 
 
 def arreter_lecture() -> None:
-    """Coupe la lecture en cours (XTTS, Piper ou SAPI)."""
+    """Coupe la lecture en cours (MOSS, Piper ou SAPI)."""
     global _processus_lecture, _arret_lecture, _fin_lecture
     if _arret_lecture is not None:
         _arret_lecture.set()
