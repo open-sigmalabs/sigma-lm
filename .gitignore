@@ -63,3 +63,6 @@ entreprise.json
 mode_journal.jsonl
 .sauvegarde_coding/
 verification.txt
+
+# Modele Colab : jeton OAuth chiffre (local uniquement)
+.colab.json

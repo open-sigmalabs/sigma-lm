@@ -1012,6 +1012,103 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
             self.assertGreater(vue.blocs[0].hauteur(400), 0)
 
 
+class TestColab(unittest.TestCase):
+    """Modele Colab gratuit : OAuth, etat local, MCP, lancement et reponse."""
+
+    def test_url_connexion_google(self):
+        import colab_sigma
+        url = colab_sigma.url_connexion()
+        self.assertIn("accounts.google.com/o/oauth2/v2/auth", url)
+        self.assertIn("client_id=764086051850", url)
+        self.assertIn("token_usage=remote", url)
+        self.assertIn("access_type=offline", url)
+        self.assertIn("colaboratory", url)
+        self.assertIn("applicationdefaultauthcode", url)
+
+    def test_etat_et_jeton_protege(self):
+        import colab_sigma
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.object(colab_sigma.securite, "proteger",
+                                  lambda s: "enc:" + base64.b64encode(s.encode()).decode()), \
+                mock.patch.object(colab_sigma.securite, "reveler",
+                                  lambda v: base64.b64decode(v[4:]).decode()), \
+                mock.patch.object(colab_sigma, "_poster_formulaire",
+                                  return_value={"refresh_token": "secret-jeton"}):
+            self.assertFalse(colab_sigma.connecte())
+            colab_sigma.terminer_connexion("code-test")
+            self.assertTrue(colab_sigma.connecte())
+            self.assertEqual(colab_sigma._jeton_enregistre(), "secret-jeton")
+            self.assertNotIn("secret-jeton", colab_sigma.chemin_etat().read_text(encoding="utf-8"))
+            colab_sigma.definir_projet(" sigma-colab-1 ")
+            self.assertEqual(colab_sigma.projet_id(), "sigma-colab-1")
+            colab_sigma.deconnecter()
+            self.assertFalse(colab_sigma.connecte())
+            self.assertEqual(colab_sigma.projet_id(), "sigma-colab-1")
+
+    def test_choisir_spec_t4_gratuit(self):
+        import colab_sigma
+        specs = [
+            {"eligible": True, "key": {"variant": "VARIANT_GPU", "accelerator": "A100", "shape": "SHAPE_STANDARD"}},
+            {"eligible": True, "key": {"variant": "VARIANT_GPU", "accelerator": "T4", "shape": "SHAPE_STANDARD"}},
+        ]
+        self.assertEqual(colab_sigma.choisir_spec(specs)["accelerator"], "T4")
+        with self.assertRaises(colab_sigma.ColabErreur):
+            colab_sigma.choisir_spec([{"eligible": False, "key": {"variant": "VARIANT_GPU", "accelerator": "T4", "shape": "SHAPE_STANDARD"}}])
+
+    def test_outil_mcp_et_erreur(self):
+        import colab_sigma
+        with mock.patch.object(colab_sigma, "_requete_mcp",
+                               return_value={"structuredContent": {"name": "runtimes/sigma"}}):
+            self.assertEqual(colab_sigma.appel_outil("create_session")["name"], "runtimes/sigma")
+        with mock.patch.object(colab_sigma, "_requete_mcp",
+                               return_value={"isError": True, "content": [{"type": "text", "text": "refus"}]}):
+            with self.assertRaises(colab_sigma.ColabErreur):
+                colab_sigma.appel_outil("execute_code")
+
+    def test_lire_reponse_sse(self):
+        import colab_sigma
+        sse = 'event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n\n'
+        self.assertEqual(colab_sigma._lire_reponse_http(sse)["result"], {"ok": True})
+        self.assertEqual(colab_sigma._lire_reponse_http('{"result": {"a": 1}}')["result"], {"a": 1})
+
+    def test_script_demarrage_sur_et_securise(self):
+        import colab_sigma
+        script = colab_sigma._script_demarrage("gemma-4-26b-a4b")
+        self.assertIn("llama-b13627-bin-ubuntu-cuda-12.8-x64.tar.gz", script)
+        self.assertIn("gemma-4-26B-A4B-it-UD-IQ3_XXS.gguf", script)
+        self.assertIn("--host 127.0.0.1 --port 8080", script)
+        self.assertNotIn("cloudflared", script)
+        self.assertNotIn("trycloudflare", script)
+
+    def test_demander_passe_par_mcp_colab(self):
+        import colab_sigma
+        sortie = {"stdout": 'SIGMA_REPONSE:{"content": "Bonjour depuis Colab."}'}
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.object(colab_sigma, "connecte", return_value=True), \
+                mock.patch.object(colab_sigma, "session_prete", return_value=True), \
+                mock.patch.object(colab_sigma, "executer", return_value=sortie) as executer:
+            texte = "".join(colab_sigma.demander([
+                {"role": "system", "content": "Tu es Sigma."},
+                {"role": "user", "content": "Bonjour"}], None, 0.4))
+            self.assertEqual(texte, "Bonjour depuis Colab.")
+            self.assertEqual(executer.call_count, 1)
+            self.assertIn("127.0.0.1:8080/v1/chat/completions", executer.call_args[0][0])
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.object(colab_sigma, "session_prete", return_value=False):
+            with self.assertRaises(colab_sigma.ColabErreur):
+                list(colab_sigma.demander([{"role": "user", "content": "x"}]))
+
+    def test_erreur_modele_lisible(self):
+        import colab_sigma
+        with self.assertRaises(colab_sigma.ColabErreur):
+            colab_sigma._extraire_reponse({"stdout": 'SIGMA_ERREUR:{"erreur": "serveur absent"}'})
+        with self.assertRaises(colab_sigma.ColabErreur):
+            colab_sigma._extraire_reponse({"stdout": "rien"})
+
+
 class TestGardeCI(unittest.TestCase):
     def test_tout_compile_et_tests_v005_charges(self):
         import pathlib

@@ -91,6 +91,13 @@ class Reglages:
         self._dialogue_mcp.show()
         self._dialogue_mcp.raise_()
 
+    def ouvrir_colab(self):
+        from fenetre_dialogue import DialogueColab
+        self._dialogue_colab = DialogueColab(self)
+        self._dialogue_colab.show()
+        self._dialogue_colab.raise_()
+        self._dialogue_colab.activateWindow()
+
     def installation_existante(self) -> bool:
         """Vrai si Sigma a deja ete utilise (reglages deja enregistres)."""
         return any(self.reglages.contains(cle) for cle in _CLES_USAGE)
@@ -302,6 +309,7 @@ class Reglages:
         notes.setCheckable(True)
         notes.setChecked(self.notes_en_ligne)
         notes.triggered.connect(lambda on: self.basculer_notes_en_ligne(bool(on)))
+        menu.addAction("Modèle Colab (gratuit)…", self.ouvrir_colab)
         menu.addAction("Réglages…", self.ouvrir_reglages)
         # Web et outils
         self._section(menu, "Web et outils")

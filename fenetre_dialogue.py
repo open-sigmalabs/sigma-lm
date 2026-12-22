@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+import queue
 import sys
 import threading
+import webbrowser
 
 import transitions
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer
@@ -42,6 +44,7 @@ from PySide6.QtWidgets import (
 )
 
 from barre_telechargement import BarreGoogle
+import colab_sigma
 import en_fond
 import filtre_pii
 import icones
@@ -1239,6 +1242,15 @@ class DialogueAccueil(_DialogueCarte):
         self.btn_telecharger = self._bouton("Installer ce modèle", "secondaire")
         self.btn_telecharger.clicked.connect(self._telecharger_modele)
         page.addWidget(self.btn_telecharger, alignment=Qt.AlignLeft)
+        note_colab = QLabel(
+            "Autre choix : Gemma 4 26B A4B sur une session Colab gratuite, sans "
+            "téléchargement sur ce PC (il faut Internet et un compte Google).")
+        note_colab.setWordWrap(True)
+        page.addWidget(note_colab)
+        self.btn_colab = self._bouton("Utiliser Colab (gratuit)…", "secondaire")
+        self.btn_colab.clicked.connect(
+            lambda: getattr(self.fen, "ouvrir_colab", lambda: None)())
+        page.addWidget(self.btn_colab, alignment=Qt.AlignLeft)
         page.addStretch(1)
         self._maj_modele()
         return page
@@ -1648,6 +1660,236 @@ class DialogueAccueil(_DialogueCarte):
         self._dl = None
         self._marquer_vu()
         super().reject()
+
+
+class DialogueColab(_DialogueCarte):
+    """Modele Colab gratuit : accord Google, session T4, modele Gemma 4 26B."""
+
+    def __init__(self, fen):
+        super().__init__(fen)
+        self.fen = fen
+        self._occupe = False
+        self.setWindowTitle(f"Sigma {VERSION} — Modèle Colab (gratuit)")
+        self.setStyleSheet(_STYLE)
+        self.resize(660, 640)
+        racine = QVBoxLayout(self)
+        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
+        racine.setSpacing(8)
+        self._entete(racine, "Modèle Colab (gratuit)")
+        intro = QLabel(
+            "Sigma peut lancer Gemma 4 26B A4B sur une session Colab gratuite (GPU T4), "
+            "sans aucun modèle sur ce PC. La session est créée avec l'API Colab officielle, "
+            "après ton accord Google. Les échanges passent par HTTPS vers Google : aucun "
+            "tunnel public. Il faut Internet : ce mode ne marche pas hors ligne. La session "
+            "gratuite reste limitée par Google (quota, 12 h au plus, arrêt si inactif).")
+        intro.setWordWrap(True)
+        racine.addWidget(intro)
+        aide = QLabel(
+            "Configuration unique (gratuite) : <a href=\"https://console.cloud.google.com/projectcreate\">"
+            "créer un projet Google Cloud</a>, puis <a href=\"https://console.cloud.google.com/apis/api/"
+            "colaboratory.googleapis.com\">activer l'API Colab</a> dans ce projet. Colle ensuite "
+            "l'identifiant du projet (pas le nom) ci-dessous.")
+        aide.setWordWrap(True)
+        aide.setOpenExternalLinks(True)
+        aide.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        racine.addWidget(aide)
+        ligne_projet = QHBoxLayout()
+        self.champ_projet = QLineEdit(colab_sigma.projet_id())
+        self.champ_projet.setPlaceholderText("ID du projet Google Cloud (ex. sigma-colab-123456)")
+        ligne_projet.addWidget(self.champ_projet, 1)
+        self.btn_projet = self._bouton("Enregistrer le projet", "secondaire")
+        self.btn_projet.clicked.connect(self._enregistrer_projet)
+        ligne_projet.addWidget(self.btn_projet)
+        racine.addLayout(ligne_projet)
+        self.label_compte = QLabel("")
+        self.label_compte.setWordWrap(True)
+        racine.addWidget(self.label_compte)
+        ligne_compte = QHBoxLayout()
+        self.btn_google = self._bouton("Se connecter avec Google", "secondaire")
+        self.btn_google.clicked.connect(self._connexion_google)
+        ligne_compte.addWidget(self.btn_google)
+        self.btn_oublier = self._bouton("Oublier le compte", "texte")
+        self.btn_oublier.clicked.connect(self._oublier_compte)
+        ligne_compte.addWidget(self.btn_oublier)
+        ligne_compte.addStretch(1)
+        racine.addLayout(ligne_compte)
+        lien = QLabel("")
+        lien.setWordWrap(True)
+        lien.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.label_lien = lien
+        racine.addWidget(lien)
+        ligne_code = QHBoxLayout()
+        self.champ_code = QLineEdit()
+        self.champ_code.setPlaceholderText("Colle ici le code affiché par Google après l'autorisation")
+        self.champ_code.setEnabled(False)
+        ligne_code.addWidget(self.champ_code, 1)
+        self.btn_code = self._bouton("Valider le code", "secondaire")
+        self.btn_code.clicked.connect(self._valider_code)
+        self.btn_code.setEnabled(False)
+        ligne_code.addWidget(self.btn_code)
+        racine.addLayout(ligne_code)
+        ligne_modele = QHBoxLayout()
+        ligne_modele.addWidget(QLabel("Modèle :"))
+        self.combo_modele = QComboBox()
+        for cle, infos in colab_sigma.MODELES.items():
+            self.combo_modele.addItem(infos["nom"], cle)
+        idx = self.combo_modele.findData(colab_sigma.modele_choisi())
+        if idx >= 0:
+            self.combo_modele.setCurrentIndex(idx)
+        self.combo_modele.currentIndexChanged.connect(
+            lambda _i: self._choisir_modele(self.combo_modele.currentData()))
+        ligne_modele.addWidget(self.combo_modele, 1)
+        racine.addLayout(ligne_modele)
+        self.label_note = QLabel(colab_sigma.MODELES[colab_sigma.modele_choisi()]["note"])
+        self.label_note.setWordWrap(True)
+        racine.addWidget(self.label_note)
+        ligne_actions = QHBoxLayout()
+        self.btn_demarrer = self._bouton("Démarrer la session Colab", "primaire")
+        self.btn_demarrer.clicked.connect(self._demarrer)
+        ligne_actions.addWidget(self.btn_demarrer)
+        self.btn_arreter = self._bouton("Arrêter la session", "secondaire")
+        self.btn_arreter.clicked.connect(self._arreter)
+        ligne_actions.addWidget(self.btn_arreter)
+        ligne_actions.addStretch(1)
+        racine.addLayout(ligne_actions)
+        self.label_statut = QLabel("")
+        self.label_statut.setWordWrap(True)
+        racine.addWidget(self.label_statut)
+        self.journal = QPlainTextEdit()
+        self.journal.setReadOnly(True)
+        self.journal.setMaximumBlockCount(400)
+        racine.addWidget(self.journal, 1)
+        ligne = QHBoxLayout()
+        ligne.addStretch(1)
+        bouton = self._bouton("Fermer", "secondaire")
+        bouton.clicked.connect(self.accept)
+        ligne.addWidget(bouton)
+        racine.addLayout(ligne)
+        self.champ_code.textChanged.connect(lambda _t: None)
+        self.champ_code.textChanged.connect(lambda _t: self.btn_code.setEnabled(
+            not colab_sigma.connecte() and not self._occupe and bool(self.champ_code.text().strip())))
+        self._file = queue.Queue()
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._lire_file)
+        self._timer.start(350)
+        self._rafraichir()
+
+    def _rafraichir(self):
+        self.label_compte.setText(colab_sigma.statut_texte())
+        connecte = colab_sigma.connecte()
+        self.btn_google.setEnabled(not connecte and not self._occupe)
+        self.btn_oublier.setEnabled(connecte and not self._occupe)
+        self.champ_code.setEnabled(not connecte)
+        self.btn_code.setEnabled(not connecte and not self._occupe and bool(self.champ_code.text().strip()))
+        pret = colab_sigma.session_prete()
+        self.btn_demarrer.setEnabled(not self._occupe and connecte and not pret)
+        self.btn_arreter.setEnabled(not self._occupe and (pret or connecte))
+        self.champ_projet.setEnabled(not self._occupe)
+        self.btn_projet.setEnabled(not self._occupe)
+        self.combo_modele.setEnabled(not self._occupe and not pret)
+
+    def _journal(self, texte):
+        self.journal.appendPlainText(str(texte))
+        self.label_statut.setText(str(texte))
+
+    def _lire_file(self):
+        while True:
+            try:
+                genre, valeur = self._file.get_nowait()
+            except queue.Empty:
+                break
+            if genre == "log":
+                self._journal(valeur)
+            elif genre == "fini":
+                ok, message = valeur
+                self._occupe = False
+                self._journal(message)
+                self._rafraichir()
+
+    def _enregistrer_projet(self):
+        colab_sigma.definir_projet(self.champ_projet.text())
+        self._journal("Projet Google Cloud enregistré.")
+        self._rafraichir()
+
+    def _connexion_google(self):
+        url = colab_sigma.url_connexion()
+        self.label_lien.setText(url)
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+        self.champ_code.setEnabled(True)
+        self.btn_code.setEnabled(bool(self.champ_code.text().strip()))
+        self._journal("Autorise Sigma dans Chrome, puis colle le code affiché par Google.")
+
+    def _valider_code(self):
+        if self._occupe:
+            return
+        code = self.champ_code.text().strip()
+        if not code:
+            return
+        self._occupe = True
+        self._rafraichir()
+
+        def travail():
+            try:
+                colab_sigma.terminer_connexion(code)
+                self._file.put(("log", "Compte Google connecté."))
+                self._file.put(("fini", (True, "Compte Google connecté.")))
+            except Exception as exc:
+                self._file.put(("fini", (False, f"Connexion impossible : {exc}")))
+
+        threading.Thread(target=travail, daemon=True).start()
+
+    def _oublier_compte(self):
+        colab_sigma.deconnecter()
+        self.label_lien.setText("")
+        self.champ_code.setText("")
+        self._journal("Compte Google oublié sur ce PC.")
+        self._rafraichir()
+
+    def _choisir_modele(self, cle):
+        if not cle:
+            return
+        try:
+            colab_sigma.definir_modele(cle)
+            self.label_note.setText(colab_sigma.MODELES[cle]["note"])
+        except Exception as exc:
+            self._journal(str(exc))
+
+    def _demarrer(self):
+        if self._occupe:
+            return
+        self._occupe = True
+        self._rafraichir()
+
+        def progres(texte):
+            self._file.put(("log", texte))
+
+        def travail():
+            try:
+                colab_sigma.demarrer(progression=progres)
+                self._file.put(("fini", (True, "Session Colab prête : le mode local utilise Gemma 4 26B A4B.")))
+            except Exception as exc:
+                self._file.put(("fini", (False, f"Échec : {exc}")))
+
+        threading.Thread(target=travail, daemon=True).start()
+
+    def _arreter(self):
+        if self._occupe:
+            return
+        self._occupe = True
+        self._rafraichir()
+
+        def travail():
+            colab_sigma.arreter()
+            self._file.put(("fini", (True, "Session Colab arrêtée et libérée.")))
+
+        threading.Thread(target=travail, daemon=True).start()
+
+    def closeEvent(self, e):
+        self._timer.stop()
+        super().closeEvent(e)
 
 
 class DialogueMcp(_DialogueCarte):

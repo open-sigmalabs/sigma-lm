@@ -83,6 +83,7 @@ import routage
 import routeur_nim
 import securite
 import serveur_local
+import colab_sigma
 import skills
 import verificateur
 import voix
@@ -200,7 +201,10 @@ def normaliser_messages(messages):
 
 
 def demander(messages, stop, modele, temperature=0.4):
-    """Genere la reponse morceau par morceau (streaming SSE)."""
+    """Genere la reponse morceau par morceau (Colab si pret, sinon SSE local)."""
+    if colab_sigma.actif():
+        yield from colab_sigma.demander(messages, stop, temperature)
+        return
     body = json.dumps({
         "model": modele,
         "messages": normaliser_messages(messages),
