@@ -11,7 +11,7 @@ from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
 NOMS = ("modele", "confidentialite", "systeme", "mcp", "mode", "voix", "ok", "plus", "export",
         "aide", "info", "quitter", "actualiser", "media", "image", "document", "capture",
         "eclair", "ampoule", "barre", "globe", "lecon", "chevron",
-        "boussole", "ecran_local", "nuage", "cle", "ok_cercle")
+        "boussole", "ecran_local", "nuage", "cle", "ok_cercle", "fermer")
 
 
 def _tracer(p: QPainter, nom: str) -> None:
@@ -45,6 +45,9 @@ def _tracer(p: QPainter, nom: str) -> None:
     elif nom == "ok":                # coche
         p.drawLine(QPointF(5.5, 12.5), QPointF(10, 17))
         p.drawLine(QPointF(10, 17), QPointF(18.5, 7.5))
+    elif nom == "fermer":
+        p.drawLine(QPointF(6, 6), QPointF(18, 18))
+        p.drawLine(QPointF(18, 6), QPointF(6, 18))
     elif nom == "plus":
         p.drawLine(QPointF(12, 5), QPointF(12, 19))
         p.drawLine(QPointF(5, 12), QPointF(19, 12))

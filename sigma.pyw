@@ -89,6 +89,7 @@ import voix
 import web
 from config import (
     SYSTEM_EN,
+    actions as actions_config,
     MEMOIRE,
     MEMOIRE_LOCALE,
     MODEL,
@@ -119,6 +120,7 @@ from interface import (
     FOND,
     GRIS,
     H_BARRE,
+    H_ECOUTE,
     H_MAX,
     H_MIN,
     H_PASTILLE,
@@ -133,6 +135,7 @@ from interface import (
     Saisie,
     TEXTE,
     arrondir,
+    aurore,
     G_BLEU,
     G_JAUNE,
     G_ROUGE,
@@ -331,6 +334,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self._clipboard_ts = 0.0
         self.sources = []
         self.hors_ligne = False
+        self.puces = []
+        self.mode_bouton = None   # mode actif (bleu) sous la barre : importer, web ou image
         self.logo = QPixmap(str(DOSSIER / "logo_barre.png"))  # logo de la barre d'envoi
         self._logo_lisse = None
         self._logo_cote = 0
@@ -354,6 +359,19 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.b_choix = Bouton(self, "choix", "Auto", fond=FOND, fond_survol=GRIS)
         self.b_choix.setToolTip("Modèle en ligne")
         self.b_choix.clicked.connect(lambda _=False: self.choisir_en_ligne_menu())
+
+        self.b_pause = Bouton(self, "pause", fond="#26282d", fond_survol="#34373e",
+                              encre="#ffffff", encre_survol="#ffffff")
+        self.b_pause.setToolTip("Pause")
+        self.b_pause.clicked.connect(self.basculer_pause)
+        self.b_fin = Bouton(self, "fermer", fond="#d93025", fond_survol="#ea4335",
+                            encre="#ffffff", encre_survol="#ffffff")
+        self.b_fin.setToolTip("Terminer")
+        self.b_fin.clicked.connect(self.arreter_dictee)
+        self.b_pause.hide()
+        self.b_fin.hide()
+        self.anim_ecoute = QTimer(self, interval=33, timeout=self._animer_ecoute)
+        self._volume = 0.0
 
         self.reponse = Reponse(self)
         self.reponse.taille_changee.connect(self._adapter_hauteur_reponse)
@@ -420,6 +438,22 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.minuteur_memoire.timeout.connect(self.consolider_memoire)
         self.minuteur_memoire.start()
 
+        aides_puces = {
+            "importer": "Joindre : ouvre le choix d'une image ou d'un document "
+                        "(png, jpg, txt, md, pdf, docx), puis Envoyer l'envoie",
+            "web": "Rechercher : active le mode, puis appuie sur Envoyer pour chercher "
+                   "ta question sur le web",
+            "image": "Créer : active le mode, puis appuie sur Envoyer pour créer une "
+                     "image gratuitement grâce au web (sans clé)",
+        }
+        for action_id, icone, libelle in actions_config():
+            puce = Bouton(self, icone, libelle, fond=FOND, fond_survol=GRIS)
+            puce.setToolTip(aides_puces.get(action_id, libelle))
+            puce.rayon = RAYON_PUCE
+            puce.teinte = {"importer": G_BLEU, "web": G_VERT, "image": G_JAUNE}.get(action_id)
+            puce.clicked.connect(
+                lambda _=False, aid=action_id: self.basculer_mode(aid))
+            self.puces.append(puce)
         if QApplication.clipboard().text().strip():
             self._clipboard_ts = time.time()
         QApplication.clipboard().dataChanged.connect(self._sur_clipboard)
@@ -503,7 +537,130 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
     def _pastilles(self):
         return [t for t in (self._texte_pastille_document(), self._texte_pastille_skill()) if t]
 
+    def puces_visibles(self):
+        return not self.ouvert and not self.busy and self.demande_en_attente is None
+
+    def en_ecoute(self) -> bool:
+        return getattr(self, "voix", None) is not None and self.voix.ecoute
+
+    def _placer_ecoute(self):
+        """Pendant la dictee, la barre laisse place a l'ecran d'ecoute."""
+        h = H_ECOUTE + 2 * MARGE
+        self.setFixedSize(LARGEUR + 2 * MARGE, h)
+        ecran = (QApplication.screenAt(self.geometry().center())
+                 or QApplication.primaryScreen()).availableGeometry()
+        self.move(self.px_x, max(ecran.top(), self.bas - h))
+        for w in (self.champ, self.b_plus, self.b_choix, self.b_micro, self.b_envoi,
+                  self.b_fermer, self.reponse, self.b_copier, self.b_nouveau, self.b_refaire,
+                  self.b_etapes, self.b_lire, self.b_confirmer, self.b_annuler, self.b_voir,
+                  self.p_document, self.p_skill, *self.puces):
+            w.hide()
+        milieu = MARGE + LARGEUR // 2
+        bas = MARGE + H_ECOUTE
+        self.b_pause.setGeometry(milieu - 78, bas - 92, 56, 56)
+        self.b_fin.setGeometry(milieu + 22, bas - 92, 56, 56)
+        self.b_pause.show()
+        self.b_fin.show()
+        self.update()
+
+    def _animer_ecoute(self):
+        if not self.voix.en_pause:
+            self.phase += 0.07
+            cible = min(1.0, self.voix.volume / 4000)
+            self._volume += (cible - self._volume) * 0.25
+        self.update()
+
+    def basculer_pause(self):
+        if not self.voix.ecoute:
+            return
+        if self.voix.en_pause:
+            self.voix.reprendre()
+        else:
+            self.voix.mettre_en_pause()
+            self._volume = 0.0
+        self._maj_pause()
+
+    def _maj_pause(self):
+        pause = self.voix.en_pause
+        self.b_pause.icone = "reprendre" if pause else "pause"
+        self.b_pause.setToolTip(langue.t("Reprendre" if pause else "Pause"))
+        self.b_pause.update()
+        self.update()
+
+    def _peindre_ecoute(self, p):
+        cadre = QRectF(MARGE, MARGE, LARGEUR, H_ECOUTE)
+        self.carte(p, cadre, RAYON)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#08090b"))  # toujours sombre, meme en theme clair
+        p.drawRoundedRect(cadre, RAYON, RAYON)
+        aurore(p, cadre, RAYON, self.phase, self._volume * (0 if self.voix.en_pause else 1))
+        if self.voix.en_pause:
+            p.setBrush(QColor(8, 9, 11, 140))
+            p.drawRoundedRect(cadre, RAYON, RAYON)
+        police = QFont(POLICE)
+        police.setPixelSize(18)
+        police.setWeight(QFont.DemiBold)
+        p.setFont(police)
+        titre = QRectF(MARGE, MARGE + 18, LARGEUR, 28)
+        large = p.fontMetrics().horizontalAdvance("Sigma")
+        if not self.logo.isNull():
+            p.drawPixmap(QRectF(titre.center().x() - large / 2 - 28, titre.top() + 4, 20, 20),
+                         self.logo, QRectF(self.logo.rect()))
+        p.setPen(QPen(degrade_google(QRectF(titre.center().x() - large / 2, 0, large * 2, 1)), 1))
+        p.drawText(titre, Qt.AlignCenter, "Sigma")
+        haut = MARGE + 60
+        joint = self.document.nom if self.document is not None else self.image_nom if self.image else ""
+        if joint:                                   # fichier joint, comme une carte
+            police.setPixelSize(13)
+            police.setWeight(QFont.Medium)
+            p.setFont(police)
+            nom = p.fontMetrics().elidedText(joint, Qt.ElideMiddle, 250)
+            largeur = max(130, p.fontMetrics().horizontalAdvance(nom) + 32)
+            puce = QRectF(MARGE + (LARGEUR - largeur) / 2, haut, largeur, 52)
+            p.setPen(QPen(QColor(255, 255, 255, 30), 1))
+            p.setBrush(QColor("#1e1f22"))
+            p.drawRoundedRect(puce, 16, 16)
+            p.setPen(QColor("#e3e3e3"))
+            p.drawText(puce.adjusted(16, 7, -16, -25), Qt.AlignVCenter, nom)
+            genre = Path(joint).suffix.lstrip(".").upper()[:4] or "?"
+            police.setPixelSize(10)
+            police.setWeight(QFont.Bold)
+            p.setFont(police)
+            badge = QRectF(puce.left() + 16, puce.bottom() - 22, p.fontMetrics().horizontalAdvance(genre) + 10, 15)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor("#d93025" if genre == "PDF" else "#1a73e8"))
+            p.drawRoundedRect(badge, 4, 4)
+            p.setPen(QColor("#ffffff"))
+            p.drawText(badge, Qt.AlignCenter, genre)
+            haut += 62
+        police.setPixelSize(19)
+        police.setWeight(QFont.Normal)
+        p.setFont(police)
+        dicte = self.champ.text().strip()
+        texte = dicte or langue.t("En pause" if self.voix.en_pause else "Écoute… parle maintenant")
+        if len(texte) > 150:            # on montre la fin de la dictee
+            texte = "…" + texte[-150:]
+        p.setPen(QColor("#e8eaed" if dicte else "#aeb1b6"))
+        p.drawText(QRectF(MARGE + 40, haut, LARGEUR - 80, 96),
+                   Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap, texte)
+        police.setPixelSize(12)
+        p.setFont(police)
+        p.setPen(QColor("#ffffff"))
+        for bouton, libelle in ((self.b_pause, "Reprendre" if self.voix.en_pause else "Pause"),
+                                (self.b_fin, "Terminer")):
+            g = bouton.geometry()
+            p.drawText(QRectF(g.center().x() - 50, g.bottom() + 6, 100, 18),
+                       Qt.AlignCenter, langue.t(libelle))
+
     def placer(self):
+        if self.en_ecoute():
+            self._placer_ecoute()
+            return
+        if hasattr(self, "b_fin"):
+            self.b_pause.hide()
+            self.b_fin.hide()
+            for w in (self.champ, self.b_plus, self.b_choix, self.b_envoi, self.b_fermer):
+                w.show()
         larg = LARGEUR + 2 * MARGE
         ecran = (QApplication.screenAt(self.geometry().center())
                  or QApplication.primaryScreen()).availableGeometry()
@@ -512,6 +669,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.h_reponse = min(
                 self.h_reponse, ecran.height() - self.h_barre - ECART - 2 * MARGE)
             h += self.h_reponse + ECART
+        puces = self.puces_visibles()
+        if puces:
+            h += 40 + ECART
         pastilles = self._pastilles()
         if pastilles:
             h += H_PASTILLE + ECART
@@ -548,6 +708,25 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 x += large + 8
         self.b_envoi.setGeometry(MARGE + LARGEUR - 100, bas - 56, 40, 40)
         self.b_fermer.setGeometry(MARGE + LARGEUR - 52, bas - 56, 40, 40)
+
+        police_puce = QFont(POLICE)
+        police_puce.setPixelSize(13)
+        police_puce.setBold(True)
+        mesures_puce = QFontMetrics(police_puce)
+        # puces de meme largeur (la plus longue, au moins 96 px), sans depasser la barre
+        textes = [p for p in self.puces if p.text()]
+        voulue = max([96] + [max(mesures_puce.horizontalAdvance(l)
+                                 for l in p.text().split("\n")) + 52
+                            for p in textes])
+        libre = LARGEUR - 28 - 8 * (len(self.puces) - 1) - 40 * (len(self.puces) - len(textes))
+        uniforme = min(voulue, libre // max(1, len(textes)))
+        largeurs = [uniforme if p.text() else 40 for p in self.puces]
+        total = sum(largeurs) + 8 * max(0, len(self.puces) - 1)
+        x = MARGE + max(0, (LARGEUR - total) // 2)
+        for puce, large in zip(self.puces, largeurs):
+            puce.setVisible(puces)
+            puce.setGeometry(x, MARGE, large, 40)
+            x += large + 8
 
         en_confirm = self.ouvert and self.demande_en_attente is not None
         self.reponse.setVisible(self.ouvert)
@@ -619,7 +798,13 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
+        if self.en_ecoute():
+            self._peindre_ecoute(p)
+            return
         yb = self.height() - MARGE - self.h_barre
+        if self.puces_visibles():
+            for puce in self.puces:
+                self.carte(p, QRectF(puce.geometry()), RAYON_PUCE)
         for pastille in (self.p_document, self.p_skill):
             if not pastille.isHidden():
                 self.carte(p, QRectF(pastille.geometry()), RAYON_PUCE)
@@ -818,12 +1003,16 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.voix.definir_langue(langue.langue())
         if not self.voix.demarrer():
             return
-        self.pulsation.start()
+        self._volume = 0.0
+        self._maj_pause()
+        self.anim_ecoute.start()
         self.champ.setPlaceholderText("Écoute… parle maintenant")
         self.b_micro.icone = "stop"
         self.b_micro.setToolTip("Arrêter la dictée  (Ctrl+Maj+Espace)")
         self.b_micro.update()
         self.etat_bouton()
+        self.placer()
+        self.setFocus()
 
     def arreter_dictee(self):
         if getattr(self, "voix", None) is None:
@@ -831,8 +1020,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         etait = self.voix.ecoute
         if etait:
             self.voix.arreter()
-            if not self.busy:
-                self.pulsation.stop()
+            self.anim_ecoute.stop()
         self.champ.regler_discret(False)
         self.champ.setPlaceholderText("Demande à Sigma")
         self.b_micro.icone = "micro"
@@ -841,6 +1029,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.etat_bouton()
         if etait:
             self.placer()
+            self.champ.setFocus()
 
     def _dictee_provisoire(self, texte):
         self.champ.setText(self._dictee_base + texte)
@@ -926,6 +1115,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.demande_en_attente = None
             self.ouvert = False
             self.placer()
+        elif self.mode_bouton is not None:
+            self.mode_bouton = None
+            self.maj_puces()
         elif self.ouvert:
             self.ouvert = False
             self.placer()
@@ -954,8 +1146,10 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.skill = None
         self._tour_document = None
         self._detail = ""
+        self.mode_bouton = None
         self.champ.clear()
         self.champ.setFocus()
+        self.maj_puces()
 
     def basculer_etapes(self):
         if not self._detail:
@@ -983,6 +1177,35 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.lancer(self.demande[0], ("/local " if local else "") + question, True)
             return
         self.lancer(*self.demande)
+
+    def basculer_mode(self, action_id):
+        """Un clic active le mode (bouton bleu) ; un second clic l'eteint.
+
+        Les modes sont exclusifs : « Rechercher » et « Creer » ne peuvent pas
+        etre actifs en meme temps. Rien n'est envoye avant le bouton Envoyer.
+        """
+        if self.busy:
+            return
+        if self.mode_bouton == action_id:
+            self.mode_bouton = None
+            self.maj_puces()
+            return
+        self.mode_bouton = action_id
+        self.maj_puces()
+        if action_id == "importer" and not self.importer_fichier():
+            self.mode_bouton = None
+            self.maj_puces()
+
+    def maj_puces(self):
+        """Peint en bleu le seul bouton actif et met a jour le bouton Envoyer."""
+        for (action_id, _icone, _libelle), puce in zip(actions_config(), self.puces):
+            if action_id == self.mode_bouton:
+                puce.couleurs = (BLEU, c("#2f5fc0"), c("#ffffff"), c("#ffffff"))
+            else:
+                puce.couleurs = (FOND, GRIS, DOUX, TEXTE)
+            puce.update()
+        self.etat_bouton()
+        self.placer()
 
     def recherche_web(self):
         """Bouton « Recherche web » : envoie la question saisie avec une recherche web."""
@@ -1212,12 +1435,41 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.arreter_dictee()
         if self.busy:
             return
+        mode = self.mode_bouton
         question = self.champ.text().strip()
+        if mode == "importer":
+            self.mode_bouton = None
+            self.maj_puces()
+            if not question and self.document is None and self.image is None:
+                return
+        if mode == "web" and not question:
+            self.recu = ""
+            self.sources = []
+            self.afficher(
+                langue.t("Écris ta question dans la barre, puis appuie sur Envoyer."),
+                DOUX, statut="Rechercher")
+            return
+        if mode == "image" and not question:
+            self.recu = ""
+            self.sources = []
+            self.afficher(
+                langue.t("Écris une description de l'image dans la barre, puis appuie "
+                         "sur Envoyer."),
+                DOUX, statut="Créer")
+            return
         if not question and self.image:  # « appuie sur Entree » doit suffire
             question = "Décris cette image en détail."
         if not question and self.document is not None:
             question = "Résume ce document."
         if not question:
+            return
+        if mode in ("web", "image"):
+            self.mode_bouton = None
+            self.maj_puces()
+            self.question = question
+            self.coupe = False
+            prefixe = "/web " if mode == "web" else "/image "
+            self.lancer(systeme_config(), prefixe + question, mode == "web")
             return
         self.question = question
         self.coupe = False

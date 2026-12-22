@@ -1,5 +1,6 @@
 """Couleurs, dimensions et petits widgets de la barre."""
 import ctypes
+import math
 import sys
 from PySide6.QtCore import (
     QAbstractNativeEventFilter,
@@ -105,6 +106,7 @@ def ombre():
 
 
 H_MIN, H_MAX = 120, 540
+H_ECOUTE = 400         # ecran d'ecoute (dictee)
 H_PASTILLE = 36        # pastilles du document et de la skill joints
 
 
@@ -143,6 +145,34 @@ def lueur(p, r, rayon):
     bleu.setAlpha(0)
     g.setColorAt(1.0, bleu)
     p.fillPath(forme, QBrush(g))
+
+
+def aurore(p, r, rayon, phase, volume):
+    """Vague lumineuse de l'ecran d'ecoute ; `volume` (0 a 1) la fait monter."""
+    p.save()
+    forme = QPainterPath()
+    forme.addRoundedRect(r, rayon, rayon)
+    p.setClipPath(forme)
+    p.setPen(Qt.NoPen)
+    for i, (teinte, x, large, haut, alpha) in enumerate((
+            ("#1b4fd8", 0.50, 0.95, 0.56, 230), ("#4285f4", 0.22, 0.48, 0.42, 220),
+            ("#4cc2ff", 0.46, 0.34, 0.34, 190), ("#8e7cf8", 0.80, 0.44, 0.46, 210))):
+        onde = math.sin(phase * (0.9 + i * 0.23) + i * 1.9)
+        cx = r.left() + r.width() * (x + 0.06 * math.cos(phase * 0.7 + i))
+        ry = r.height() * haut * (0.78 + 0.14 * onde + 0.45 * volume)
+        rx = r.width() * large
+        p.save()
+        p.translate(cx, r.bottom() - 40)
+        p.scale(rx, ry)
+        g = QRadialGradient(QPointF(0, 0), 1.0)
+        couleur = QColor(teinte)
+        for position, part in ((0.0, 1.0), (0.45, 0.6), (1.0, 0.0)):
+            couleur.setAlpha(int(alpha * part))
+            g.setColorAt(position, couleur)
+        p.setBrush(QBrush(g))
+        p.drawEllipse(QPointF(0, 0), 1.0, 1.0)
+        p.restore()
+    p.restore()
 
 
 def arrondir(menu):
@@ -271,6 +301,17 @@ class Bouton(QAbstractButton):
             p.drawLine(QPointF(x, y + 7), QPointF(x, y - 7))
             p.drawLine(QPointF(x - 6, y - 1), QPointF(x, y - 7))
             p.drawLine(QPointF(x + 6, y - 1), QPointF(x, y - 7))
+        elif self.icone == "pause":
+            p.setPen(Qt.NoPen)
+            p.setBrush(couleur)
+            for dx in (-6, 2):
+                p.drawRoundedRect(QRectF(x + dx, y - 7, 4, 14), 1.5, 1.5)
+        elif self.icone == "reprendre":
+            triangle = QPainterPath(QPointF(x - 4, y - 7))
+            triangle.lineTo(x + 7, y)
+            triangle.lineTo(x - 4, y + 7)
+            triangle.closeSubpath()
+            p.fillPath(triangle, couleur)
         elif self.icone == "stop":
             p.setPen(Qt.NoPen)
             p.setBrush(couleur)

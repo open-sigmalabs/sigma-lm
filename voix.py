@@ -167,6 +167,8 @@ class Dictee(QObject):
         self._segment = bytearray()
         self._confirme = ""
         self._dernier = ""
+        self.en_pause = False
+        self.volume = 0.0              # niveau du dernier morceau (anime l'ecran d'ecoute)
         self._timer = QTimer(self, interval=100, timeout=self._lire)
 
     @property
@@ -205,6 +207,8 @@ class Dictee(QObject):
         self._confirme = ""
         self._dernier = ""
         self._ecoute = True
+        self.en_pause = False
+        self.volume = 0.0
         self._timer.start()
         self.etat.emit(True)
         return True
@@ -215,13 +219,45 @@ class Dictee(QObject):
         self._timer.stop()
         self._ecoute = False
         self._appareil = None
-        self._couper_source()
-        if self._segment:        # dernier morceau : on le transcrit pour ne rien perdre
-            texte = self._transcrire(self._segment)
+        if not self.en_pause:    # en pause, le micro est deja coupe
+            self._couper_source()
+        self.en_pause = False
+        self._vider_segment()
+        self.etat.emit(False)
+
+    def _vider_segment(self) -> None:
+        """Transcrit le dernier morceau pour ne rien perdre."""
+        segment, self._segment = self._segment, bytearray()
+        dernier, self._dernier = self._dernier, ""
+        self.volume = 0.0
+        if segment:
+            texte = self._transcrire(segment) or dernier
             if texte:
                 self._confirmer(texte)
-        self._segment = bytearray()
-        self.etat.emit(False)
+
+    def mettre_en_pause(self) -> None:
+        """Coupe vraiment le micro, sans perdre le texte deja dicte."""
+        if not self._ecoute or self.en_pause:
+            return
+        self._timer.stop()
+        self._appareil = None
+        self._couper_source()
+        self.en_pause = True
+        self._vider_segment()
+
+    def reprendre(self) -> bool:
+        if not self._ecoute or not self.en_pause:
+            return False
+        try:
+            self._appareil = self._source.demarrer()
+            if self._appareil is None:
+                raise OSError("Le micro n'a pas démarré (autorisation refusée ?).")
+        except Exception as exc:
+            self.erreur.emit(str(exc))
+            return False
+        self.en_pause = False
+        self._timer.start()
+        return True
 
     def _couper_source(self) -> None:
         try:
@@ -243,8 +279,9 @@ class Dictee(QObject):
     # --- traitement (appele par le timer, ou directement en test)
     def traiter(self, donnees: bytes) -> None:
         """Ajoute de l'audio (PCM 16 kHz mono). Une transcription par seconde d'audio."""
-        if not donnees:
+        if not donnees or self.en_pause:
             return
+        self.volume = _rms(donnees)
         self._segment.extend(donnees)
         if len(self._segment) < int(PAS * OCTETS_PAR_SECONDE):
             return

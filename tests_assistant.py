@@ -4957,10 +4957,15 @@ class TestLangue(unittest.TestCase):
         import langue
         langue.choisir("fr")
         self.assertEqual(config.systeme(), config.SYSTEM)
-        self.assertFalse(hasattr(config, "actions"))  # plus de boutons de mode
+        self.assertEqual(config.actions()[0][2], "Joindre")
+        self.assertEqual(config.actions()[1][2], "Rechercher")
+        self.assertEqual(config.actions()[2][2], "Créer")
         langue.choisir("en")
         self.assertEqual(config.systeme(), config.SYSTEM_EN)
         self.assertIn("English", config.systeme_en_ligne())
+        self.assertEqual(config.actions()[0][2], "Attach")
+        self.assertEqual(config.actions()[1][2], "Search")
+        self.assertEqual(config.actions()[2][2], "Create")
 
     def test_choix_enregistre_dans_les_reglages(self):
         import langue
