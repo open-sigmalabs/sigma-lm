@@ -76,20 +76,6 @@ SYSTEM_EN_LIGNE_EN = (
 )
 
 
-# boutons sous la barre : (id, icone, libelle)
-ACTIONS = (
-    ("importer", "document", "Joindre"),
-    ("web", "globe", "Rechercher"),
-    ("image", "image", "Créer"),
-)
-
-
-ACTIONS_EN = (
-    ("importer", "document", "Attach"),
-    ("web", "globe", "Search"),
-    ("image", "image", "Create"),
-)
-
 
 def systeme():
     """Consigne systeme du modele local, dans la langue de l'interface."""
@@ -102,8 +88,3 @@ def systeme_en_ligne():
     import langue
     return SYSTEM_EN_LIGNE if langue.est_fr() else SYSTEM_EN_LIGNE_EN
 
-
-def actions():
-    """Boutons sous la barre (libelles) dans la langue de l'interface."""
-    import langue
-    return ACTIONS if langue.est_fr() else ACTIONS_EN

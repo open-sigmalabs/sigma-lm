@@ -604,22 +604,23 @@ class TestDesign(unittest.TestCase):
                           if image.pixelColor(x, y).alpha() > 60)
             self.assertGreater(opaques, 20, nom)
 
-    def test_puces_de_meme_largeur_sans_depasser_la_barre(self):
+    def test_plus_de_boutons_de_mode_sous_la_barre(self):
         import interface
         from tests_assistant import _Isole
         with tempfile.TemporaryDirectory() as tmp:
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
             try:
+                self.assertFalse(hasattr(fen, "puces"))
+                self.assertFalse(hasattr(fen, "mode_bouton"))
                 for code in ("fr", "en"):
                     langue.choisir(code)
                     langue.traduire_interface(fen)
                     fen.placer()
-                    avec_texte = [p for p in fen.puces if p.text()]
-                    self.assertGreater(len(avec_texte), 2)
-                    self.assertEqual(len({p.width() for p in avec_texte}), 1, code)
-                    dernier = max(fen.puces, key=lambda p: p.x())
-                    self.assertLessEqual(dernier.x() + dernier.width(),
-                                         interface.MARGE + interface.LARGEUR, code)
+                    for bouton in (fen.b_plus, fen.b_choix, fen.b_micro,
+                                   fen.b_envoi, fen.b_fermer):
+                        self.assertGreaterEqual(bouton.x(), interface.MARGE, code)
+                        self.assertLessEqual(bouton.x() + bouton.width(),
+                                             interface.MARGE + interface.LARGEUR, code)
             finally:
                 fen.close()
 
@@ -659,7 +660,7 @@ class TestDesign(unittest.TestCase):
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
             try:
                 for bouton in (fen.b_copier, fen.b_nouveau, fen.b_refaire, fen.b_envoi,
-                               fen.b_fermer, *fen.puces):
+                               fen.b_fermer, fen.b_plus, fen.b_choix):
                     self.assertTrue(bouton.accessibleName().strip(), bouton.icone)
                     self.assertTrue(bouton.toolTip().strip() or bouton.text(), bouton.icone)
             finally:

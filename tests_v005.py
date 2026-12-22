@@ -851,23 +851,19 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
             serveur.shutdown()
             serveur.server_close()
 
-    def test_boutons_remplaces(self):
+    def test_boutons_modes_retires(self):
         with tempfile.TemporaryDirectory() as tmp:
             fen = self._fen(tmp)
             try:
-                textes = [p.text() for p in fen.puces]
-                self.assertEqual(len(textes), 3)
-                self.assertEqual(textes[0], "Joindre")
-                self.assertEqual(textes[1], "Rechercher")
-                self.assertEqual(textes[2], "Créer")
-                for puce in fen.puces:
-                    self.assertTrue(puce.toolTip().strip())
-                    self.assertTrue(puce.accessibleName().strip())
-                import interface
-                gauche = min(p.x() for p in fen.puces) - interface.MARGE
-                droite = (interface.MARGE + interface.LARGEUR
-                          - max(p.x() + p.width() for p in fen.puces))
-                self.assertLessEqual(abs(gauche - droite), 1)
+                # les trois boutons Joindre, Rechercher et Creer sous la barre sont retires
+                self.assertFalse(hasattr(fen, "puces"))
+                self.assertFalse(hasattr(fen, "mode_bouton"))
+                self.assertFalse(hasattr(fen, "basculer_mode"))
+                self.assertFalse(hasattr(fen, "maj_puces"))
+                from PySide6.QtWidgets import QPushButton
+                textes_boutons = [b.text() for b in fen.findChildren(QPushButton)]
+                for retire in ("Joindre", "Rechercher", "Créer"):
+                    self.assertNotIn(retire, textes_boutons)
                 menu = [a.text() for a in fen.menu().actions()]
                 self.assertIn("Joindre une image ou un document…  (Ctrl+O)", menu)
                 self.assertIn("Créer une image…", menu)
@@ -907,84 +903,50 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
             finally:
                 fen.close()
 
-    def test_boutons_modes_exclusifs_sans_envoi(self):
+    def test_envoyer_et_commandes_sans_bouton_de_mode(self):
         import interface
-        with tempfile.TemporaryDirectory() as tmp:
-            fen = self._fen(tmp)
-            try:
-                lances = []
-                fen.lancer = lambda *a, **k: lances.append(a)
-                # un clic sur le bouton n'envoie rien : il active seulement le mode
-                fen.champ.clear()
-                fen.puces[1].click()
-                self.assertEqual(fen.mode_bouton, "web")
-                self.assertEqual(lances, [])
-                self.assertEqual(fen.puces[1].couleurs[0], interface.BLEU)
-                self.assertEqual(fen.puces[0].couleurs[0], interface.FOND)
-                self.assertEqual(fen.puces[2].couleurs[0], interface.FOND)
-                # rien d'ecrit : Envoyer reste gris, meme avec le mode bleu
-                self.assertFalse(fen.b_envoi.isEnabled())
-                self.assertEqual(fen.b_envoi.couleurs[0], interface.GRIS)
-                fen.champ.setText("bonjour")
-                fen.etat_bouton()
-                self.assertTrue(fen.b_envoi.isEnabled())
-                self.assertEqual(fen.b_envoi.couleurs[0], interface.BLEU)
-                fen.champ.clear()
-                fen.etat_bouton()
-                # Rechercher et Creer ne peuvent pas etre actifs en meme temps
-                fen.puces[2].click()
-                self.assertEqual(fen.mode_bouton, "image")
-                self.assertEqual(fen.puces[2].couleurs[0], interface.BLEU)
-                self.assertEqual(fen.puces[1].couleurs[0], interface.FOND)
-                self.assertEqual(lances, [])
-                # un second clic eteint le mode
-                fen.puces[2].click()
-                self.assertIsNone(fen.mode_bouton)
-                self.assertEqual(fen.puces[2].couleurs[0], interface.FOND)
-            finally:
-                fen.close()
-
-    def test_envoyer_utilise_le_mode_bleu(self):
         with tempfile.TemporaryDirectory() as tmp:
             fen = self._fen(tmp)
             try:
                 vus, lances = [], []
                 fen.afficher = lambda message, *a, **k: vus.append(message)
                 fen.lancer = lambda *a, **k: lances.append(a)
-                # mode Rechercher : sans texte, message et mode garde
-                fen.basculer_mode("web")
+                # rien d'ecrit : Envoyer reste gris et n'envoie rien
                 fen.champ.clear()
+                fen.etat_bouton()
+                self.assertFalse(fen.b_envoi.isEnabled())
+                self.assertEqual(fen.b_envoi.couleurs[0], interface.GRIS)
                 fen.envoyer()
                 self.assertEqual(lances, [])
-                self.assertEqual(fen.mode_bouton, "web")
-                self.assertIn("Envoyer", vus[-1])
-                # avec texte : /web puis le mode s'eteint
-                fen.champ.setText("météo à Paris")
-                fen.envoyer()
-                self.assertEqual(len(lances), 1)
-                self.assertEqual(lances[0][1], "/web météo à Paris")
-                self.assertIsNone(fen.mode_bouton)
-                # mode Creer
-                fen.basculer_mode("image")
-                fen.champ.clear()
-                fen.envoyer()
-                self.assertEqual(len(lances), 1)
-                self.assertEqual(fen.mode_bouton, "image")
-                self.assertIn("description", vus[-1])
-                fen.champ.setText("un chat bleu")
-                fen.envoyer()
-                self.assertEqual(len(lances), 2)
-                self.assertEqual(lances[1][1], "/image un chat bleu")
-                self.assertIsNone(fen.mode_bouton)
-                # sans mode bleu : envoi normal
+                # avec texte : Envoyer devient bleu et envoie la question
                 fen.champ.setText("bonjour")
+                fen.etat_bouton()
+                self.assertTrue(fen.b_envoi.isEnabled())
+                self.assertEqual(fen.b_envoi.couleurs[0], interface.BLEU)
                 fen.envoyer()
-                self.assertEqual(len(lances), 3)
-                self.assertEqual(lances[2][1], "bonjour")
+                self.assertEqual(len(lances), 1)
+                self.assertEqual(lances[0][1], "bonjour")
+                # /web et /image marchent toujours depuis la barre
+                fen.champ.setText("/web météo à Paris")
+                fen.envoyer()
+                self.assertEqual(lances[-1][1], "/web météo à Paris")
+                fen.champ.setText("/image un chat bleu")
+                fen.envoyer()
+                self.assertEqual(lances[-1][1], "/image un chat bleu")
+                # le menu garde la recherche web et la creation d'image
+                fen.champ.setText("météo à Paris")
+                fen.recherche_web()
+                self.assertEqual(lances[-1][1], "/web météo à Paris")
+                fen.champ.setText("un chat bleu")
+                fen.creer_image()
+                self.assertEqual(lances[-1][1], "/image un chat bleu")
+                fen.champ.clear()
+                fen.creer_image()
+                self.assertIn("Créer une image", vus[-1])
             finally:
                 fen.close()
 
-    def test_mode_joindre_puis_envoyer(self):
+    def test_joindre_puis_envoyer(self):
         with tempfile.TemporaryDirectory() as tmp:
             fen = self._fen(tmp)
             try:
@@ -993,19 +955,9 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
                 txt = Path(tmp) / "note.txt"
                 txt.write_text("bonjour", encoding="utf-8")
                 fen.champ.clear()
-                # annuler le choix : pas de mode bleu qui reste bloque
-                with mock.patch.object(self.sigma_mod.QFileDialog, "getOpenFileName",
-                                       return_value=("", "")):
-                    fen.basculer_mode("importer")
-                self.assertIsNone(fen.mode_bouton)
-                with mock.patch.object(self.sigma_mod.QFileDialog, "getOpenFileName",
-                                       return_value=(str(txt), "")):
-                    fen.puces[0].click()
-                self.assertEqual(fen.mode_bouton, "importer")
+                self.assertTrue(fen.importer_chemin(str(txt)))
                 self.assertIsNotNone(fen.document)
-                self.assertFalse(fen.document is None)
                 fen.envoyer()
-                self.assertIsNone(fen.mode_bouton)
                 self.assertEqual(len(lances), 1)
                 self.assertEqual(lances[0][1], "Résume ce document.")
             finally:
