@@ -40,11 +40,24 @@ NOM_VOIX_PIPER = "fr_FR-siwis-medium"
 FICHIER_PIPER = DOSSIER_PIPER / f"{NOM_VOIX_PIPER}.onnx"
 
 # ------------------------------------------------------------ disponibilite
-def disponibilite() -> tuple[bool, str]:
-    """La dictee locale peut-elle demarrer ? (module audio, faster-whisper, modele)."""
+def _audio_present() -> bool:
+    """Un module de capture audio est-il disponible (sounddevice, sinon QtMultimedia) ?"""
+    for nom in ("sounddevice", "PySide6.QtMultimedia"):
+        try:
+            if importlib.util.find_spec(nom) is not None:
+                return True
+        except Exception:
+            pass
     try:
         from PySide6 import QtMultimedia  # noqa: F401
+        return True
     except Exception:
+        return False
+
+
+def disponibilite() -> tuple[bool, str]:
+    """La dictee locale peut-elle demarrer ? (module audio, faster-whisper, modele)."""
+    if not _audio_present():
         return False, ("La dictée a besoin du module audio de PySide6 (QtMultimedia), "
                        "absent ici.")
     if importlib.util.find_spec("faster_whisper") is None:
@@ -113,6 +126,73 @@ def transcrire(donnees: bytes, langue: str = "fr") -> str:
     segments, _info = _transcripteur.transcribe(
         flottants, language=(langue or "fr"), beam_size=1, vad_filter=False)
     return " ".join(s.text.strip() for s in segments).strip()
+
+
+class _FluxSon:
+    """Flux PCM 16 kHz mono rempli par le callback sounddevice (thread PortAudio)."""
+
+    def __init__(self):
+        self._tampon = bytearray()
+        self._verrou = threading.Lock()
+        self._flux = None
+
+    def demarrer(self):
+        import sounddevice as sd
+
+        def rappel(indata, frames, temps, statut):
+            with self._verrou:
+                self._tampon.extend(indata.tobytes())
+
+        self._flux = sd.InputStream(samplerate=FREQUENCE, channels=1, dtype="int16",
+                                    blocksize=int(FREQUENCE * 0.05), callback=rappel)
+        self._flux.start()
+        return self
+
+    def readAll(self):
+        with self._verrou:
+            donnees = bytes(self._tampon)
+            self._tampon.clear()
+        return donnees
+
+    def arreter(self):
+        flux, self._flux = self._flux, None
+        if flux is not None:
+            try:
+                flux.stop()
+                flux.close()
+            except Exception:
+                pass
+
+
+class _SourceSon:
+    """Micro reel par sounddevice (WASAPI) : fiable quand QtMultimedia ne recoit rien."""
+
+    def __init__(self, parent=None):
+        self._flux = None
+
+    def demarrer(self):
+        flux = _FluxSon()
+        try:
+            flux.demarrer()
+        except Exception as exc:
+            raise OSError(f"Le micro n'a pas démarré : {exc}") from exc
+        self._flux = flux
+        return flux
+
+    def arreter(self):
+        flux, self._flux = self._flux, None
+        if flux is not None:
+            flux.arreter()
+
+
+def _choisir_source(parent=None):
+    """sounddevice d'abord (capture WASAPI fiable), sinon QtMultimedia."""
+    try:
+        if importlib.util.find_spec("sounddevice") is not None:
+            return _SourceSon(parent)
+    except Exception:
+        pass
+    return _SourceQt(parent)
 
 
 class _SourceQt:
@@ -196,7 +276,7 @@ class Dictee(QObject):
             self.erreur.emit(message)
             return False
         if self._source is None:
-            self._source = _SourceQt(self._parent)
+            self._source = _choisir_source(self._parent)
         try:
             self._appareil = self._source.demarrer()
             if self._appareil is None:

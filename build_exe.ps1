@@ -72,6 +72,7 @@ try {
         '--specpath', (Join-Path $root 'build'),
         '--additional-hooks-dir', (Join-Path $root 'build_hooks'),
         '--hidden-import', 'PySide6.QtMultimedia',
+        '--hidden-import', 'sounddevice',
         '--add-data', ((Join-Path $root 'logo.png') + ';.'),
         '--add-data', ((Join-Path $root 'logo.ico') + ';.'),
         '--add-data', ((Join-Path $root 'logo_barre.png') + ';.'),

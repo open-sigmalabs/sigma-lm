@@ -168,7 +168,7 @@ You can also run `installer.ps1` inside a local clone: it then installs in the c
 py -3.12 -m pip install -r requirements.txt
 ```
 
-Core dependencies: `PySide6`, `pygments`, `ddgs`, `sympy`, `numpy`, `psutil`, `cryptography`, `onnxruntime`, `tokenizers` (see `requirements.txt`). For reproducible installs, `requirements.lock` pins exact versions and SHA-256 hashes; use `installer.ps1 -Locked` or `pip install --require-hashes --only-binary=:all: -r requirements.lock`. `python sbom.py --check` verifies the lock and `python sbom.py --cyclonedx [file]` writes a CycloneDX SBOM.
+Core dependencies: `PySide6`, `pygments`, `ddgs`, `sympy`, `numpy`, `psutil`, `cryptography`, `onnxruntime`, `tokenizers`, `sounddevice` (see `requirements.txt`). For reproducible installs, `requirements.lock` pins exact versions and SHA-256 hashes; use `installer.ps1 -Locked` or `pip install --require-hashes --only-binary=:all: -r requirements.lock`. `python sbom.py --check` verifies the lock and `python sbom.py --cyclonedx [file]` writes a CycloneDX SBOM.
 
 ### Optional: enhanced PII filter
 
