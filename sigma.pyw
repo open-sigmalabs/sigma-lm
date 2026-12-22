@@ -86,10 +86,10 @@ import serveur_local
 import skills
 import verificateur
 import voix
+import transitions
 import web
 from config import (
     SYSTEM_EN,
-    actions as actions_config,
     MEMOIRE,
     MEMOIRE_LOCALE,
     MODEL,
@@ -136,6 +136,10 @@ from interface import (
     TEXTE,
     arrondir,
     aurore,
+    H_IMAGE,
+    MenuChoix,
+    trame_image,
+    trois_points,
     G_BLEU,
     G_JAUNE,
     G_ROUGE,
@@ -334,14 +338,16 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self._clipboard_ts = 0.0
         self.sources = []
         self.hors_ligne = False
-        self.puces = []
-        self.mode_bouton = None   # mode actif (bleu) sous la barre : importer, web ou image
+        self._apparition = 1.0   # fondu de la carte de reponse
+        self._visibles = set()
         self.logo = QPixmap(str(DOSSIER / "logo_barre.png"))  # logo de la barre d'envoi
         self._logo_lisse = None
         self._logo_cote = 0
 
         self.champ = Saisie(self, self.envoyer, self.rappeler, self.afficher_raccourcis)
         self.champ.textChanged.connect(self.etat_bouton)
+        self.champ.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.champ.customContextMenuRequested.connect(self.clic_droit_saisie)
         self.champ.textChanged.connect(self.ajuster_saisie)
         self.champ.document().documentLayout().documentSizeChanged.connect(
             self.ajuster_saisie)
@@ -353,9 +359,6 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.b_fermer.clicked.connect(self.close)
         self.b_fermer.setToolTip("Quitter")
 
-        self.b_plus = Bouton(self, "nouveau", fond=FOND, fond_survol=GRIS)
-        self.b_plus.setToolTip("Ouvrir le menu")
-        self.b_plus.clicked.connect(lambda _=False: self.ouvrir_menu())
         self.b_choix = Bouton(self, "choix", "Auto", fond=FOND, fond_survol=GRIS)
         self.b_choix.setToolTip("Modèle en ligne")
         self.b_choix.clicked.connect(lambda _=False: self.choisir_en_ligne_menu())
@@ -438,22 +441,6 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.minuteur_memoire.timeout.connect(self.consolider_memoire)
         self.minuteur_memoire.start()
 
-        aides_puces = {
-            "importer": "Joindre : ouvre le choix d'une image ou d'un document "
-                        "(png, jpg, txt, md, pdf, docx), puis Envoyer l'envoie",
-            "web": "Rechercher : active le mode, puis appuie sur Envoyer pour chercher "
-                   "ta question sur le web",
-            "image": "Créer : active le mode, puis appuie sur Envoyer pour créer une "
-                     "image gratuitement grâce au web (sans clé)",
-        }
-        for action_id, icone, libelle in actions_config():
-            puce = Bouton(self, icone, libelle, fond=FOND, fond_survol=GRIS)
-            puce.setToolTip(aides_puces.get(action_id, libelle))
-            puce.rayon = RAYON_PUCE
-            puce.teinte = {"importer": G_BLEU, "web": G_VERT, "image": G_JAUNE}.get(action_id)
-            puce.clicked.connect(
-                lambda _=False, aid=action_id: self.basculer_mode(aid))
-            self.puces.append(puce)
         if QApplication.clipboard().text().strip():
             self._clipboard_ts = time.time()
         QApplication.clipboard().dataChanged.connect(self._sur_clipboard)
@@ -537,9 +524,6 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
     def _pastilles(self):
         return [t for t in (self._texte_pastille_document(), self._texte_pastille_skill()) if t]
 
-    def puces_visibles(self):
-        return not self.ouvert and not self.busy and self.demande_en_attente is None
-
     def en_ecoute(self) -> bool:
         return getattr(self, "voix", None) is not None and self.voix.ecoute
 
@@ -550,10 +534,10 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         ecran = (QApplication.screenAt(self.geometry().center())
                  or QApplication.primaryScreen()).availableGeometry()
         self.move(self.px_x, max(ecran.top(), self.bas - h))
-        for w in (self.champ, self.b_plus, self.b_choix, self.b_micro, self.b_envoi,
+        for w in (self.champ, self.b_choix, self.b_micro, self.b_envoi,
                   self.b_fermer, self.reponse, self.b_copier, self.b_nouveau, self.b_refaire,
                   self.b_etapes, self.b_lire, self.b_confirmer, self.b_annuler, self.b_voir,
-                  self.p_document, self.p_skill, *self.puces):
+                  self.p_document, self.p_skill):
             w.hide()
         milieu = MARGE + LARGEUR // 2
         bas = MARGE + H_ECOUTE
@@ -561,7 +545,27 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.b_fin.setGeometry(milieu + 22, bas - 92, 56, 56)
         self.b_pause.show()
         self.b_fin.show()
+        self._transitions()
         self.update()
+
+    def _transitions(self):
+        """Fait apparaitre en fondu ce qui vient de devenir visible."""
+        noms = ("champ", "reponse", "b_choix", "b_micro", "b_envoi", "b_fermer", "b_copier",
+                "b_nouveau", "b_refaire", "b_etapes", "b_lire", "b_confirmer", "b_annuler",
+                "b_voir", "p_document", "p_skill", "b_pause", "b_fin")
+        visibles = {n for n in noms if not getattr(self, n).isHidden()}
+        nouveaux = visibles - self._visibles
+        self._visibles = visibles
+        if not self.isVisible():
+            return
+        for nom in nouveaux:
+            transitions.apparaitre(getattr(self, nom))
+        if nouveaux & {"reponse", "b_pause"}:
+            def appliquer(v):
+                self._apparition = v
+                self.update()
+            appliquer(0.0)
+            transitions.animer(self, appliquer, duree=220)
 
     def _animer_ecoute(self):
         if not self.voix.en_pause:
@@ -659,19 +663,18 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         if hasattr(self, "b_fin"):
             self.b_pause.hide()
             self.b_fin.hide()
-            for w in (self.champ, self.b_plus, self.b_choix, self.b_envoi, self.b_fermer):
+            for w in (self.champ, self.b_choix, self.b_envoi, self.b_fermer):
                 w.show()
         larg = LARGEUR + 2 * MARGE
         ecran = (QApplication.screenAt(self.geometry().center())
                  or QApplication.primaryScreen()).availableGeometry()
         h = self.h_barre + 2 * MARGE
         if self.ouvert:
+            if self._image_en_cours:
+                self.h_reponse = H_IMAGE
             self.h_reponse = min(
                 self.h_reponse, ecran.height() - self.h_barre - ECART - 2 * MARGE)
             h += self.h_reponse + ECART
-        puces = self.puces_visibles()
-        if puces:
-            h += 40 + ECART
         pastilles = self._pastilles()
         if pastilles:
             h += H_PASTILLE + ECART
@@ -683,13 +686,11 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         ligne = self.champ.fontMetrics().lineSpacing()
         haut_champ = self.h_barre - H_BARRE + ligne + 6
         self.champ.setGeometry(
-            MARGE + 118, yb + (self.h_barre - haut_champ) // 2,
-            LARGEUR - 376, haut_champ)
-        self.b_plus.setGeometry(MARGE + 70, bas - 56, 40, 40)
+            MARGE + 72, yb + (self.h_barre - haut_champ) // 2,
+            LARGEUR - 330, haut_champ)
         interdit = self.en_ligne_interdit()
         self.b_choix.setText("Local" if interdit or self.mode_en_ligne == "jamais"
                              else "Demander" if self.mode_en_ligne == "demander" else "Auto")
-        self.b_choix.setEnabled(not interdit)
         self.b_choix.setGeometry(MARGE + LARGEUR - 254, bas - 54, 102, 36)
         self.b_micro.setGeometry(MARGE + LARGEUR - 148, bas - 56, 40, 40)
         self.b_micro.setVisible(bool(self.dictee_active))
@@ -708,25 +709,6 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 x += large + 8
         self.b_envoi.setGeometry(MARGE + LARGEUR - 100, bas - 56, 40, 40)
         self.b_fermer.setGeometry(MARGE + LARGEUR - 52, bas - 56, 40, 40)
-
-        police_puce = QFont(POLICE)
-        police_puce.setPixelSize(13)
-        police_puce.setBold(True)
-        mesures_puce = QFontMetrics(police_puce)
-        # puces de meme largeur (la plus longue, au moins 96 px), sans depasser la barre
-        textes = [p for p in self.puces if p.text()]
-        voulue = max([96] + [max(mesures_puce.horizontalAdvance(l)
-                                 for l in p.text().split("\n")) + 52
-                            for p in textes])
-        libre = LARGEUR - 28 - 8 * (len(self.puces) - 1) - 40 * (len(self.puces) - len(textes))
-        uniforme = min(voulue, libre // max(1, len(textes)))
-        largeurs = [uniforme if p.text() else 40 for p in self.puces]
-        total = sum(largeurs) + 8 * max(0, len(self.puces) - 1)
-        x = MARGE + max(0, (LARGEUR - total) // 2)
-        for puce, large in zip(self.puces, largeurs):
-            puce.setVisible(puces)
-            puce.setGeometry(x, MARGE, large, 40)
-            x += large + 8
 
         en_confirm = self.ouvert and self.demande_en_attente is not None
         self.reponse.setVisible(self.ouvert)
@@ -792,6 +774,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                         x += large + 4
                 self.b_lire.setGeometry(MARGE + LARGEUR - 50, yf, 36, 36)
         langue.traduire_interface(self)
+        self._transitions()
         self.update()
 
     def paintEvent(self, e):
@@ -799,16 +782,15 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         if self.en_ecoute():
+            p.setOpacity(self._apparition)
             self._peindre_ecoute(p)
             return
         yb = self.height() - MARGE - self.h_barre
-        if self.puces_visibles():
-            for puce in self.puces:
-                self.carte(p, QRectF(puce.geometry()), RAYON_PUCE)
         for pastille in (self.p_document, self.p_skill):
             if not pastille.isHidden():
                 self.carte(p, QRectF(pastille.geometry()), RAYON_PUCE)
         if self.ouvert:
+            p.setOpacity(self._apparition)
             cadre_reponse = QRectF(MARGE, MARGE, LARGEUR, self.h_reponse)
             self.carte(p, cadre_reponse, RAYON)
             lueur(p, cadre_reponse, RAYON)
@@ -846,15 +828,13 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                     p.drawText(zone, Qt.AlignCenter | Qt.AlignVCenter,
                                p.fontMetrics().elidedText(
                                    self.statut, Qt.ElideRight, int(zone.width()) - 8))
-        if self.ouvert and self.busy and not self.recu:  # trois points
-            p.setPen(Qt.NoPen)
-            for i in range(4):
-                saut = max(0.0, math.sin(self.phase * 1.6 - i * 0.9))
-                p.setBrush(QColor((G_BLEU, G_ROUGE, G_JAUNE, G_VERT)[i]))
-                p.setOpacity(0.35 + 0.65 * saut)
-                p.drawEllipse(
-                    QPointF(MARGE + 34 + i * 17, MARGE + 36 - 6 * saut), 5, 5)
-            p.setOpacity(1)
+        if self.ouvert and self.busy and self._image_en_cours:
+            cote = min(self.h_reponse - 84, LARGEUR - 40)
+            trame_image(p, QRectF(MARGE + (LARGEUR - cote) / 2, MARGE + 20, cote, cote),
+                        self.phase)
+        elif self.ouvert and self.busy and not self.recu:
+            trois_points(p, QPointF(MARGE + 34, MARGE + 36), self.phase)
+        p.setOpacity(1.0)
         # barre de saisie
         ecoute = self.voix.ecoute
         force = (1.0 if ecoute or self.busy
@@ -939,21 +919,23 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
     # ---------- actions ----------
     def choisir_en_ligne_menu(self):
         """Selecteur de la barre : memes choix que Menu → Modele en ligne."""
-        if self.en_ligne_interdit():
-            return
-        base = self.menu()  # pour le style et les coins arrondis du menu de Sigma
-        choix = QMenu(self)
-        arrondir(choix)
-        choix.setStyleSheet(base.styleSheet())
-        base.deleteLater()
-        choix.setAttribute(Qt.WA_DeleteOnClose)
-        for mode in en_ligne.MODES:
-            action = choix.addAction(en_ligne.LIBELLES[mode])
-            action.setCheckable(True)
-            action.setChecked(mode == self.mode_en_ligne)
-            action.triggered.connect(lambda _=False, m=mode: self.choisir_en_ligne(m))
-        langue.traduire_interface(choix)
-        choix.popup(self.b_choix.mapToGlobal(self.b_choix.rect().bottomLeft()))
+        interdit = self.en_ligne_interdit()
+        mode = "jamais" if interdit else self.mode_en_ligne
+        lignes = [(cle, langue.t(titre), langue.t(detail), cle == mode,
+                   interdit and cle != "jamais")
+                  for cle, titre, detail in (
+                      ("auto", "Auto", "S'adapte à ta question"),
+                      ("demander", "Demander", "Avant chaque envoi en ligne"),
+                      ("jamais", "Local", "Aucun modèle en ligne"))]
+        self.menu_choix = MenuChoix(self, lignes, self.choisir_en_ligne)
+        self.menu_choix.ferme.connect(lambda: self._chevron_choix(False))
+        self._chevron_choix(True)
+        self.menu_choix.ouvrir(self.b_choix)
+
+    def _chevron_choix(self, ouvert):
+        self.b_choix.tourner(ouvert)
+        self.b_choix.couleurs = (c("#e2e6ec") if ouvert else FOND,) + tuple(self.b_choix.couleurs[1:])
+        self.b_choix.update()
 
     def etat_bouton(self):
         if self.busy:
@@ -1115,9 +1097,6 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.demande_en_attente = None
             self.ouvert = False
             self.placer()
-        elif self.mode_bouton is not None:
-            self.mode_bouton = None
-            self.maj_puces()
         elif self.ouvert:
             self.ouvert = False
             self.placer()
@@ -1146,10 +1125,10 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.skill = None
         self._tour_document = None
         self._detail = ""
-        self.mode_bouton = None
         self.champ.clear()
         self.champ.setFocus()
-        self.maj_puces()
+        self.etat_bouton()
+        self.placer()
 
     def basculer_etapes(self):
         if not self._detail:
@@ -1178,37 +1157,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             return
         self.lancer(*self.demande)
 
-    def basculer_mode(self, action_id):
-        """Un clic active le mode (bouton bleu) ; un second clic l'eteint.
-
-        Les modes sont exclusifs : « Rechercher » et « Creer » ne peuvent pas
-        etre actifs en meme temps. Rien n'est envoye avant le bouton Envoyer.
-        """
-        if self.busy:
-            return
-        if self.mode_bouton == action_id:
-            self.mode_bouton = None
-            self.maj_puces()
-            return
-        self.mode_bouton = action_id
-        self.maj_puces()
-        if action_id == "importer" and not self.importer_fichier():
-            self.mode_bouton = None
-            self.maj_puces()
-
-    def maj_puces(self):
-        """Peint en bleu le seul bouton actif et met a jour le bouton Envoyer."""
-        for (action_id, _icone, _libelle), puce in zip(actions_config(), self.puces):
-            if action_id == self.mode_bouton:
-                puce.couleurs = (BLEU, c("#2f5fc0"), c("#ffffff"), c("#ffffff"))
-            else:
-                puce.couleurs = (FOND, GRIS, DOUX, TEXTE)
-            puce.update()
-        self.etat_bouton()
-        self.placer()
-
     def recherche_web(self):
-        """Bouton « Recherche web » : envoie la question saisie avec une recherche web."""
+        """Menu « Rechercher sur le web » : envoie la question saisie avec une recherche web."""
         if self.busy:
             return
         question = self.champ.text().strip()
@@ -1216,7 +1166,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.recu = ""
             self.sources = []
             self.afficher(
-                langue.t("Écris ta question dans la barre, puis appuie sur « Recherche web »."),
+                langue.t("Écris ta question dans la barre, puis choisis « Rechercher sur le web » (clic droit)."),
                 DOUX, statut="Recherche web")
             return
         self.question = question
@@ -1224,7 +1174,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.lancer(systeme_config(), "/web " + question, True)
 
     def creer_image(self):
-        """Bouton « Créer une image » : image gratuite via le web (sans cle)."""
+        """Menu « Créer une image » : image gratuite via le web (sans cle)."""
         if self.busy:
             return
         selection = (
@@ -1236,8 +1186,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.recu = ""
             self.sources = []
             self.afficher(
-                langue.t("Écris une description de l'image dans la barre, puis appuie sur "
-                         "« Créer une image »."),
+                langue.t("Écris une description de l'image dans la barre, puis choisis "
+                         "« Créer une image » (clic droit)."),
                 DOUX, statut="Créer une image")
             return
         self.question = description
@@ -1251,6 +1201,21 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.raise_()
         self.activateWindow()
         self.champ.setFocus()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        transitions.ouvrir_en_fondu(self, 10, 200)
+
+    def clic_droit_saisie(self, pos):
+        """Champ vide : menu de Sigma ; sinon les actions d'edition, puis Sigma."""
+        if not self.champ.text():
+            self.ouvrir_menu()
+            return
+        edition = self.champ.createStandardContextMenu()
+        edition.addSeparator()
+        edition.addAction(langue.t("Menu de Sigma…"), self.ouvrir_menu)
+        edition.setAttribute(Qt.WA_DeleteOnClose)
+        edition.popup(self.champ.mapToGlobal(pos))
 
     def montrer(self):
         self.show()
@@ -1435,41 +1400,12 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.arreter_dictee()
         if self.busy:
             return
-        mode = self.mode_bouton
         question = self.champ.text().strip()
-        if mode == "importer":
-            self.mode_bouton = None
-            self.maj_puces()
-            if not question and self.document is None and self.image is None:
-                return
-        if mode == "web" and not question:
-            self.recu = ""
-            self.sources = []
-            self.afficher(
-                langue.t("Écris ta question dans la barre, puis appuie sur Envoyer."),
-                DOUX, statut="Rechercher")
-            return
-        if mode == "image" and not question:
-            self.recu = ""
-            self.sources = []
-            self.afficher(
-                langue.t("Écris une description de l'image dans la barre, puis appuie "
-                         "sur Envoyer."),
-                DOUX, statut="Créer")
-            return
         if not question and self.image:  # « appuie sur Entree » doit suffire
             question = "Décris cette image en détail."
         if not question and self.document is not None:
             question = "Résume ce document."
         if not question:
-            return
-        if mode in ("web", "image"):
-            self.mode_bouton = None
-            self.maj_puces()
-            self.question = question
-            self.coupe = False
-            prefixe = "/web " if mode == "web" else "/image "
-            self.lancer(systeme_config(), prefixe + question, mode == "web")
             return
         self.question = question
         self.coupe = False
@@ -1853,8 +1789,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         if not description:
             self.recu = ""
             self.afficher(
-                langue.t("Écris une description de l'image dans la barre, puis appuie sur "
-                         "« Créer une image »."),
+                langue.t("Écris une description de l'image dans la barre, puis choisis "
+                         "« Créer une image » (clic droit)."),
                 DOUX, statut="Créer une image")
             return
         if self.en_ligne_interdit():
@@ -1889,6 +1825,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.etat_bouton()
         self.pulsation.start()
         self.afficher("", DOUX, statut="Création de l'image… · Échap pour arrêter")
+        self.placer()
 
         def travail():
             resultat, erreur = "", None

@@ -5,6 +5,7 @@ import json
 import sys
 import threading
 
+import transitions
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QBrush,
@@ -245,6 +246,7 @@ class _DialogueCarte(QDialog):
 
     def showEvent(self, e):
         super().showEvent(e)
+        transitions.ouvrir_en_fondu(self, 0)
         langue.traduire_interface(self)
         self.raise_()
         self.activateWindow()

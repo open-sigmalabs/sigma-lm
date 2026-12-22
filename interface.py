@@ -2,12 +2,15 @@
 import ctypes
 import math
 import sys
+import transitions
 from PySide6.QtCore import (
     QAbstractNativeEventFilter,
     QPointF,
     QRectF,
     QVariantAnimation,
     Qt,
+    QPoint,
+    Signal,
 )
 from PySide6.QtGui import (
     QBrush,
@@ -23,6 +26,9 @@ from PySide6.QtWidgets import (
     QAbstractButton,
     QFrame,
     QPlainTextEdit,
+    QApplication,
+    QPushButton,
+    QVBoxLayout,
 )
 from pathlib import (
     Path,
@@ -107,6 +113,7 @@ def ombre():
 
 H_MIN, H_MAX = 120, 540
 H_ECOUTE = 400         # ecran d'ecoute (dictee)
+H_IMAGE = 450          # carte pendant la creation d'une image
 H_PASTILLE = 36        # pastilles du document et de la skill joints
 
 
@@ -175,6 +182,158 @@ def aurore(p, r, rayon, phase, volume):
     p.restore()
 
 
+def trois_points(p, origine, phase):
+    """Trois petits points dentelés bleutés qui ondulent pendant la génération."""
+    p.save()
+    p.setPen(Qt.NoPen)
+    for i in range(3):
+        vague = math.sin(phase * 1.7 - i * 0.85)
+        centre = QPointF(origine.x() + i * 13, origine.y() - 4 * max(0.0, vague))
+        couleur = QColor("#8ba3d4" if SOMBRE else "#5b74a8")
+        couleur.setAlphaF(0.5 + 0.5 * max(0.0, vague))
+        forme = QPainterPath()
+        forme.setFillRule(Qt.WindingFill)
+        forme.addEllipse(centre, 3.2, 3.2)
+        for k in range(6):
+            angle = math.tau * k / 6 + phase * 0.5
+            forme.addEllipse(QPointF(centre.x() + 3 * math.cos(angle),
+                                     centre.y() + 3 * math.sin(angle)), 1.6, 1.6)
+        p.fillPath(forme, couleur)
+    p.restore()
+
+
+def trame_image(p, r, phase):
+    """Carré « image en cours » : trame de points colorés balayée par une lumière oblique."""
+    p.save()
+    forme = QPainterPath()
+    forme.addRoundedRect(r, 20, 20)
+    p.setClipPath(forme, Qt.IntersectClip)
+    p.fillRect(r, QColor("#1a1a1c"))
+    # bande de lumiere en diagonale, qui glisse d'un coin a l'autre
+    centre = 0.46 + 0.24 * math.sin(phase * 0.45)
+    bande = QLinearGradient(r.bottomLeft(), r.topRight())
+    for ecart, alpha in ((-0.34, 0), (-0.12, 70), (0.0, 125), (0.14, 55), (0.34, 0)):
+        bande.setColorAt(min(1.0, max(0.0, centre + ecart)), QColor(165, 160, 180, alpha))
+    p.fillRect(r, QBrush(bande))
+    paquets = {}
+    pas = 7
+    for j in range(int(r.height() // pas) + 1):
+        for i in range(int(r.width() // pas) + 1):
+            x, y = i * pas + (pas / 2 if j % 2 else 0), j * pas
+            u = (x / r.width() + 1 - y / r.height()) / 2
+            u += 0.025 * math.sin((x + y) * 0.022 + phase)
+            force = math.exp(-((u - centre) / (0.23 if u < centre else 0.17)) ** 2)
+            niveau = int(force * 7 + 0.5)
+            if niveau:
+                paquets.setdefault(((i + 2 * j) % 4, niveau), []).append(
+                    QPointF(r.left() + x, r.top() + y))
+    teintes = ("#ff6fae", "#4fdc8a", "#5b8cff", "#f4d35e")
+    for (teinte, niveau), points in paquets.items():
+        couleur = QColor(teintes[teinte])
+        couleur.setAlpha(35 + niveau * 27)
+        p.setPen(QPen(couleur, 1.4 + niveau * 0.33, Qt.SolidLine, Qt.RoundCap))
+        p.drawPoints(points)
+    p.restore()
+
+
+class _Choix(QPushButton):
+    """Une ligne du sélecteur : coche ou cadenas, titre et précision."""
+
+    def __init__(self, titre, detail, actif, verrou):
+        super().__init__(titre)
+        self.detail, self.actif, self.verrou = detail, actif, verrou
+        self.setFixedHeight(52)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setAttribute(Qt.WA_Hover)
+        self.setCursor(Qt.ArrowCursor if verrou else Qt.PointingHandCursor)
+        self.setAccessibleName(f"{titre} : {detail}")
+        self.setEnabled(not verrou)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        if self.isEnabled() and (self.underMouse() or self.hasFocus()):
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor("#313235" if SOMBRE else "#e9eef6"))
+            p.drawRoundedRect(QRectF(self.rect()).adjusted(0, 1, 0, -1), 14, 14)
+        titre = QColor("#e3e3e3" if SOMBRE else "#1f1f1f")
+        doux = QColor("#9aa0a6" if SOMBRE else "#5f6368")
+        p.setPen(QPen(titre, 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setBrush(Qt.NoBrush)
+        x, y = 23.0, self.height() / 2
+        if self.verrou:
+            p.drawRoundedRect(QRectF(x - 6, y - 2, 12, 10), 2.5, 2.5)
+            p.drawArc(QRectF(x - 3.8, y - 8, 7.6, 10), 0, 180 * 16)
+            p.drawPoint(QPointF(x, y + 3))
+        elif self.actif:
+            p.drawPolyline([QPointF(x - 6, y), QPointF(x - 2, y + 4.5), QPointF(x + 6, y - 4.5)])
+        police = QFont(POLICE)
+        police.setPixelSize(14)
+        police.setWeight(QFont.Medium)
+        p.setFont(police)
+        p.setPen(titre)
+        p.drawText(QRectF(44, y - 19, self.width() - 52, 19), Qt.AlignVCenter, self.text())
+        police.setPixelSize(13)
+        police.setWeight(QFont.Normal)
+        p.setFont(police)
+        p.setPen(doux)
+        p.drawText(QRectF(44, y + 1, self.width() - 52, 18), Qt.AlignVCenter, self.detail)
+
+
+class MenuChoix(QFrame):
+    """Petit menu flottant au-dessus d'un sélecteur (style Gemini)."""
+
+    ferme = Signal()
+
+    def __init__(self, parent, lignes, choisir):
+        """`lignes` : (clé, titre, détail, active, verrouillée)."""
+        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        self.setAttribute(Qt.WA_NoMouseReplay)  # recliquer le sélecteur referme seulement
+        self.setFixedWidth(264)
+        pile = QVBoxLayout(self)
+        pile.setContentsMargins(8, 8, 8, 8)
+        pile.setSpacing(0)
+        self.lignes = {}
+        for cle, titre, detail, actif, verrou in lignes:
+            b = _Choix(titre, detail, actif, verrou)
+            b.clicked.connect(lambda _=False, k=cle: (self.close(), choisir(k)))
+            pile.addWidget(b)
+            self.lignes[cle] = b
+        self.adjustSize()
+
+    def ouvrir(self, ancre):
+        coin = ancre.mapToGlobal(QPoint(ancre.width(), 0))
+        ecran = QApplication.screenAt(coin) or QApplication.primaryScreen()
+        zone = ecran.availableGeometry()
+        x = max(zone.left(), coin.x() - self.width())
+        y = coin.y() - self.height() - 8
+        if y < zone.top():
+            y = coin.y() + ancre.height() + 8
+        self.move(x, y)
+        transitions.ouvrir_en_fondu(self, 8 if y < coin.y() else -8, 140)
+        self.show()
+        next((b for b in self.lignes.values() if b.actif and b.isEnabled()), self).setFocus()
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Up, Qt.Key_Down):
+            self.focusNextPrevChild(e.key() == Qt.Key_Down)
+            return
+        super().keyPressEvent(e)
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self.ferme.emit()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(contour(), 1))
+        p.setBrush(QColor("#1f2022" if SOMBRE else "#ffffff"))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 20, 20)
+
+
 def arrondir(menu):
     """Fond transparent pour que les coins du menu soient vraiment ronds."""
     menu.setWindowFlag(Qt.FramelessWindowHint)
@@ -207,6 +366,25 @@ class Bouton(QAbstractButton):
         self.setFocusPolicy(Qt.NoFocus)
         self.anim = QVariantAnimation(self, duration=140)
         self.anim.valueChanged.connect(self.avancer)
+        self.appui = 0.0      # enfoncement, anime
+        self.ouvert = False   # selecteur deplie
+        self.rotation = 0.0   # chevron : 0 vers le bas, 1 vers le haut
+        self.pressed.connect(lambda: self._animer_appui(1.0, 70))
+        self.released.connect(lambda: self._animer_appui(0.0, 180))
+
+    def _animer_appui(self, cible, duree):
+        def appliquer(v):
+            self.appui = v
+            self.update()
+        transitions.animer(self, appliquer, self.appui, cible, duree)
+
+    def tourner(self, ouvert):
+        self.ouvert = ouvert
+
+        def appliquer(v):
+            self.rotation = v
+            self.update()
+        transitions.animer(self, appliquer, self.rotation, 1.0 if ouvert else 0.0)
 
     def setText(self, texte):
         super().setText(texte)
@@ -240,8 +418,9 @@ class Bouton(QAbstractButton):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        if self.isDown():
-            r.adjust(1.5, 1.5, -1.5, -1.5)
+        if self.appui:
+            d = 1.8 * self.appui
+            r.adjust(d, d, -d, -d)
         p.setPen(Qt.NoPen)
         p.setBrush(melange(fond, fond_s, t))
         rayon = self.rayon or r.height() / 2
@@ -258,8 +437,10 @@ class Bouton(QAbstractButton):
             p.drawText(r.adjusted(14, 0, -28, 0), Qt.AlignVCenter | Qt.AlignRight, self.text())
             p.setPen(QPen(couleur, TRAIT, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             x, y = r.right() - 16, c.y()
-            p.drawLine(QPointF(x - 4, y - 2), QPointF(x, y + 2))
-            p.drawLine(QPointF(x, y + 2), QPointF(x + 4, y - 2))
+            p.translate(x, y)
+            p.rotate(180 * self.rotation)
+            p.drawLine(QPointF(-4, -2), QPointF(0, 2))
+            p.drawLine(QPointF(0, 2), QPointF(4, -2))
             return
         if self.text():
             c = QPointF(r.left() + 20, c.y())

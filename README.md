@@ -78,8 +78,8 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 - **Bounded agent mode.** Up to 5 steps (configurable from 1 to 10) and 120 seconds, local model only. Tools: calculation, web search, reading files in the coding folder, allowlisted MCP calls, and local notes.
 - **Coding mode.** Read and write files inside a user-selected folder, with diffs, confirmation, and backups in `.sauvegarde_coding/`. No command execution, no deletion.
 - **Learning mode.** `/lecon` proposes a lesson that is saved only after your validation, in `Memoire/apprentissage/`.
-- **Web search.** DuckDuckGo with Wikipedia fallback. Results are dated, sourced, and treated as untrusted data. Context levels (Small, Medium, High) control how many results and pages are used. The three buttons under the bar are exclusive modes: a click turns the mode blue without sending anything; a second click turns it off. The **Send** button then applies the blue mode: **Search** (*Rechercher*) forces a web search on the typed question (like `/web`), **Create** (*Créer*) makes an image, and **Attach** (*Joindre*) opens the image or document dialog. Without a blue mode, Send asks the question normally. The mode turns off after one use. Send stays grey while the input field is empty and no file is attached, even when a mode is blue.
-- **Import an image or document.** The **Attach** button (*Joindre* in French; `Ctrl+O` also works) turns blue and opens a single dialog for images (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`) and documents (`.txt`, `.md`, `.pdf`, `.docx`); the file type chooses the attachment, and Send then sends it.
+- **Web search.** DuckDuckGo with Wikipedia fallback. Results are dated, sourced, and treated as untrusted data. Context levels (Small, Medium, High) control how many results and pages are used. To force a web search on the typed question, right-click the bar and choose **Search the web** (*Rechercher sur le web*), or type `/web`.
+- **Import an image or document.** Right-click the bar and choose **Attach an image or document** (`Ctrl+O` also works). A single dialog handles images (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`) and documents (`.txt`, `.md`, `.pdf`, `.docx`); the file type chooses the attachment.
 - **Image creation.** The **Create** mode (*Créer* in French, then Send) sends the description typed in the input field to the free public Pollinations web service (`image.pollinations.ai`, no key, no account, no credit limit). The image is saved in `Images\` and shown in the answer; a click opens it. `/image <description>` also works, and *Try again* makes a new image. Personal data blocks the request, like web search; an enterprise online ban refuses it.
 - **Local notes and memory.** Markdown notes, keyword search, optional vector search when a local embedding server runs, and context recovery at startup.
 - **Secure key storage.** The NVIDIA API key is wrapped with a post-quantum envelope: ML-KEM-1024 (FIPS 203), HKDF-SHA256, and AES-256-GCM, with the ML-KEM key sealed by DPAPI.
@@ -267,6 +267,7 @@ Requests are routed in the following order:
 | `demarrage.py`, `verif_windows.py` | Startup splash and Windows checks |
 | `mise_a_jour.py`, `export_md.py`, `ia.py` | GitHub updates, export, command-line interface |
 | `interface.py`, `config.py`, `theme.py` | Styles, widgets, fixed settings, light and dark themes |
+| `transitions.py` | Short fades and slides shared by the whole interface |
 | `reseau.py` | `--sans-reseau` network cut-off (external sockets and HTTP blocked, localhost allowed) |
 | `diagnostic.py` | `sigma --verif` read-only installation check (also in Settings → System) |
 | `sauvegarde_donnees.py` | Verified `.sauvegarde/` snapshots and restore-after-consent |

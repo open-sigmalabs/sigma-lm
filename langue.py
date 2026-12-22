@@ -224,6 +224,15 @@ _EN = {
     "Reprendre": "Resume",
     "Terminer": "Done",
     "En pause": "Paused",
+    "S'adapte à ta question": "Adapts to your question",
+    "Avant chaque envoi en ligne": "Before anything goes online",
+    "Aucun modèle en ligne": "No online model",
+    "Rechercher sur le web": "Search the web",
+    "Menu de Sigma…": "Sigma menu…",
+    "Écris ta question dans la barre, puis choisis « Rechercher sur le web » (clic droit).":
+        "Write your question in the bar, then choose “Search the web” (right-click).",
+    "Écris une description de l'image dans la barre, puis choisis « Créer une image » (clic droit).":
+        "Write a description of the image in the bar, then choose “Create an image” (right-click).",
     "Écoute… parle maintenant": "Listening… speak now",
     "Demander": "Ask",
     "Envoyer (Entrée)": "Send (Enter)",

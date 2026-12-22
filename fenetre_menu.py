@@ -1,6 +1,7 @@
 """Menu de Sigma : feuille verticale dans le style du panneau de compte Google."""
 from __future__ import annotations
 
+import transitions
 from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (
@@ -249,6 +250,7 @@ class PanneauMenu(QFrame):
         self._rangee(dans, "Joindre une image ou un document…  (Ctrl+O)", "document",
                      "Joindre une image ou un document…", teinte=G_BLEU, raccourci="Ctrl+O")
         self._rangee(dans, "Créer une image…", "image", teinte=G_JAUNE)
+        self._rangee(dans, "Rechercher sur le web", "globe", teinte=G_VERT)
         self._rangee(dans, "Capturer une zone de l'écran…  (Ctrl+Maj+S)", "capture",
                      "Capturer l'écran…", raccourci="Ctrl+Maj+S")
         self._rangee(dans, "Skill pour la prochaine question", "ampoule")
@@ -457,6 +459,7 @@ class PanneauMenu(QFrame):
             self.move(pos)
         self.show()
         self.raise_()
+        transitions.ouvrir_en_fondu(self)
         if self.segments_mode:
             self.segments_mode[0].setFocus(Qt.OtherFocusReason)
             self.defilement.verticalScrollBar().setValue(0)

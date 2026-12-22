@@ -224,6 +224,7 @@ class Reglages:
         menu.addAction("Montrer la barre", self.montrer)
         menu.addAction("Joindre une image ou un document…  (Ctrl+O)", self.importer_fichier)
         menu.addAction("Créer une image…", self.creer_image)
+        menu.addAction("Rechercher sur le web", self.recherche_web)
         sous_skill = menu.addMenu("Skill pour la prochaine question")
         arrondir(sous_skill)
         trouvees, problemes = skills.lister()
