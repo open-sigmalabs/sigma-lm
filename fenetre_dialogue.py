@@ -1669,6 +1669,7 @@ class DialogueColab(_DialogueCarte):
         super().__init__(fen)
         self.fen = fen
         self._occupe = False
+        self._auto_pending = False
         self.setWindowTitle(f"Sigma {VERSION} — Modèle Colab (gratuit)")
         self.setStyleSheet(_STYLE)
         self.resize(660, 640)
@@ -1706,7 +1707,7 @@ class DialogueColab(_DialogueCarte):
         racine.addWidget(self.label_compte)
         ligne_compte = QHBoxLayout()
         self.btn_google = self._bouton("Se connecter avec Google", "secondaire")
-        self.btn_google.clicked.connect(self._connexion_google)
+        self.btn_google.clicked.connect(lambda: self._connexion_google(False))
         ligne_compte.addWidget(self.btn_google)
         self.btn_oublier = self._bouton("Oublier le compte", "texte")
         self.btn_oublier.clicked.connect(self._oublier_compte)
@@ -1743,8 +1744,16 @@ class DialogueColab(_DialogueCarte):
         self.label_note = QLabel(colab_sigma.MODELES[colab_sigma.modele_choisi()]["note"])
         self.label_note.setWordWrap(True)
         racine.addWidget(self.label_note)
+        self.case_drive = QCheckBox(
+            "Sauvegarder le modèle sur mon Google Drive (démarrages suivants plus rapides)")
+        self.case_drive.setChecked(colab_sigma.cache_drive_actif())
+        self.case_drive.toggled.connect(self._choisir_cache_drive)
+        racine.addWidget(self.case_drive)
         ligne_actions = QHBoxLayout()
-        self.btn_demarrer = self._bouton("Démarrer la session Colab", "primaire")
+        self.btn_auto = self._bouton("Tout configurer et démarrer (automatique)", "primaire")
+        self.btn_auto.clicked.connect(self._automatique)
+        ligne_actions.addWidget(self.btn_auto)
+        self.btn_demarrer = self._bouton("Démarrer la session Colab", "secondaire")
         self.btn_demarrer.clicked.connect(self._demarrer)
         ligne_actions.addWidget(self.btn_demarrer)
         self.btn_arreter = self._bouton("Arrêter la session", "secondaire")
@@ -1777,16 +1786,18 @@ class DialogueColab(_DialogueCarte):
     def _rafraichir(self):
         self.label_compte.setText(colab_sigma.statut_texte())
         connecte = colab_sigma.connecte()
-        self.btn_google.setEnabled(not connecte and not self._occupe)
+        self.btn_google.setEnabled(not self._occupe)
         self.btn_oublier.setEnabled(connecte and not self._occupe)
         self.champ_code.setEnabled(not connecte)
         self.btn_code.setEnabled(not connecte and not self._occupe and bool(self.champ_code.text().strip()))
         pret = colab_sigma.session_prete()
+        self.btn_auto.setEnabled(not self._occupe and not pret)
         self.btn_demarrer.setEnabled(not self._occupe and connecte and not pret)
         self.btn_arreter.setEnabled(not self._occupe and (pret or connecte))
         self.champ_projet.setEnabled(not self._occupe)
         self.btn_projet.setEnabled(not self._occupe)
         self.combo_modele.setEnabled(not self._occupe and not pret)
+        self.case_drive.setEnabled(not self._occupe and not pret)
 
     def _journal(self, texte):
         self.journal.appendPlainText(str(texte))
@@ -1800,6 +1811,9 @@ class DialogueColab(_DialogueCarte):
                 break
             if genre == "log":
                 self._journal(valeur)
+            elif genre == "auto":
+                self._auto_pending = False
+                self._lancer_auto()
             elif genre == "fini":
                 ok, message = valeur
                 self._occupe = False
@@ -1811,7 +1825,12 @@ class DialogueColab(_DialogueCarte):
         self._journal("Projet Google Cloud enregistré.")
         self._rafraichir()
 
-    def _connexion_google(self):
+    def _choisir_cache_drive(self, actif):
+        colab_sigma.definir_cache_drive(bool(actif))
+        self._rafraichir()
+
+    def _connexion_google(self, auto=False):
+        self._auto_pending = bool(auto)
         url = colab_sigma.url_connexion()
         self.label_lien.setText(url)
         try:
@@ -1820,7 +1839,11 @@ class DialogueColab(_DialogueCarte):
             pass
         self.champ_code.setEnabled(True)
         self.btn_code.setEnabled(bool(self.champ_code.text().strip()))
-        self._journal("Autorise Sigma dans Chrome, puis colle le code affiché par Google.")
+        if auto:
+            self._journal("Autorise Google, puis colle le code : Sigma crée le projet, "
+                          "active l'API Colab et démarre la session tout seul.")
+        else:
+            self._journal("Autorise Sigma dans Chrome, puis colle le code affiché par Google.")
 
     def _valider_code(self):
         if self._occupe:
@@ -1828,6 +1851,7 @@ class DialogueColab(_DialogueCarte):
         code = self.champ_code.text().strip()
         if not code:
             return
+        auto = self._auto_pending
         self._occupe = True
         self._rafraichir()
 
@@ -1835,9 +1859,39 @@ class DialogueColab(_DialogueCarte):
             try:
                 colab_sigma.terminer_connexion(code)
                 self._file.put(("log", "Compte Google connecté."))
-                self._file.put(("fini", (True, "Compte Google connecté.")))
+                if auto:
+                    self._file.put(("auto", None))
+                else:
+                    self._file.put(("fini", (True, "Compte Google connecté.")))
             except Exception as exc:
+                self._auto_pending = False
                 self._file.put(("fini", (False, f"Connexion impossible : {exc}")))
+
+        threading.Thread(target=travail, daemon=True).start()
+
+    def _automatique(self):
+        if self._occupe:
+            return
+        if not colab_sigma.connecte():
+            self._connexion_google(True)
+            return
+        self._lancer_auto()
+
+    def _lancer_auto(self):
+        self._occupe = True
+        self._rafraichir()
+
+        def progres(texte):
+            self._file.put(("log", texte))
+
+        def travail():
+            try:
+                colab_sigma.configurer_automatiquement(progression=progres)
+                colab_sigma.demarrer(progression=progres)
+                self._file.put(("fini", (True,
+                    "Tout est prêt : le mode local utilise Gemma 4 26B A4B sur Colab.")))
+            except Exception as exc:
+                self._file.put(("fini", (False, f"Échec : {exc}")))
 
         threading.Thread(target=travail, daemon=True).start()
 

@@ -1081,6 +1081,110 @@ class TestColab(unittest.TestCase):
         self.assertNotIn("cloudflared", script)
         self.assertNotIn("trycloudflare", script)
 
+    def test_cache_google_drive(self):
+        import colab_sigma
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)):
+            self.assertTrue(colab_sigma.cache_drive_actif())
+            colab_sigma.definir_cache_drive(False)
+            self.assertFalse(colab_sigma.cache_drive_actif())
+            colab_sigma.definir_cache_drive(True)
+            self.assertTrue(colab_sigma.cache_drive_actif())
+        script = colab_sigma._script_demarrage("gemma-4-26b-a4b", "JETON", "ID-DRIVE", False)
+        self.assertIn("drive/v3/files/ID-DRIVE?alt=media", script)
+        self.assertIn("Authorization: Bearer JETON", script)
+        self.assertNotIn("huggingface.co", script)
+        self.assertIn("trap '", script)
+        upload = colab_sigma._script_upload("JETON", "gemma-4-26b-a4b")
+        self.assertIn("uploadType=resumable", upload)
+        self.assertIn("appDataFolder", upload)
+        self.assertIn("gemma-4-26B-A4B-it-UD-IQ3_XXS.gguf", upload)
+        sauvegarde = colab_sigma._script_demarrage(
+            "gemma-4-26b-a4b", "JETON", "", sauvegarder=True)
+        self.assertIn("huggingface.co", sauvegarde)
+        self.assertIn("drive_upload.py", sauvegarde)
+
+    def test_drive_trouver_modele(self):
+        import colab_sigma
+        fichier = colab_sigma.MODELES["gemma-4-26b-a4b"]["fichier"]
+        with mock.patch.object(colab_sigma, "_google_requete",
+                               return_value=({"files": [{"id": "abc", "name": fichier}]}, {})):
+            self.assertEqual(colab_sigma.drive_trouver_modele("gemma-4-26b-a4b"), "abc")
+        with mock.patch.object(colab_sigma, "_google_requete",
+                               return_value=({"files": []}, {})):
+            self.assertEqual(colab_sigma.drive_trouver_modele("gemma-4-26b-a4b"), "")
+
+    def test_configuration_automatique(self):
+        import colab_sigma
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.object(colab_sigma, "connecte", return_value=True), \
+                mock.patch.object(colab_sigma, "creer_projet_colab",
+                                  return_value="sigma-colab-1234") as creer, \
+                mock.patch.object(colab_sigma, "activer_api_colab") as activer:
+            self.assertEqual(colab_sigma.configurer_automatiquement(), "sigma-colab-1234")
+            creer.assert_called_once()
+            activer.assert_called_with("sigma-colab-1234", None)
+            self.assertEqual(colab_sigma.projet_id(), "sigma-colab-1234")
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.object(colab_sigma, "connecte", return_value=True), \
+                mock.patch.object(colab_sigma, "creer_projet_colab",
+                                  side_effect=colab_sigma.ColabErreur("refus")), \
+                mock.patch.object(colab_sigma, "projets_existants", return_value=["mon-projet"]), \
+                mock.patch.object(colab_sigma, "activer_api_colab") as activer:
+            self.assertEqual(colab_sigma.configurer_automatiquement(), "mon-projet")
+            activer.assert_called_with("mon-projet", None)
+            self.assertEqual(colab_sigma.projet_id(), "mon-projet")
+
+    def test_erreur_colab_sans_appel_nvidia(self):
+        import threading
+        from tests_assistant import charger_sigma_module
+        import en_ligne
+        m = charger_sigma_module()
+        with mock.patch.object(m.colab_sigma, "actif", return_value=True), \
+                mock.patch.object(m.colab_sigma, "demander",
+                                  side_effect=m.colab_sigma.ColabErreur("session arrêtée")), \
+                mock.patch.object(m.routeur_nim, "demander_nim",
+                                  side_effect=AssertionError("NVIDIA ne doit pas être appelé")) as nim:
+            flux = m.demander([{"role": "user", "content": "mon email jean@example.com"}],
+                              threading.Event(), "modele", 0.4)
+            with self.assertRaises(m.colab_sigma.ColabErreur):
+                next(flux)
+            nim.assert_not_called()
+        action, motif = en_ligne.decider("mon email jean@example.com", mode="auto", cle=True, pseudo=False)
+        self.assertEqual(action, "local")
+        self.assertIn("Données personnelles", motif)
+
+    def test_panne_colab_demande_accord_avant_nvidia(self):
+        import threading
+        from PySide6.QtWidgets import QApplication
+        from tests_assistant import charger_sigma_module, _Isole
+        app = QApplication.instance() or QApplication([])
+        m = charger_sigma_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(m, tmp)
+            contenu = ("Explique la photosynthèse en détail, avec deux exemples simples. "
+                       "Mon email est jean@example.com.")
+            fen.demande = ("systeme", contenu, True)
+            fen._locaux = [{"role": "system", "content": "systeme"},
+                           {"role": "user", "content": contenu}]
+            fen._messages = list(fen._locaux)
+            fen._cloud_utilise = False
+            fen._image_utilisee = False
+            fen.recu = ""
+            fen.mode_en_ligne = "auto"
+            with mock.patch.object(m.routeur_nim, "demander_nim",
+                                   side_effect=AssertionError("NVIDIA appelé sans accord")) as nim, \
+                    mock.patch.object(fen, "demarrer_en_ligne", create=True):
+                fen.fini(erreur=m.colab_sigma.ColabErreur("session arrêtée"))
+                for _ in range(5):
+                    app.processEvents()
+                nim.assert_not_called()
+                self.assertIsNotNone(fen.demande_en_attente)
+                self.assertTrue(fen._colab_consentement_propose)
+            fen.close()
+
     def test_demander_passe_par_mcp_colab(self):
         import colab_sigma
         sortie = {"stdout": 'SIGMA_REPONSE:{"content": "Bonjour depuis Colab."}'}

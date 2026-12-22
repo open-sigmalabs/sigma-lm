@@ -337,6 +337,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self._selection = None
         self._reessai_local = False
         self._cle_nim_invalide = False
+        self._colab_consentement_propose = False
         self._etiquette_source = ""
         self._ignore_clipboard = False
         self._clipboard_ts = 0.0
@@ -1524,6 +1525,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self._outil_exact = False
         self._outil = ""
         self._reessai_local = False
+        self._colab_consentement_propose = False
         self._tour_document = None
         self._skill_utilisee = ""
         self.demande = (systeme, contenu, avec_historique)
@@ -2075,6 +2077,30 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         if not self._outil_exact:
             self.recu = securite.neutraliser_blocs(self.recu)
         rep = self.recu.strip()
+
+        # Colab en echec : jamais d'appel NVIDIA automatique. Si un envoi en ligne
+        # est possible, le filtre de donnees sensibles prepare l'apercu puis demande
+        # l'accord de l'utilisateur (bouton Accepter / Refuser).
+        if erreur is not None and isinstance(erreur, colab_sigma.ColabErreur):
+            propose = (not self._colab_consentement_propose and self.demande
+                       and self.demande[2] and self._locaux and not self._image_utilisee
+                       and self.cle_nim() and self.mode_en_ligne != "jamais"
+                       and not self.en_ligne_interdit())
+            msg = ("**Session Colab indisponible.**\n\n" + str(erreur)
+                   + "\n\nTa demande n'a pas été envoyée à NVIDIA.")
+            if propose:
+                self._colab_consentement_propose = True
+                msg += ("\n\nLe filtre de données sensibles prépare un envoi en ligne "
+                        "pseudonymisé : vérifie l'aperçu ci-dessous et donne ton accord.")
+                QTimer.singleShot(0, self._proposer_consentement_colab)
+            else:
+                self._colab_consentement_propose = False
+                msg += ("\n\nRelance la session Colab (menu « Modèle Colab (gratuit)… »), "
+                        "puis renvoie ta demande.")
+            if rep:
+                msg = rep + "\n\n" + msg
+            self.afficher(msg, ROUGE, statut="Colab arrêté")
+            return
 
         # NVIDIA en echec (cle refusee, reseau) : on ne laisse pas l'utilisateur sans reponse
         if erreur is not None and self._cloud_utilise and self.demande:

@@ -281,6 +281,20 @@ class Cloud:
             utiliser_cloud=True,
         )
 
+    def _proposer_consentement_colab(self):
+        """Affiche l'apercu (pseudonymise) et demande l'accord apres une panne Colab."""
+        if not (self.demande and self._locaux and self._colab_consentement_propose):
+            return
+        if not (self.cle_nim() and self.mode_en_ligne != "jamais"
+                and not self.en_ligne_interdit()):
+            return
+        self._proposer_cloud(
+            "relais",
+            "Session Colab arrêtée. Envoyer cette demande à NVIDIA (pseudonymisée si besoin) ?",
+            self.quota_nim.etat(),
+            self._messages_en_ligne(*self.demande),
+            self.demande[1], self.demande[2], locaux=self._locaux)
+
     def refuser_cloud(self):
         attente = self.demande_en_attente
         if not attente or self.busy or attente.get("type") == "app_fermeture":
