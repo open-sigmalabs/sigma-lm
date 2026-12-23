@@ -111,11 +111,11 @@ EDITEUR_MODELE = "open-sigmalabs"
 # Choix du modele dans la barre et le menu : noms publics des modeles.
 MODELES_SIGMA = (
     ("auto", "Auto", "S'adapte à la question"),
-    ("nano_3", "Sigma Nano 3", "Local · Ling-3.0-tiny"),
-    ("flex_4", "Sigma Flex 4", "Colab T4 · Gemma 4 26B"),
-    ("lite_3.5", "Sigma Lite 3.5", "NVIDIA · Nemotron Lite"),
-    ("super_3.5", "Sigma Super 3.5", "NVIDIA · Nemotron Super"),
-    ("ultra_3", "Sigma Ultra 3", "NVIDIA · Nemotron Ultra 550B"),
+    ("nano_3", "Sigma Nano 3", "Local"),
+    ("flex_4", "Sigma Flex 4", "Colab"),
+    ("lite_3.5", "Sigma Lite 3.5", "Nvidia"),
+    ("super_3.5", "Sigma Super 3.5", "Nvidia"),
+    ("ultra_3", "Sigma Ultra 3", "Nvidia"),
 )
 CATEGORIES_NIM_SIGMA = {"lite_3.5": "rapide", "super_3.5": "generaliste",
                          "ultra_3": "profond"}
