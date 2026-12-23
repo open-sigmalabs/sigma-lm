@@ -1181,67 +1181,42 @@ class TestColab(unittest.TestCase):
     """Modele Colab gratuit : OAuth, etat local, MCP, lancement et reponse."""
 
     def test_url_connexion_google(self):
-        import urllib.error
         import urllib.parse
-        import urllib.request
         import colab_sigma
         self.addCleanup(colab_sigma.arreter_attente_oauth)
-        url_etendu = colab_sigma.url_connexion(etendu=True)
-        self.assertIn("cloud-platform", url_etendu)
-        self.assertIn("drive.file", url_etendu)
-        url = colab_sigma.url_connexion()
-        self.assertIn("accounts.google.com/o/oauth2/v2/auth", url)
-        self.assertIn("client_id=764086051850", url)
-        self.assertIn("access_type=offline", url)
-        self.assertIn("colaboratory", url)
-        self.assertNotIn("applicationdefaultauthcode", url)
-        self.assertNotIn("include_granted_scopes", url)
-        self.assertNotIn("token_usage", url)
-        self.assertNotIn("cloud-platform", url)
-        self.assertNotIn("drive.file", url)
-        params = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
-        redirect = params["redirect_uri"][0]
-        state = params["state"][0]
-        self.assertTrue(redirect.startswith("http://127.0.0.1:"), redirect)
-        self.assertEqual(params["code_challenge_method"][0], "S256")
-        self.assertTrue(params["code_challenge"][0])
-        with self.assertRaises(urllib.error.HTTPError) as mauvais:
-            urllib.request.urlopen(redirect + "/?code=vole&state=faux", timeout=10)
-        self.assertEqual(mauvais.exception.code, 400)
-        self.assertEqual(colab_sigma.code_oauth(), "")
-        with urllib.request.urlopen(redirect + "/?code=code-local&state=" + state, timeout=10) as rep:
-            self.assertEqual(rep.status, 200)
-        self.assertEqual(colab_sigma.code_oauth(), "code-local")
-        colab_sigma.effacer_code_oauth()
-        self.assertEqual(colab_sigma.code_oauth(), "")
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)):
-            colab_sigma.definir_projet("p")
+            params = urllib.parse.parse_qs(urllib.parse.urlparse(colab_sigma.url_connexion()).query)
+            self.assertEqual(params["redirect_uri"][0], colab_sigma.REDIRECTION_DISTANTE)
+            self.assertEqual(params["token_usage"][0], "remote")
+            self.assertEqual(params["code_challenge_method"][0], "S256")
+            self.assertEqual(set(params["scope"][0].split()), set(colab_sigma.SCOPES))
             colab_sigma._modifier(scopes="openid " + colab_sigma.SCOPE_COLAB)
             self.assertFalse(colab_sigma.scopes_etendus())
-            colab_sigma._modifier(scopes="openid " + colab_sigma.SCOPE_CLOUD + " " + colab_sigma.SCOPE_DRIVE)
+            colab_sigma._modifier(scopes=" ".join(colab_sigma.SCOPES))
             self.assertTrue(colab_sigma.scopes_etendus())
 
-    def test_echange_code_utilise_la_redirection_locale(self):
+    def test_echange_code_et_nouvel_essai(self):
         import urllib.parse
         import colab_sigma
         self.addCleanup(colab_sigma.arreter_attente_oauth)
-        url = colab_sigma.url_connexion()
-        params = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
-        redirect = params["redirect_uri"][0]
-        challenge = params["code_challenge"][0]
-        vus = []
-        def faux(url_token, champs, timeout=30):
-            vus.append((url_token, champs))
-            return {"refresh_token": "jeton-test"}
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.object(colab_sigma.securite, "proteger", lambda s: "enc:" + s), \
-                mock.patch.object(colab_sigma, "_poster_formulaire", side_effect=faux):
-            colab_sigma.terminer_connexion("code-local")
-        self.assertEqual(vus[0][1]["redirect_uri"], redirect)
-        self.assertEqual(vus[0][1]["code"], "code-local")
-        self.assertEqual(colab_sigma.defi_pkce(vus[0][1]["code_verifier"]), challenge)
+                mock.patch.object(colab_sigma.securite, "proteger", lambda s: "enc:" + s):
+            params = urllib.parse.parse_qs(urllib.parse.urlparse(colab_sigma.url_connexion()).query)
+            with mock.patch.object(colab_sigma, "_poster_formulaire",
+                                   side_effect=colab_sigma.ColabErreur("code faux")):
+                with self.assertRaises(colab_sigma.ColabErreur):
+                    colab_sigma.terminer_connexion("faux")
+            vus = []
+            def faux(url_token, champs, timeout=30):
+                vus.append(champs)
+                return {"refresh_token": "jeton-test"}
+            with mock.patch.object(colab_sigma, "_poster_formulaire", side_effect=faux):
+                colab_sigma.terminer_connexion("bon")
+            self.assertEqual(vus[0]["redirect_uri"], colab_sigma.REDIRECTION_DISTANTE)
+            self.assertEqual(colab_sigma.defi_pkce(vus[0]["code_verifier"]),
+                             params["code_challenge"][0])
 
     def test_etat_et_jeton_protege(self):
         import colab_sigma
@@ -1254,6 +1229,7 @@ class TestColab(unittest.TestCase):
                 mock.patch.object(colab_sigma, "_poster_formulaire",
                                   return_value={"refresh_token": "secret-jeton"}):
             self.assertFalse(colab_sigma.connecte())
+            colab_sigma.url_connexion()
             colab_sigma.terminer_connexion("code-test")
             self.assertTrue(colab_sigma.connecte())
             self.assertEqual(colab_sigma._jeton_enregistre(), "secret-jeton")
@@ -1390,7 +1366,7 @@ class TestColab(unittest.TestCase):
         import colab_sigma
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)):
-            self.assertTrue(colab_sigma.cache_drive_actif())
+            self.assertFalse(colab_sigma.cache_drive_actif())
             colab_sigma.definir_cache_drive(False)
             self.assertFalse(colab_sigma.cache_drive_actif())
             colab_sigma.definir_cache_drive(True)
@@ -1398,16 +1374,61 @@ class TestColab(unittest.TestCase):
         script = colab_sigma._script_demarrage("gemma-4-26b-a4b", "JETON", "ID-DRIVE", False)
         self.assertIn("drive/v3/files/ID-DRIVE?alt=media", script)
         self.assertIn("Authorization: Bearer JETON", script)
-        self.assertNotIn("huggingface.co", script)
+        self.assertIn("Drive indisponible", script)
         self.assertIn("trap '", script)
         upload = colab_sigma._script_upload("JETON", "gemma-4-26b-a4b")
         self.assertIn("uploadType=resumable", upload)
-        self.assertIn("appDataFolder", upload)
+        self.assertNotIn("appDataFolder", upload)
         self.assertIn("gemma-4-26B-A4B-it-UD-IQ3_XXS.gguf", upload)
         sauvegarde = colab_sigma._script_demarrage(
             "gemma-4-26b-a4b", "JETON", "", sauvegarder=True)
         self.assertIn("huggingface.co", sauvegarde)
         self.assertIn("drive_upload.py", sauvegarde)
+
+    def test_demarrage_complet_malgre_drive_en_panne(self):
+        import colab_sigma
+        outils, codes = [], []
+        def outil(nom, arguments=None, timeout=60):
+            outils.append(nom)
+            if nom == "get_runtime":
+                raise colab_sigma.ColabErreur("Requested entity was not found.")
+            if nom == "list_runtime_specs":
+                return {"runtimeSpecs": [{"eligible": True, "key": {
+                    "variant": "VARIANT_GPU", "accelerator": "T4", "shape": "SHAPE_STANDARD"}}]}
+            if nom == "create_session":
+                return {"name": "runtimes/sigma/sessions/" + arguments["sessionId"]}
+            return {}
+        def executer(code, timeout=200):
+            compile(code, "colab", "exec")
+            codes.append(code)
+            if "OCTETS" in code:
+                return {"stdout": "READY\n"}
+            return {"stdout": colab_sigma.MODELE_SERVI}
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.object(colab_sigma, "connecte", return_value=True), \
+                mock.patch.object(colab_sigma, "appel_outil", side_effect=outil), \
+                mock.patch.object(colab_sigma, "executer", side_effect=executer), \
+                mock.patch.object(colab_sigma, "activer_api_colab",
+                                  side_effect=colab_sigma.ColabErreur("403")):
+            colab_sigma.definir_projet("p")
+            colab_sigma.definir_cache_drive(True)
+            colab_sigma.demarrer()
+            self.assertTrue(colab_sigma.session_prete())
+            self.assertIn("create_runtime", outils)
+
+    def test_historique_borne_et_progression(self):
+        import colab_sigma
+        messages = [{"role": "system", "content": "s"}]
+        for i in range(20):
+            messages += [{"role": "user", "content": "q" * 2000},
+                         {"role": "assistant", "content": "r" * 2000}]
+        messages.append({"role": "user", "content": "derniere"})
+        courts = colab_sigma._ajuster_contexte(messages, 8192)
+        self.assertLess(sum(len(m["content"]) for m in courts), 21000)
+        self.assertEqual([m["role"] for m in courts[:2]], ["system", "user"])
+        self.assertEqual(courts[-1]["content"], "derniere")
+        self.assertIn("(50 %)", colab_sigma.texte_telechargement("EN_COURS\nOCTETS:5700000000", 11.4))
 
     def test_drive_trouver_modele(self):
         import colab_sigma

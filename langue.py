@@ -1116,3 +1116,32 @@ _EN.update({
     "Lecture : prête.": "Reading: ready.",
 })
 
+
+
+# Fenetre Colab
+_EN.update({
+    'Gemma 4 26B tourne sur un GPU T4 gratuit de Google : rien à télécharger sur ce PC. Il faut Internet. Google limite la durée et le quota des sessions gratuites.': 'Gemma 4 26B runs on a free Google T4 GPU: nothing to download on this PC. Internet is required. Google limits the length and quota of free sessions.',
+    'Compte Google': 'Google account',
+    'Se connecter avec Google': 'Sign in with Google',
+    'Colle ici le code affiché par Google': 'Paste the code shown by Google here',
+    'Valider': 'Confirm',
+    "Garder une copie sur mon Google Drive (11 à 14 Go d'espace) pour redémarrer plus vite": 'Keep a copy on my Google Drive (11 to 14 GB) for faster restarts',
+    'Démarrer la session': 'Start session',
+    'Arrêter la session': 'Stop session',
+    'Réglages avancés': 'Advanced settings',
+    'Journal': 'Log',
+    'Oublier le compte': 'Forget account',
+    'Prêt': 'Ready',
+    'En cours…': 'Working…',
+    'Échec': 'Failed',
+    'Arrêté': 'Stopped',
+    'Rouvrir la page Google': 'Reopen the Google page',
+    'Compte connecté.': 'Account connected.',
+    'Il manque des autorisations : reconnecte-toi et coche toutes les cases.': 'Some permissions are missing: sign in again and tick every box.',
+    'Autorise Sigma dans ton navigateur (coche toutes les cases), puis colle le code affiché.': 'Authorize Sigma in your browser (tick every box), then paste the code shown.',
+    'La session est prête : Sigma répond avec Gemma 4 26B.': 'The session is ready: Sigma answers with Gemma 4 26B.',
+    'Connecte ton compte, puis démarre la session.': 'Connect your account, then start the session.',
+    'Premier démarrage : environ 5 à 10 minutes.': 'First start: about 5 to 10 minutes.',
+    'Modèle Colab (gratuit)': 'Colab model (free)',
+    'recommandé pour le T4 gratuit (15 Go de VRAM)': 'recommended for the free T4 (15 GB of VRAM)',
+})
