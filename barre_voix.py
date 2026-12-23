@@ -1,4 +1,5 @@
 """Packs optionnels, dictee et lecture a voix haute."""
+
 import langue
 import packs
 import serveur_local
@@ -34,17 +35,18 @@ class Voix:
             def travail():
                 ok, message = True, ""
                 try:
-                    ok = bool(packs.installer(
-                        nom, progres=progres, journal=lambda _m: None,
-                        modele_cle=modele))
+                    ok = bool(
+                        packs.installer(
+                            nom, progres=progres, journal=lambda _m: None, modele_cle=modele
+                        )
+                    )
                     if not ok:
                         message = "Téléchargement incomplet ou vérification impossible."
                 except Exception as exc:
                     ok, message = False, str(exc) or "Téléchargement impossible."
                 self.file.put(("pack_fini", (nom, ok, message)))
 
-            threading.Thread(target=travail, name=f"sigma-pack-{nom}",
-                             daemon=True).start()
+            threading.Thread(target=travail, name=f"sigma-pack-{nom}", daemon=True).start()
             return
         if suite is not None:
             suite(True, "")
@@ -52,8 +54,9 @@ class Voix:
     def _pack_termine(self, valeur):
         nom, ok, message = valeur
         self._packs_en_cours.discard(nom)
-        self.statut = (f"{packs.TITRES.get(nom, nom)} installé." if ok
-                       else f"Pack non installé : {message}")
+        self.statut = (
+            f"{packs.TITRES.get(nom, nom)} installé." if ok else f"Pack non installé : {message}"
+        )
         self.update()
         suite = self._packs_suites.pop(nom, None)
         if nom == "hors_ligne" and ok:
@@ -61,9 +64,9 @@ class Voix:
         if suite is not None:
             suite(ok, message)
         elif not ok:
-            self.afficher(f"**Téléchargement impossible.**\n\n{message}", ROUGE,
-                          statut="Pack indisponible")
-
+            self.afficher(
+                f"**Téléchargement impossible.**\n\n{message}", ROUGE, statut="Pack indisponible"
+            )
 
     def _apres_pack_lire(self, ok, message):
         self._lecture_apres_pack = False
@@ -83,14 +86,14 @@ class Voix:
         if ok:
             self.basculer_dictee()
         else:
-            self.afficher(f"**Pack Voix indisponible.**\n\n{message}", ROUGE,
-                          statut="Dictée indisponible")
+            self.afficher(
+                f"**Pack Voix indisponible.**\n\n{message}", ROUGE, statut="Dictée indisponible"
+            )
 
     # ---------- voix ----------
     def maj_voix(self):
         """Reglages -> Voix : le bouton micro suit le reglage, la dictee s'arrete si coupee."""
-        self.dictee_active = str(
-            self.reglages.value("voix_dictee", True)).lower() in ("true", "1")
+        self.dictee_active = str(self.reglages.value("voix_dictee", True)).lower() in ("true", "1")
         if not self.dictee_active and self.voix.ecoute:
             self.arreter_dictee()
         self.b_micro.setVisible(bool(self.dictee_active))
@@ -119,8 +122,7 @@ class Voix:
             return
         if not self.dictee_active:
             return
-        if (self.voix._source is None and not self._dictee_apres_pack
-                and not packs.voix_installe()):
+        if self.voix._source is None and not self._dictee_apres_pack and not packs.voix_installe():
             self._dictee_apres_pack = True
             self.statut = "Téléchargement du pack Voix (~300 Mo)…"
             self.update()
@@ -184,8 +186,11 @@ class Voix:
         texte = texte_a_copier(self.recu.strip())
         if not texte or self.busy:
             return
-        if (not self._lecture_sans_pack and not self._lecture_apres_pack
-                and not packs.voix_installe()):
+        if (
+            not self._lecture_sans_pack
+            and not self._lecture_apres_pack
+            and not packs.voix_installe()
+        ):
             self._lecture_apres_pack = True
             self.statut = "Téléchargement du pack Voix (~300 Mo)…"
             self.update()
@@ -196,8 +201,9 @@ class Voix:
             self.afficher(raison, statut="Lecture indisponible")
             return
         if not voix.lire(texte):
-            self.afficher("La lecture à voix haute est indisponible ici.",
-                          statut="Lecture indisponible")
+            self.afficher(
+                "La lecture à voix haute est indisponible ici.", statut="Lecture indisponible"
+            )
             return
         self.lecture_active = True
         self.minuteur_lecture.start()

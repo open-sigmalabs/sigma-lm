@@ -5,6 +5,7 @@ la question reste sur le modele local.
 Le choix est volontairement prudent : mieux vaut garder une question banale en
 local que d'envoyer une adresse ou un numero chez un tiers.
 """
+
 from __future__ import annotations
 
 import re
@@ -20,47 +21,134 @@ MOTIFS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("IBAN", re.compile(r"\b(?:FR|DE|BE|CH|LU|ES|IT|NL|GB)\d{2}(?:\s?[A-Z0-9]{4}){2,7}\b")),
     ("numéro de téléphone", re.compile(r"(?:\+33|0)\s?[1-9](?:[\s.\-]?\d{2}){4}")),
     ("numéro de carte bancaire", re.compile(r"\b\d{4}(?:[\s-]?\d{4}){3}\b")),
-    ("adresse postale", re.compile(
-        r"\b\d{1,4}\s+(?:rue|avenue|av\.|boulevard|bd|impasse|chemin|place|route|"
-        r"all[ée]e|quai|cours|square)\s+\w", re.I)),
+    (
+        "adresse postale",
+        re.compile(
+            r"\b\d{1,4}\s+(?:rue|avenue|av\.|boulevard|bd|impasse|chemin|place|route|"
+            r"all[ée]e|quai|cours|square)\s+\w",
+            re.I,
+        ),
+    ),
     ("code postal et ville", re.compile(r"\b\d{5}\s+[A-ZÉÈÊÀÇ][\w'’\- éèêàç]{2,}")),
-    ("date de naissance", re.compile(
-        r"\b(?:n[ée]{1,2}\s+le|date\s+de\s+naissance)\s*:?\s*\d{1,2}[/\s.-]\d{1,2}[/\s.-]\d{2,4}",
-        re.I)),
-    ("clé d'API", re.compile(
-        r"\b(?:sk|nvapi|ghp|gho|xox[abp])[-_][A-Za-z0-9_\-]{12,}|\bAIza[0-9A-Za-z_\-]{20,}")),
+    (
+        "date de naissance",
+        re.compile(
+            r"\b(?:n[ée]{1,2}\s+le|date\s+de\s+naissance)\s*:?\s*\d{1,2}[/\s.-]\d{1,2}[/\s.-]\d{2,4}",
+            re.I,
+        ),
+    ),
+    (
+        "clé d'API",
+        re.compile(
+            r"\b(?:sk|nvapi|ghp|gho|xox[abp])[-_][A-Za-z0-9_\-]{12,}|\bAIza[0-9A-Za-z_\-]{20,}"
+        ),
+    ),
 )
 
 # Tournures qui trahissent une information personnelle sans format fixe.
 INDICES: tuple[str, ...] = (
-    "je m'appelle", "mon nom", "mon prenom", "ma date de naissance",
-    "mon adresse", "mon domicile", "j'habite", "mon telephone", "mon portable",
-    "mon numero", "mon mail", "mon email", "mon compte bancaire", "mon iban",
-    "ma banque", "mon salaire", "ma paie", "ma fiche de paie", "mon mot de passe",
-    "mon code pin", "mon passeport", "ma carte d'identite", "ma securite sociale",
-    "mon medecin", "mon ordonnance", "ma maladie", "mon diagnostic",
-    "mon traitement", "mon dossier medical", "mon fils", "ma fille",
-    "mon enfant", "ma femme", "mon mari", "mon conjoint", "mon employeur",
-    "je travaille chez", "mes impots", "mon releve", "mon avocat", "mon notaire",
+    "je m'appelle",
+    "mon nom",
+    "mon prenom",
+    "ma date de naissance",
+    "mon adresse",
+    "mon domicile",
+    "j'habite",
+    "mon telephone",
+    "mon portable",
+    "mon numero",
+    "mon mail",
+    "mon email",
+    "mon compte bancaire",
+    "mon iban",
+    "ma banque",
+    "mon salaire",
+    "ma paie",
+    "ma fiche de paie",
+    "mon mot de passe",
+    "mon code pin",
+    "mon passeport",
+    "ma carte d'identite",
+    "ma securite sociale",
+    "mon medecin",
+    "mon ordonnance",
+    "ma maladie",
+    "mon diagnostic",
+    "mon traitement",
+    "mon dossier medical",
+    "mon fils",
+    "ma fille",
+    "mon enfant",
+    "ma femme",
+    "mon mari",
+    "mon conjoint",
+    "mon employeur",
+    "je travaille chez",
+    "mes impots",
+    "mon releve",
+    "mon avocat",
+    "mon notaire",
     # memes tournures en anglais (0.0.4) : la langue ne doit pas contourner le filtre
-    "my name is", "my home address", "my address", "i live at",
-    "my phone", "my mobile", "my email", "my e-mail", "my password", "my passcode",
-    "my pin", "my iban", "my bank", "my salary", "my payslip", "my passport",
-    "my id card", "social security", "my ssn", "date of birth", "my birthday",
-    "my doctor", "my diagnosis", "my prescription", "my medical", "my lawyer",
-    "my son", "my daughter", "my wife", "my husband", "my employer",
-    "i work at", "my tax",
+    "my name is",
+    "my home address",
+    "my address",
+    "i live at",
+    "my phone",
+    "my mobile",
+    "my email",
+    "my e-mail",
+    "my password",
+    "my passcode",
+    "my pin",
+    "my iban",
+    "my bank",
+    "my salary",
+    "my payslip",
+    "my passport",
+    "my id card",
+    "social security",
+    "my ssn",
+    "date of birth",
+    "my birthday",
+    "my doctor",
+    "my diagnosis",
+    "my prescription",
+    "my medical",
+    "my lawyer",
+    "my son",
+    "my daughter",
+    "my wife",
+    "my husband",
+    "my employer",
+    "i work at",
+    "my tax",
 )
 
 # Parmi les indices, ceux dont la valeur suit la tournure (« mon adresse est... ») : la
 # pseudonymisation remplace la valeur, la tournure seule ne trahit plus rien. Les autres
 # (sante, famille, droit, impots...) disent quelque chose par leur sens : rien ne les masque.
 INDICES_MASQUABLES: tuple[str, ...] = (
-    "je m'appelle", "mon nom", "mon prenom", "ma date de naissance",
-    "mon adresse", "mon domicile", "j'habite", "mon telephone", "mon portable",
-    "mon numero", "mon mail", "mon email", "mon iban", "mon salaire", "ma paie",
-    "mon mot de passe", "mon code pin", "mon passeport", "ma carte d'identite",
-    "ma securite sociale", "mon compte bancaire",
+    "je m'appelle",
+    "mon nom",
+    "mon prenom",
+    "ma date de naissance",
+    "mon adresse",
+    "mon domicile",
+    "j'habite",
+    "mon telephone",
+    "mon portable",
+    "mon numero",
+    "mon mail",
+    "mon email",
+    "mon iban",
+    "mon salaire",
+    "ma paie",
+    "mon mot de passe",
+    "mon code pin",
+    "mon passeport",
+    "ma carte d'identite",
+    "ma securite sociale",
+    "mon compte bancaire",
 )
 
 _ESPACES = re.compile(r"\s+")
@@ -73,11 +161,13 @@ def normaliser(texte: str) -> str:
     """Texte « a plat » pour la detection : formes pleine chasse, espaces insecables,
     caracteres invisibles et sosies cyrilliques ramenes a l'ecriture latine."""
     norm = unicodedata.normalize("NFKC", str(texte or ""))
-    norm = "".join(ch for ch in norm if unicodedata.category(ch) not in ("Cf", "Cs", "Co")
-                   or ch in "\n\t")
+    norm = "".join(
+        ch for ch in norm if unicodedata.category(ch) not in ("Cf", "Cs", "Co") or ch in "\n\t"
+    )
     norm = norm.replace("\u00ad", "").replace("\u200b", "").replace("\ufeff", "")
     norm = norm.translate(_SOSIES)
-    return re.sub(r"[ 	]{2,}", " ", norm)   # espaces doubles (ex. fine + normale) : un seul
+    return re.sub(r"[ 	]{2,}", " ", norm)  # espaces doubles (ex. fine + normale) : un seul
+
 
 _MOTS_PRIVES: tuple[str, ...] = ()
 
@@ -188,8 +278,7 @@ def masquer(texte: str) -> str:
     for _nom, motif in MOTIFS:
         texte = motif.sub("[masqué]", texte)
     for mot in _MOTS_PRIVES:
-        texte = re.sub(r"(?<!\w)" + re.escape(mot) + r"(?!\w)", "[mot privé]",
-                       texte, flags=re.I)
+        texte = re.sub(r"(?<!\w)" + re.escape(mot) + r"(?!\w)", "[mot privé]", texte, flags=re.I)
     spans = filtre_pii.detecter(texte)
     for debut, fin, _classe in sorted(spans, reverse=True):
         texte = texte[:debut] + "[masqué]" + texte[fin:]

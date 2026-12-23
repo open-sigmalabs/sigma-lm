@@ -1,4 +1,5 @@
 """Socle des solveurs : lecture des expressions, mise en forme, graphiques."""
+
 from __future__ import annotations
 
 import racines
@@ -105,7 +106,8 @@ def _normaliser_expr(expr: str, virgule_decimale: bool = True) -> str:
 
 
 _MOTS_COURTS_FRANCAIS = frozenset(
-    "au ce de du en et il je la le ma me ne on ou sa se si ta te tu un va".split())
+    "au ce de du en et il je la le ma me ne on ou sa se si ta te tu un va".split()
+)
 
 
 def _refuser_texte(expr: str, noms: dict[str, Any]) -> None:
@@ -360,7 +362,9 @@ def _evaluer_grille(expr: sp.Expr, var: sp.Symbol, xs: np.ndarray) -> list[list[
     return points
 
 
-def _bornes_y(courbes: list[dict[str, Any]], points: list[dict[str, Any]] | None = None) -> tuple[float, float]:
+def _bornes_y(
+    courbes: list[dict[str, Any]], points: list[dict[str, Any]] | None = None
+) -> tuple[float, float]:
     ys: list[float] = []
     for c in courbes:
         for _, y in c.get("points", []):
@@ -398,12 +402,14 @@ def _spec_courbes(
     xs = np.linspace(xmin, xmax, 260)
     courbes = []
     for label, expr, couleur, pointille in exprs:
-        courbes.append({
-            "label": label,
-            "couleur": couleur,
-            "pointille": pointille,
-            "points": _evaluer_grille(expr, var, xs),
-        })
+        courbes.append(
+            {
+                "label": label,
+                "couleur": couleur,
+                "pointille": pointille,
+                "points": _evaluer_grille(expr, var, xs),
+            }
+        )
     ymin, ymax = _bornes_y(courbes, points_remarquables)
     spec: dict[str, Any] = {
         "type": "courbes",

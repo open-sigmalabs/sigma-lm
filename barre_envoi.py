@@ -1,4 +1,5 @@
 """Pieces jointes et aiguillage d'une demande (outils, local, en ligne)."""
+
 import base64
 import calcul
 import audit_reseau
@@ -53,10 +54,13 @@ class Envoi:
         if self.busy:
             return False
         chemin, _ = QFileDialog.getOpenFileName(
-            self, "Importer une image ou un document", "",
+            self,
+            "Importer une image ou un document",
+            "",
             "Images et documents (*.png *.jpg *.jpeg *.webp *.gif *.txt *.md *.pdf *.docx);;"
             "Images (*.png *.jpg *.jpeg *.webp *.gif);;"
-            "Documents (*.txt *.md *.pdf *.docx)")
+            "Documents (*.txt *.md *.pdf *.docx)",
+        )
         if not chemin:
             return False
         return self.importer_chemin(chemin)
@@ -68,8 +72,7 @@ class Envoi:
             return self.attacher_image(chemin)
         if extension in (".txt", ".md", ".pdf", ".docx"):
             return self.attacher_document(chemin)
-        self.afficher("Document refusé : format non pris en charge.",
-                      statut="Document refusé")
+        self.afficher("Document refusé : format non pris en charge.", statut="Document refusé")
         return False
 
     def joindre_image(self):
@@ -77,8 +80,8 @@ class Envoi:
         if self.busy:
             return
         chemin, _ = QFileDialog.getOpenFileName(
-            self, "Joindre une image", "",
-            "Images (*.png *.jpg *.jpeg *.webp *.gif)")
+            self, "Joindre une image", "", "Images (*.png *.jpg *.jpeg *.webp *.gif)"
+        )
         if chemin:
             self.attacher_image(chemin)
 
@@ -93,13 +96,13 @@ class Envoi:
             return False
         extension = Path(chemin).suffix.lower().lstrip(".") or "png"
         type_mime = "jpeg" if extension in ("jpg", "jpeg") else extension
-        self.image = (f"data:image/{type_mime};base64,"
-                      + base64.b64encode(octets).decode("ascii"))
+        self.image = f"data:image/{type_mime};base64," + base64.b64encode(octets).decode("ascii")
         self.image_nom = Path(chemin).name
         self.document = None  # une seule piece jointe a la fois
         self.etat_bouton()
-        self.afficher(f"Image jointe : **{self.image_nom}**", DOUX,
-                      statut="Image prête · appuie sur Entrée")
+        self.afficher(
+            f"Image jointe : **{self.image_nom}**", DOUX, statut="Image prête · appuie sur Entrée"
+        )
         return True
 
     def joindre_document(self):
@@ -107,8 +110,8 @@ class Envoi:
         if self.busy:
             return
         chemin, _ = QFileDialog.getOpenFileName(
-            self, "Joindre un document", "",
-            "Documents (*.txt *.md *.pdf *.docx)")
+            self, "Joindre un document", "", "Documents (*.txt *.md *.pdf *.docx)"
+        )
         if chemin:
             self.attacher_document(chemin)
 
@@ -123,10 +126,13 @@ class Envoi:
             self.image, self.image_nom = None, ""
             remarques.append("L'image jointe est retirée : une seule pièce jointe à la fois.")
         self.document = document
-        lignes = [f"Document joint : **{document.nom}** ({len(document.texte)} caractère{'s' if len(document.texte) > 1 else ''} lu{'s' if len(document.texte) > 1 else ''})."]
+        lignes = [
+            f"Document joint : **{document.nom}** ({len(document.texte)} caractère{'s' if len(document.texte) > 1 else ''} lu{'s' if len(document.texte) > 1 else ''})."
+        ]
         if document.tronque:
-            lignes.append(f"**Attention :** {document.avertissement} "
-                          "Le reste du document ne sera pas lu.")
+            lignes.append(
+                f"**Attention :** {document.avertissement} Le reste du document ne sera pas lu."
+            )
         if documents.contient_donnee_personnelle(document)[0]:
             lignes.append("Il contient une donnée personnelle : la réponse restera en local.")
         lignes += remarques
@@ -163,10 +169,13 @@ class Envoi:
             except skills.ErreurSkill as exc:
                 self.afficher(str(exc), DOUX, statut="Skill introuvable")
                 return
-            self.afficher(f"Skill active : **{self.skill.titre}**. Elle s'applique à ta "
-                          "prochaine question ; elle ne change ni le filtre de données "
-                          "personnelles, ni les accords demandés.", DOUX,
-                          statut="Skill prête")
+            self.afficher(
+                f"Skill active : **{self.skill.titre}**. Elle s'applique à ta "
+                "prochaine question ; elle ne change ni le filtre de données "
+                "personnelles, ni les accords demandés.",
+                DOUX,
+                statut="Skill prête",
+            )
         self.placer()
 
     def choisir_skill(self, nom):
@@ -176,8 +185,7 @@ class Envoi:
         """Fige l'ecran, laisse tracer une zone et la joint a la prochaine question."""
         if self.busy or self._selection:
             return
-        ecran = (QApplication.screenAt(self.geometry().center())
-                 or QApplication.primaryScreen())
+        ecran = QApplication.screenAt(self.geometry().center()) or QApplication.primaryScreen()
         self.hide()  # la barre ne doit pas figurer sur la capture
 
         def ouvrir():
@@ -198,9 +206,12 @@ class Envoi:
         self.document = None
         self.etat_bouton()
         self.recu = ""
-        self.afficher(f"Zone capturée : {image.width()} × {image.height()} pixels. "
-                      "Pose ta question, ou appuie sur Entrée pour la faire décrire.",
-                      DOUX, statut="Image prête")
+        self.afficher(
+            f"Zone capturée : {image.width()} × {image.height()} pixels. "
+            "Pose ta question, ou appuie sur Entrée pour la faire décrire.",
+            DOUX,
+            statut="Image prête",
+        )
 
     def envoyer(self):
         if self.voix.ecoute:
@@ -236,10 +247,12 @@ class Envoi:
 
     def _patienter(self, statut):
         """Affiche l'attente seulement si la reponse tarde."""
+
         def montrer():
             self.busy = True
             self.etat_bouton()
             self.afficher("", DOUX, f"{statut} · Échap pour arrêter")
+
         return montrer
 
     def _liberer(self):
@@ -260,7 +273,8 @@ class Envoi:
         if self.mode_web == "jamais":
             return None
         _etat, taux = self.attente.attendre(
-            lambda: devises.lire_taux(de, vers), 8, self._patienter("Taux de change…"))
+            lambda: devises.lire_taux(de, vers), 8, self._patienter("Taux de change…")
+        )
         self._liberer()
         return taux
 
@@ -281,7 +295,9 @@ class Envoi:
                     return
                 lignes = ["### Outils MCP", ""]
                 if not resultat:
-                    lignes.append("Aucun serveur configuré (`mcp.json`, modèle `mcp.exemple.json`).")
+                    lignes.append(
+                        "Aucun serveur configuré (`mcp.json`, modèle `mcp.exemple.json`)."
+                    )
                 for nom, info in resultat.items():
                     marque = " (distant)" if info.get("distant") else ""
                     if info["erreur"]:
@@ -296,8 +312,11 @@ class Envoi:
             return
         m = re.match(r"^(\S+)\s+(\S+)(?:\s+(.+))?$", reste, re.S)
         if not m:
-            self.afficher("Usage : `/mcp`, `/mcp liste`, ou `/mcp serveur outil {\"argument\": \"valeur\"}`.",
-                          DOUX, statut="MCP")
+            self.afficher(
+                'Usage : `/mcp`, `/mcp liste`, ou `/mcp serveur outil {"argument": "valeur"}`.',
+                DOUX,
+                statut="MCP",
+            )
             return
         serveur, outil, brut = m.group(1), m.group(2), (m.group(3) or "{}").strip()
         try:
@@ -305,13 +324,16 @@ class Envoi:
         except ValueError:
             arguments = None
         if not isinstance(arguments, dict):
-            self.afficher("Arguments MCP invalides : écris un objet JSON, par exemple `{}`.",
-                          DOUX, statut="MCP")
+            self.afficher(
+                "Arguments MCP invalides : écris un objet JSON, par exemple `{}`.",
+                DOUX,
+                statut="MCP",
+            )
             return
         self.proposer_appel_mcp(serveur, outil, arguments)
 
     def lancer(self, systeme, contenu, avec_historique, texte_analyse=None):
-        contenu = routage.canonique(contenu)   # « /Leçon » = « /lecon », comme l'aiguilleur
+        contenu = routage.canonique(contenu)  # « /Leçon » = « /lecon », comme l'aiguilleur
         self.demande_en_attente = None
         self._reessai_cloud = False
         self._cloud_utilise = False
@@ -338,7 +360,7 @@ class Envoi:
         self._extraits = []
         self._prive = False
         self._donnees_perso = False
-        self._purger_table()   # une nouvelle demande repart toujours d'une table vide
+        self._purger_table()  # une nouvelle demande repart toujours d'une table vide
         if re.match(r"(?is)^/r[ée]seau\s*$", contenu):
             self.recu, self.sources, self._detail = "", [], ""
             self.afficher(audit_reseau.resume(langue.t), statut="Confidentialité")
@@ -389,11 +411,13 @@ class Envoi:
         if image:
             messages = [
                 {"role": "system", "content": systeme},
-                {"role": "user", "content": [
-                    {"type": "text",
-                     "text": contenu or "Décris cette image en détail."},
-                    {"type": "image_url", "image_url": {"url": image}},
-                ]},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": contenu or "Décris cette image en détail."},
+                        {"type": "image_url", "image_url": {"url": image}},
+                    ],
+                },
             ]
             self._image_utilisee = True
             self._note_routage = "Image · NVIDIA Nemotron VL"
@@ -402,24 +426,31 @@ class Envoi:
                 self.afficher(
                     f"Ta demande contient des données personnelles ({pourquoi}) : "
                     "l'image n'est pas envoyée. Reformule sans elles et joins-la à nouveau.",
-                    statut="Image non envoyée")
+                    statut="Image non envoyée",
+                )
                 return
             if not self.cle_nim():
                 self.afficher(
                     "Une image demande le modèle vision : configure la clé "
                     "NVIDIA (menu → Configurer la clé API NVIDIA…).",
-                    statut="Vision : clé requise")
+                    statut="Vision : clé requise",
+                )
                 return
             etat_image = self.quota_nim.etat()
             if not etat_image.disponible:
                 self.afficher(
-                    f"{etat_image.raison_blocage or 'Quota atteint'} : "
-                    "réessaie dans un instant.", statut="Vision : quota")
+                    f"{etat_image.raison_blocage or 'Quota atteint'} : réessaie dans un instant.",
+                    statut="Vision : quota",
+                )
                 return
             self._proposer_cloud(
                 "vision",
                 "Cette demande contient une image : le modèle local ne la voit pas.",
-                etat_image, messages, contenu, False)
+                etat_image,
+                messages,
+                contenu,
+                False,
+            )
             return
 
         # 0. Question courte (« et pour x^5 ? ») : on reprend le fil de la memoire
@@ -427,7 +458,7 @@ class Envoi:
             try:
                 suite, sujet = memoire_obsidian.reformuler(contenu)
             except Exception as exc:
-                journal.exception('memoire_reformulation', exc)
+                journal.exception("memoire_reformulation", exc)
                 suite, sujet = contenu, ""
             if sujet and suite != contenu:
                 self._note_reprise = f"Reprise : {sujet}"[:70]
@@ -443,12 +474,14 @@ class Envoi:
             if route.etat == "trop_long":
                 self.afficher(
                     f"Ce calcul dépasse {calcul.DELAI:.0f} secondes : je l'ai arrêté.",
-                    statut="Calcul arrêté")
+                    statut="Calcul arrêté",
+                )
                 return
             if route.outil == "refus":
                 self.afficher(
                     "Ce calcul produit un nombre beaucoup trop grand : je ne le lance pas.",
-                    statut="Calcul refusé")
+                    statut="Calcul refusé",
+                )
                 return
             if route.application is not None and route.application.requiert_confirmation:
                 self.demande_en_attente = {
@@ -465,8 +498,13 @@ class Envoi:
                 self.fini()
                 return
 
-        if (self.mode == "agent" and avec_historique and self.document is None
-                and not self.image and not re.match(r"(?is)^/(?:local|web)\b", contenu)):
+        if (
+            self.mode == "agent"
+            and avec_historique
+            and self.document is None
+            and not self.image
+            and not re.match(r"(?is)^/(?:local|web)\b", contenu)
+        ):
             self.lancer_agent(systeme, contenu)
             return
 
@@ -477,25 +515,29 @@ class Envoi:
                 # un petit modele suit mieux avec un historique court
                 messages += [
                     {"role": m["role"], "content": m["content"][:800]}
-                    for m in self.historique[-2 * MEMOIRE:]]
+                    for m in self.historique[-2 * MEMOIRE :]
+                ]
             niveau = self._niveau()
             voulues = niveau["notes"] if self.notes_en_ligne else 0
             try:
                 extraits = memoire_obsidian.chercher(
-                    contenu, max(memoire_obsidian.MAX_CARTES, voulues))
+                    contenu, max(memoire_obsidian.MAX_CARTES, voulues)
+                )
             except Exception as exc:
-                journal.exception('memoire_recherche', exc)
+                journal.exception("memoire_recherche", exc)
                 extraits = []
             self._extraits = extraits  # le local n'en lit que les 3 premiers
-            locales = extraits[:memoire_obsidian.MAX_CARTES]
+            locales = extraits[: memoire_obsidian.MAX_CARTES]
             if locales:
-                messages.append({
-                    "role": "system",
-                    "content": memoire_obsidian.texte_contexte(locales),
-                })
+                messages.append(
+                    {
+                        "role": "system",
+                        "content": memoire_obsidian.texte_contexte(locales),
+                    }
+                )
                 self._note_memoire = f"Mémoire : {len(locales)} note(s)"
         messages.append({"role": "user", "content": contenu})
-        skill, self.skill = self.skill, None   # utilisee une fois : le menu la repropose
+        skill, self.skill = self.skill, None  # utilisee une fois : le menu la repropose
         self._skill_utilisee = skill.nom if skill else ""
         if skill and filtre_sensible.detecter(skill.consigne)[0]:
             self._donnees_perso = True
@@ -513,7 +555,7 @@ class Envoi:
             forcer_local=forcer_local,
             externe=texte_analyse is not None,
             texte_supplementaire=(texte_analyse or "") + ("\n" + skill.consigne if skill else ""),
-            pseudo=True,   # les donnees sensibles sont pseudonymisees, pas interdites
+            pseudo=True,  # les donnees sensibles sont pseudonymisees, pas interdites
             entreprise_interdit=self.en_ligne_interdit(),
         )
         # Choix explicite d'un modele Sigma dans la barre : Auto garde le routage ci-dessus.
@@ -535,21 +577,37 @@ class Envoi:
         journal.evenement("routage", action=action, sans_colab=self._sans_colab)
         if action == "local":
             if self._donnees_perso:
-                self._prive = True   # reponse locale : l'echange ne rejoint pas les envois
+                self._prive = True  # reponse locale : l'echange ne rejoint pas les envois
             self._note_routage = motif[:90]
-            self._demarrer_execution(
-                messages, contenu, avec_historique, utiliser_cloud=False)
+            self._demarrer_execution(messages, contenu, avec_historique, utiliser_cloud=False)
             return
-        en_ligne_msgs = self.avec_mode(self.avec_lecons(self._avec_skill(
-            self._messages_en_ligne(systeme, contenu, avec_historique), skill), True))
+        en_ligne_msgs = self.avec_mode(
+            self.avec_lecons(
+                self._avec_skill(self._messages_en_ligne(systeme, contenu, avec_historique), skill),
+                True,
+            )
+        )
         if action == "demander":  # mode « Demander à chaque fois » seulement
             self._proposer_cloud(
-                "relais", motif, self.quota_nim.etat(), en_ligne_msgs, contenu,
-                avec_historique, locaux=messages, avis=False)
+                "relais",
+                motif,
+                self.quota_nim.etat(),
+                en_ligne_msgs,
+                contenu,
+                avec_historique,
+                locaux=messages,
+                avis=False,
+            )
             return
-        self._lancer_en_ligne({
-            "type": "relais", "messages": en_ligne_msgs, "locaux": messages,
-            "contenu": contenu, "avec_historique": avec_historique})
+        self._lancer_en_ligne(
+            {
+                "type": "relais",
+                "messages": en_ligne_msgs,
+                "locaux": messages,
+                "contenu": contenu,
+                "avec_historique": avec_historique,
+            }
+        )
 
     @staticmethod
     def _avec_skill(messages, skill):
@@ -585,8 +643,10 @@ class Envoi:
         self._extraits = []
         base = [{"role": "system", "content": systeme}]
         if MEMOIRE > 0:
-            base += [{"role": m["role"], "content": m["content"][:800]}
-                     for m in self.historique[-2 * MEMOIRE:]]
+            base += [
+                {"role": m["role"], "content": m["content"][:800]}
+                for m in self.historique[-2 * MEMOIRE :]
+            ]
         base.append({"role": "user", "content": question})
         locaux = self._avec_skill(documents.messages_document(question, document, base), skill)
         self._locaux = locaux
@@ -597,52 +657,88 @@ class Envoi:
         self._prive = forcer_local
         suffixe = " · texte tronqué" if document.tronque else ""
         action, motif = en_ligne.decider(
-            question, mode=self.mode_en_ligne, cle=bool(self.cle_nim()),
-            cle_refusee=self._cle_nim_invalide, quota=self.quota_nim.etat(),
-            forcer_local=forcer_local, externe=True, texte_supplementaire=document.texte,
-            pseudo=True, entreprise_interdit=self.en_ligne_interdit())
+            question,
+            mode=self.mode_en_ligne,
+            cle=bool(self.cle_nim()),
+            cle_refusee=self._cle_nim_invalide,
+            quota=self.quota_nim.etat(),
+            forcer_local=forcer_local,
+            externe=True,
+            texte_supplementaire=document.texte,
+            pseudo=True,
+            entreprise_interdit=self.en_ligne_interdit(),
+        )
         if action == "local":
             self._note_routage = ("Document · " + motif)[:90] + suffixe
             self._demarrer_execution(locaux, question, False, utiliser_cloud=False)
             return
-        en_ligne_msgs = self._avec_skill(documents.messages_document(
-            question, document, self._messages_en_ligne(systeme, question, True),
-            masquer=False), skill)   # la pseudonymisation masque, a la place de l'ancien filtre
+        en_ligne_msgs = self._avec_skill(
+            documents.messages_document(
+                question, document, self._messages_en_ligne(systeme, question, True), masquer=False
+            ),
+            skill,
+        )  # la pseudonymisation masque, a la place de l'ancien filtre
         debut = documents.debut_envoi(document).replace("```", "'" * 3).replace("\n", "\n> ")
-        motif = ("Un document joint ne part jamais sans ton accord, même en mode Automatique.\n\n"
-                 "Document : **§NOM§**"
-                 + (f" ({document.avertissement})" if document.tronque else "")
-                 + "\n\nDébut du texte envoyé :\n\n> §DEBUT§")
+        motif = (
+            "Un document joint ne part jamais sans ton accord, même en mode Automatique.\n\n"
+            "Document : **§NOM§**"
+            + (f" ({document.avertissement})" if document.tronque else "")
+            + "\n\nDébut du texte envoyé :\n\n> §DEBUT§"
+        )
         self._proposer_cloud(
-            "relais", motif, self.quota_nim.etat(), en_ligne_msgs, question, False,
-            locaux=locaux, extra={"document_texte": document.texte,
-                                  "document_nom": document.nom, "document_debut": debut})
+            "relais",
+            motif,
+            self.quota_nim.etat(),
+            en_ligne_msgs,
+            question,
+            False,
+            locaux=locaux,
+            extra={
+                "document_texte": document.texte,
+                "document_nom": document.nom,
+                "document_debut": debut,
+            },
+        )
 
     def _lancer_image(self, description):
         """Cree une image gratuitement par le web ; le resultat s'affiche dans la reponse."""
         if not description:
             self.recu = ""
             self.afficher(
-                langue.t("Écris une description de l'image dans la barre, puis choisis "
-                         "« Créer une image » (clic droit)."),
-                DOUX, statut="Créer une image")
+                langue.t(
+                    "Écris une description de l'image dans la barre, puis choisis "
+                    "« Créer une image » (clic droit)."
+                ),
+                DOUX,
+                statut="Créer une image",
+            )
             return
         if self.en_ligne_interdit():
             self.recu = ""
-            self.afficher(langue.t("L'envoi en ligne est interdit par ton entreprise."), DOUX,
-                          statut="Image non créée")
+            self.afficher(
+                langue.t("L'envoi en ligne est interdit par ton entreprise."),
+                DOUX,
+                statut="Image non créée",
+            )
             return
         if filtre_sensible.detecter(description)[0]:
             self.recu = ""
             self.afficher(
-                langue.t("Ta demande contient des données personnelles : l'image n'est "
-                         "pas créée. Reformule sans elles."),
-                DOUX, statut="Image non créée")
+                langue.t(
+                    "Ta demande contient des données personnelles : l'image n'est "
+                    "pas créée. Reformule sans elles."
+                ),
+                DOUX,
+                statut="Image non créée",
+            )
             return
         if reseau.coupe():
             self.recu = ""
-            self.afficher(langue.t("Le réseau est coupé : impossible de créer une image."),
-                          DOUX, statut="Image non créée")
+            self.afficher(
+                langue.t("Le réseau est coupé : impossible de créer une image."),
+                DOUX,
+                statut="Image non créée",
+            )
             return
         self.recu = ""
         self._detail = ""
@@ -697,8 +793,11 @@ class Envoi:
         if erreur:
             genre, texte = erreur if isinstance(erreur, tuple) else ("message", str(erreur))
             corps = texte if genre == "simple" else messages_erreur.lisible(texte)
-            self.afficher("**" + langue.t("Création impossible.") + "**\n\n" + corps,
-                          ROUGE, statut="Image non créée")
+            self.afficher(
+                "**" + langue.t("Création impossible.") + "**\n\n" + corps,
+                ROUGE,
+                statut="Image non créée",
+            )
         elif chemin:
             self.recu = f"![Image créée]({Path(chemin).as_uri()})"
             self.afficher(self.recu, statut="Image créée", suivre=True)

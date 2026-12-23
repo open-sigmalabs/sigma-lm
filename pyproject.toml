@@ -1,8 +1,9 @@
 # Qualite : erreurs reelles seulement (syntaxe, noms non definis, code mort, cles en double).
 [tool.ruff]
 target-version = "py312"
+line-length = 100
 extend-include = ["*.pyw"]
-exclude = ["archive", ".venv", "build", "dist"]
+exclude = ["archive", ".venv", "build", "dist", "temp_gl", ".sauvegarde"]
 
 [tool.ruff.lint]
 select = ["E9", "F"]
@@ -13,3 +14,6 @@ select = ["E9", "F"]
 "sigma.pyw" = ["F401"]
 "fenetre_dialogue.py" = ["F401"]
 "maths_numworks.py" = ["F401"]   # re-exporte les fonctions de calcul
+
+[tool.ruff.format]
+line-ending = "lf"

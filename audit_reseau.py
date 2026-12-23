@@ -8,6 +8,7 @@ se voit. Ce n'est pas une preuve contre quelqu'un qui reecrirait tout le fichier
 Limites : les programmes lances a part (serveurs MCP locaux) et les liens ouverts
 dans le navigateur ne passent pas par ici.
 """
+
 from __future__ import annotations
 
 import collections
@@ -50,9 +51,13 @@ def noter(url: str, methode: str = "GET", octets: int = 0) -> None:
         if reseau.est_local(hote):
             return
         with _verrou:
-            entree = {"t": datetime.datetime.now().isoformat(timespec="seconds"),
-                      "hote": hote, "methode": methode, "octets": int(octets),
-                      "precedent": _dernier}
+            entree = {
+                "t": datetime.datetime.now().isoformat(timespec="seconds"),
+                "hote": hote,
+                "methode": methode,
+                "octets": int(octets),
+                "precedent": _dernier,
+            }
             entree["h"] = _empreinte(entree)
             if _fichier.exists() and _fichier.stat().st_size > TAILLE_MAX:
                 _fichier.replace(_fichier.with_suffix(".1"))
@@ -126,8 +131,12 @@ def resume(traduire=lambda s: s, recentes: int = 8) -> str:
     sortie = [f"| {t('Destination')} | {t('Requêtes')} | {t('Envoyé')} |", "|---|---|---|"]
     sortie += [f"| {h} | {n} | {_taille(volume[h])} |" for h, n in par_hote.most_common()]
     sortie += ["", f"**{t('Dernières')}**", ""]
-    sortie += [f"- {e['t'].replace('T', ' ')} · {e['methode']} · {e['hote']}"
-               for e in reversed(entrees[-recentes:])]
-    sortie += ["", t("Journal intact." if intacte
-                     else "Attention : le journal a été modifié ou abîmé.")]
+    sortie += [
+        f"- {e['t'].replace('T', ' ')} · {e['methode']} · {e['hote']}"
+        for e in reversed(entrees[-recentes:])
+    ]
+    sortie += [
+        "",
+        t("Journal intact." if intacte else "Attention : le journal a été modifié ou abîmé."),
+    ]
     return titre + "\n".join(sortie)

@@ -10,6 +10,7 @@ l'horodatage si `SOURCE_DATE_EPOCH` n'est pas donne.
 
 Module sans dependance : bibliotheque standard seulement.
 """
+
 from __future__ import annotations
 
 import datetime
@@ -23,8 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
-_LIGNE_PAQUET = re.compile(
-    r"^([A-Za-z0-9_.-]+)==([A-Za-z0-9_.+-]+)\s*(?:\\\s*)?$")
+_LIGNE_PAQUET = re.compile(r"^([A-Za-z0-9_.-]+)==([A-Za-z0-9_.+-]+)\s*(?:\\\s*)?$")
 _HASH = re.compile(r"--hash=sha256:([0-9a-fA-F]{64})")
 _NOM = re.compile(r"^\s*([A-Za-z0-9_.-]+)\s*(.*)$")
 
@@ -122,8 +122,13 @@ def verifier(exigences: str, lock: str) -> list[str]:
                 v = Version(p.version)
                 for m in re.finditer(r"(>=|<=|==|>|<)\s*([0-9A-Za-z_.+-]+)", bornes):
                     op, cible = m.group(1), Version(m.group(2))
-                    ok = {">=": v >= cible, "<=": v <= cible, "==": v == cible,
-                          ">": v > cible, "<": v < cible}[op]
+                    ok = {
+                        ">=": v >= cible,
+                        "<=": v <= cible,
+                        "==": v == cible,
+                        ">": v > cible,
+                        "<": v < cible,
+                    }[op]
                     if not ok:
                         problemes.append(f"{nom}=={p.version} ne respecte pas {op}{cible}")
             except Exception:
@@ -138,6 +143,7 @@ def verifier(exigences: str, lock: str) -> list[str]:
 def _version_sigma() -> str:
     try:
         import config
+
         return config.VERSION
     except Exception:
         return "0.0.0"
@@ -152,8 +158,9 @@ def _horodatage() -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def cyclonedx(paquets: list[Paquet], version: str | None = None,
-              horodatage: str | None = None) -> dict:
+def cyclonedx(
+    paquets: list[Paquet], version: str | None = None, horodatage: str | None = None
+) -> dict:
     version = version or _version_sigma()
     bom = {
         "bomFormat": "CycloneDX",
@@ -185,11 +192,18 @@ def cyclonedx(paquets: list[Paquet], version: str | None = None,
             composant["hashes"] = [{"alg": "SHA-256", "content": h} for h in sorted(set(p.hashes))]
         bom["components"].append(composant)
     graine = json.dumps(bom["components"], sort_keys=True)
-    ident = uuid.uuid5(uuid.NAMESPACE_URL, "sigma-sbom:" + hashlib.sha256(graine.encode()).hexdigest())
+    ident = uuid.uuid5(
+        uuid.NAMESPACE_URL, "sigma-sbom:" + hashlib.sha256(graine.encode()).hexdigest()
+    )
     bom["serialNumber"] = f"urn:uuid:{ident}"
-    return {"bomFormat": bom["bomFormat"], "specVersion": bom["specVersion"],
-            "serialNumber": bom["serialNumber"], "version": 1,
-            "metadata": bom["metadata"], "components": bom["components"]}
+    return {
+        "bomFormat": bom["bomFormat"],
+        "specVersion": bom["specVersion"],
+        "serialNumber": bom["serialNumber"],
+        "version": 1,
+        "metadata": bom["metadata"],
+        "components": bom["components"],
+    }
 
 
 def main(argv=None, racine=None) -> int:

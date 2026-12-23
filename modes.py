@@ -4,6 +4,7 @@ Chaque mode s'ajoute au comportement « standard » : le filtre de donnees
 personnelles, la regle local / en ligne, la confirmation d'envoi et le
 consentement MCP restent obligatoires dans tous les modes.
 """
+
 from __future__ import annotations
 
 import datetime
@@ -84,8 +85,11 @@ def texte_liste(courant: str) -> str:
 
 def journaliser(ancien: str, nouveau: str, chemin: Path | None = None) -> bool:
     """Note un changement de mode : date et noms de modes, jamais de texte de conversation."""
-    entree = {"date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-              "de": valider(ancien), "vers": valider(nouveau)}
+    entree = {
+        "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "de": valider(ancien),
+        "vers": valider(nouveau),
+    }
     try:
         with Path(chemin or CHEMIN_JOURNAL).open("a", encoding="utf-8") as f:
             f.write(json.dumps(entree, ensure_ascii=False) + "\n")

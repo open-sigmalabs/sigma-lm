@@ -1,4 +1,5 @@
 """Choisir une zone de l'ecran a la souris, pour la joindre a la question."""
+
 from __future__ import annotations
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPoint, QRect, Qt, Signal
@@ -32,14 +33,21 @@ class Selection(QWidget):
             p.setPen(QPen(QColor("#3a6fd8"), 2))
             p.drawRect(self.zone)
         p.setPen(QColor("white"))
-        p.drawText(self.rect().adjusted(0, 24, 0, 0), Qt.AlignHCenter | Qt.AlignTop,
-                   "Trace la zone à joindre · Échap pour annuler")
+        p.drawText(
+            self.rect().adjusted(0, 24, 0, 0),
+            Qt.AlignHCenter | Qt.AlignTop,
+            "Trace la zone à joindre · Échap pour annuler",
+        )
 
     def _en_pixels(self, zone: QRect) -> QRect:
         rx = self.image.width() / max(1, self.width())
         ry = self.image.height() / max(1, self.height())
-        return QRect(round(zone.x() * rx), round(zone.y() * ry),
-                     round(zone.width() * rx), round(zone.height() * ry))
+        return QRect(
+            round(zone.x() * rx),
+            round(zone.y() * ry),
+            round(zone.width() * rx),
+            round(zone.height() * ry),
+        )
 
     def mousePressEvent(self, e):
         if e.button() != Qt.LeftButton:

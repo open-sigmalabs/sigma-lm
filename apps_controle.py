@@ -1,4 +1,5 @@
 """Controle securise des applications Windows : ouverture et fermeture."""
+
 from __future__ import annotations
 
 import os
@@ -17,39 +18,41 @@ except ImportError:  # pragma: no cover
 
 
 # Processus systeme critiques a ne jamais fermer
-PROCESSUS_PROTEGES = frozenset({
-    "system",
-    "system idle process",
-    "idle",
-    "registry",
-    "smss.exe",
-    "csrss.exe",
-    "wininit.exe",
-    "services.exe",
-    "lsass.exe",
-    "lsaiso.exe",
-    "svchost.exe",
-    "winlogon.exe",
-    "dwm.exe",
-    "explorer.exe",
-    "fontdrvhost.exe",
-    "sihost.exe",
-    "taskhostw.exe",
-    "ctfmon.exe",
-    "conhost.exe",
-    "audiodg.exe",
-    "spoolsv.exe",
-    "searchindexer.exe",
-    "msmpeng.exe",
-    "securityhealthservice.exe",
-    "runtimebroker.exe",
-    "shellexperiencehost.exe",
-    "startmenuexperiencehost.exe",
-    "textinputhost.exe",
-    "applicationframehost.exe",
-    "wudfhost.exe",
-    "memory compression",
-})
+PROCESSUS_PROTEGES = frozenset(
+    {
+        "system",
+        "system idle process",
+        "idle",
+        "registry",
+        "smss.exe",
+        "csrss.exe",
+        "wininit.exe",
+        "services.exe",
+        "lsass.exe",
+        "lsaiso.exe",
+        "svchost.exe",
+        "winlogon.exe",
+        "dwm.exe",
+        "explorer.exe",
+        "fontdrvhost.exe",
+        "sihost.exe",
+        "taskhostw.exe",
+        "ctfmon.exe",
+        "conhost.exe",
+        "audiodg.exe",
+        "spoolsv.exe",
+        "searchindexer.exe",
+        "msmpeng.exe",
+        "securityhealthservice.exe",
+        "runtimebroker.exe",
+        "shellexperiencehost.exe",
+        "startmenuexperiencehost.exe",
+        "textinputhost.exe",
+        "applicationframehost.exe",
+        "wudfhost.exe",
+        "memory compression",
+    }
+)
 
 # Catalogue d'applications courantes : alias -> (commande_lancement, noms_processus)
 CATALOGUE_APPS: dict[str, tuple[str, tuple[str, ...]]] = {
@@ -197,11 +200,7 @@ def _chercher_raccourci_menu_demarrer(cible_norm: str) -> Path | None:
         / "Windows"
         / "Start Menu"
         / "Programs",
-        Path(os.environ.get("APPDATA", ""))
-        / "Microsoft"
-        / "Windows"
-        / "Start Menu"
-        / "Programs",
+        Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs",
     ]
     meilleur: Path | None = None
     for dossier in dossiers:
@@ -289,9 +288,14 @@ def ouvrir_application(cible: str, dry_run: bool = False) -> tuple[bool, str]:
         if chemin.startswith("ms-") or chemin.lower().endswith(".lnk"):
             os.startfile(chemin)  # type: ignore[attr-defined]
         else:
-            creation_flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            creation_flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(
+                subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+            )
             subprocess.Popen([chemin], creationflags=creation_flags, close_fds=True)
-        return True, f"Application **{cible}** lancée (`{Path(chemin).name if not chemin.startswith('ms-') else chemin}`)."
+        return (
+            True,
+            f"Application **{cible}** lancée (`{Path(chemin).name if not chemin.startswith('ms-') else chemin}`).",
+        )
     except Exception as exc:
         return False, f"Impossible de lancer **{cible}** : `{exc}`"
 
@@ -317,7 +321,9 @@ def _noms_processus_cibles(cible: str) -> list[str]:
     c_norm = _sans_accents(cible)
     if c_norm in CATALOGUE_APPS:
         # Retire ApplicationFrameHost.exe de la fermeture automatique pour ne pas fermer d'autres UWP
-        return [n.lower() for n in CATALOGUE_APPS[c_norm][1] if n.lower() != "applicationframehost.exe"]
+        return [
+            n.lower() for n in CATALOGUE_APPS[c_norm][1] if n.lower() != "applicationframehost.exe"
+        ]
     base = c_norm.replace(" ", "")
     return [c_norm + ".exe", base + ".exe", c_norm]
 
@@ -335,10 +341,9 @@ def _collecter_processus_fermeture(cible: str) -> tuple[list, list[tuple[str, st
             nom = (info.get("name") or "").strip()
             nom_low = nom.lower()
             stem = nom_low[:-4] if nom_low.endswith(".exe") else nom_low
-            correspond = (
-                nom_low in cibles
-                or stem in [c[:-4] if c.endswith(".exe") else c for c in cibles]
-            )
+            correspond = nom_low in cibles or stem in [
+                c[:-4] if c.endswith(".exe") else c for c in cibles
+            ]
             if not correspond:
                 continue
             protege, raison = est_processus_protege(pid, nom, info.get("cmdline"))
@@ -392,9 +397,7 @@ def demander_fermeture(pids: set[int]) -> set[int]:
     return touches
 
 
-def fermer_application(
-    cible: str, dry_run: bool = False, force: bool = False
-) -> tuple[bool, str]:
+def fermer_application(cible: str, dry_run: bool = False, force: bool = False) -> tuple[bool, str]:
     """Ferme proprement une application ciblee avec verifications de securite."""
     res = fermer_application_detail(cible, dry_run=dry_run, force=force)
     return res.ok, res.message
@@ -413,7 +416,14 @@ def fermer_application_detail(
             cible=cible,
         )
 
-    if c_norm in ("explorateur", "explorateur de fichiers", "explorer", "explorer.exe", "windows", "systeme"):
+    if c_norm in (
+        "explorateur",
+        "explorateur de fichiers",
+        "explorer",
+        "explorer.exe",
+        "windows",
+        "systeme",
+    ):
         return ResultatControleApp(
             False,
             "Sécurité : **`explorer.exe`** gère le bureau et la barre des tâches Windows. "
@@ -431,7 +441,9 @@ def fermer_application_detail(
     candidats, bloques, c_norm = _collecter_processus_fermeture(cible)
     if not candidats:
         if bloques:
-            return ResultatControleApp(False, f"Action bloquée par sécurité : {bloques[0][1]}", cible=cible)
+            return ResultatControleApp(
+                False, f"Action bloquée par sécurité : {bloques[0][1]}", cible=cible
+            )
         return ResultatControleApp(
             False,
             f"Aucune application en cours d'exécution trouvée pour **{cible}**.",
@@ -511,14 +523,21 @@ def executer_demande(
         return None
     # « lance une recherche sur Mars » n'est pas une application : au modele de repondre
     c_norm = _sans_accents(intent.cible)
-    if (intent.action == "ouvrir" and c_norm not in CATALOGUE_APPS
-            and len(c_norm.split()) >= 3 and not resoudre_ouverture(intent.cible)[0]):
+    if (
+        intent.action == "ouvrir"
+        and c_norm not in CATALOGUE_APPS
+        and len(c_norm.split()) >= 3
+        and not resoudre_ouverture(intent.cible)[0]
+    ):
         return None
     # « quitte ou double, explique » : une longue suite de mots sans processus
     # correspondant est une phrase, pas une application a fermer
-    if (intent.action == "fermer" and c_norm not in CATALOGUE_APPS
-            and len(c_norm.split()) >= 3
-            and not fermer_application_detail(intent.cible, dry_run=True).ok):
+    if (
+        intent.action == "fermer"
+        and c_norm not in CATALOGUE_APPS
+        and len(c_norm.split()) >= 3
+        and not fermer_application_detail(intent.cible, dry_run=True).ok
+    ):
         return None
     if intent.action == "ouvrir":
         ok, msg = ouvrir_application(intent.cible, dry_run=dry_run)

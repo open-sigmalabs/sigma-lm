@@ -4,6 +4,7 @@
 - DOSSIER_APP : dossier modifiable, ou vivent Memoire/, modeles/, llama/, .env,
   mcp.json, skills/, modele_pii/. Dans l'exe : le dossier qui contient Sigma.exe.
 """
+
 from __future__ import annotations
 
 import sys

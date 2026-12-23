@@ -16,8 +16,14 @@ RACCOURCIS = (
     ("/ (champ vide)", "Ouvrir la palette de commandes (Tab ou Entrée pour compléter)"),
     ("/reseau", "Voir les connexions sorties de la machine"),
     ("/mode", "Voir ou changer de mode (/mode coding) ; une confirmation est demandée"),
-    ("/lecons liste", "Leçons du mode Apprentissage ; /lecon <texte> en propose une, tu la valides"),
-    ("/fichiers, /lire, /ecrire", "Mode coding : lister, lire (en donnée non fiable), écrire avec diff"),
+    (
+        "/lecons liste",
+        "Leçons du mode Apprentissage ; /lecon <texte> en propose une, tu la valides",
+    ),
+    (
+        "/fichiers, /lire, /ecrire",
+        "Mode coding : lister, lire (en donnée non fiable), écrire avec diff",
+    ),
     ("/skill liste", "Lister les skills ; /skill <nom> en choisit une, /skill aucune la retire"),
     ("Ctrl+Maj+S", "Capturer une zone de l'écran"),
     ("Ctrl+Alt+G", "Montrer ou cacher la barre (Windows, partout)"),

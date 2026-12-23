@@ -1,4 +1,5 @@
 """Matrices, statistiques et probabilites."""
+
 from __future__ import annotations
 
 import json
@@ -58,24 +59,28 @@ def _calculer_matrice(question: str) -> str | None:
             R, nom, verbe = A - B, "A - B", "La différence"
         else:
             R, nom, verbe = A * B, "A \\times B", "Le produit"
-        return "\n\n".join([
-            f"{verbe} ${nom}$ donne la matrice :",
-            _aff(_tex_matrice(R)),
-            "On combine les coefficients des deux matrices, ligne par colonne.",
-        ])
+        return "\n\n".join(
+            [
+                f"{verbe} ${nom}$ donne la matrice :",
+                _aff(_tex_matrice(R)),
+                "On combine les coefficients des deux matrices, ligne par colonne.",
+            ]
+        )
 
     A = matrices[0]
     m_pow = re.search(r"\]\s*\^\s*(\d+)", question)
     if m_pow:
         k = int(m_pow.group(1))
         if 0 <= k <= 12 and A.is_square:
-            return "\n\n".join([
-                f"La puissance ${k}$ de la matrice $A$ vaut :",
-                _aff(_tex_matrice(A ** k)),
-                "On multiplie la matrice par elle-même successivement."
-                if k > 1
-                else "Par convention, $A^0$ est la matrice identité.",
-            ])
+            return "\n\n".join(
+                [
+                    f"La puissance ${k}$ de la matrice $A$ vaut :",
+                    _aff(_tex_matrice(A**k)),
+                    "On multiplie la matrice par elle-même successivement."
+                    if k > 1
+                    else "Par convention, $A^0$ est la matrice identité.",
+                ]
+            )
 
     det = A.det() if A.is_square else None
     principal = "det"
@@ -97,11 +102,15 @@ def _calculer_matrice(question: str) -> str | None:
         if A.rows == 2 and A.cols == 2:
             p1 = sp.simplify(A[0, 0] * A[1, 1])
             p2 = sp.simplify(A[0, 1] * A[1, 0])
-            tete.append("On retranche le produit de la seconde diagonale à celui de la diagonale principale :")
-            tete.append(_aff(
-                f"\\det {_tex_matrice(A)} = ({_tex(A[0, 0])} \\times {_tex(A[1, 1])}) "
-                f"- ({_tex(A[0, 1])} \\times {_tex(A[1, 0])}) = {_tex(p1)} - {_tex(p2)} = {_tex(det)}"
-            ))
+            tete.append(
+                "On retranche le produit de la seconde diagonale à celui de la diagonale principale :"
+            )
+            tete.append(
+                _aff(
+                    f"\\det {_tex_matrice(A)} = ({_tex(A[0, 0])} \\times {_tex(A[1, 1])}) "
+                    f"- ({_tex(A[0, 1])} \\times {_tex(A[1, 0])}) = {_tex(p1)} - {_tex(p2)} = {_tex(det)}"
+                )
+            )
         elif A.rows == 3 and A.cols == 3:
             morceaux = []
             for j in range(3):
@@ -119,7 +128,9 @@ def _calculer_matrice(question: str) -> str | None:
     elif principal == "rang":
         tete.append(f"Le rang de la matrice $A$ est **{A.rank()}**.")
         tete.append("")
-        tete.append("On échelonne la matrice : le rang est le nombre de lignes non nulles qu'il reste.")
+        tete.append(
+            "On échelonne la matrice : le rang est le nombre de lignes non nulles qu'il reste."
+        )
         tete.append("")
     elif principal == "trace" and A.is_square:
         diagonale = " + ".join(_tex(A[i, i]) for i in range(A.rows))
@@ -137,7 +148,9 @@ def _calculer_matrice(question: str) -> str | None:
         if det is None or det == 0:
             tete.append("Cette matrice **n'est pas inversible** : son déterminant est nul.")
         else:
-            tete.append("La matrice inverse $A^{-1}$ est la matrice qui vérifie $A \\times A^{-1} = I$ :")
+            tete.append(
+                "La matrice inverse $A^{-1}$ est la matrice qui vérifie $A \\times A^{-1} = I$ :"
+            )
             tete.append("")
             tete.append(_aff(_tex_matrice(A.inv())))
         tete.append("")
@@ -150,7 +163,9 @@ def _calculer_matrice(question: str) -> str | None:
             tete.append("On cherche les réels $\\lambda$ qui annulent $\\det(A - \\lambda I)$ :")
             tete.append("")
         else:
-            tete.append("Les valeurs propres de cette matrice s'écrivent de façon trop compliquée pour être affichées simplement.")
+            tete.append(
+                "Les valeurs propres de cette matrice s'écrivent de façon trop compliquée pour être affichées simplement."
+            )
             tete.append("")
 
     lignes = tete + [f"**Matrice $A$ ({A.rows}×{A.cols}) :**", _matrice_markdown(A)]
@@ -192,8 +207,18 @@ def _calculer_matrice(question: str) -> str | None:
                 "vecteurs": [
                     {"label": "î = (1,0)", "x": 1.0, "y": 0.0, "couleur": "#9aa0a6"},
                     {"label": "ĵ = (0,1)", "x": 0.0, "y": 1.0, "couleur": "#9aa0a6"},
-                    {"label": f"A·î = ({_fmt_num(c1[0], 1)}, {_fmt_num(c1[1], 1)})", "x": c1[0], "y": c1[1], "couleur": "#3a6fd8"},
-                    {"label": f"A·ĵ = ({_fmt_num(c2[0], 1)}, {_fmt_num(c2[1], 1)})", "x": c2[0], "y": c2[1], "couleur": "#ff6d00"},
+                    {
+                        "label": f"A·î = ({_fmt_num(c1[0], 1)}, {_fmt_num(c1[1], 1)})",
+                        "x": c1[0],
+                        "y": c1[1],
+                        "couleur": "#3a6fd8",
+                    },
+                    {
+                        "label": f"A·ĵ = ({_fmt_num(c2[0], 1)}, {_fmt_num(c2[1], 1)})",
+                        "x": c2[0],
+                        "y": c2[1],
+                        "couleur": "#ff6d00",
+                    },
                 ],
             }
             lignes.extend(["", _bloc_graphique(spec)])
@@ -297,7 +322,11 @@ def _calculer_stats_proba(question: str) -> str | None:
             "La probabilité cherchée est l'aire sous la courbe de Gauss, entre les bornes demandées :",
         ]
         a_zone = b_zone = None
-        m_int = re.search(r"P\s*\(\s*(-?\d+(?:[.,]\d+)?)\s*<=?\s*X\s*<=?\s*(-?\d+(?:[.,]\d+)?)\s*\)", question, re.I)
+        m_int = re.search(
+            r"P\s*\(\s*(-?\d+(?:[.,]\d+)?)\s*<=?\s*X\s*<=?\s*(-?\d+(?:[.,]\d+)?)\s*\)",
+            question,
+            re.I,
+        )
         m_uni = re.search(r"P\s*\(\s*X\s*(<=|<|>=|>)\s*(-?\d+(?:[.,]\d+)?)\s*\)", question, re.I)
         if m_int:
             a_zone = float(m_int.group(1).replace(",", "."))
@@ -324,8 +353,14 @@ def _calculer_stats_proba(question: str) -> str | None:
                 f"soit {_fmt_num(prob * 100, 2)} %."
             )
 
-        gauss = (1.0 / (sigma * sp.sqrt(2 * sp.pi))) * sp.exp(-((_SYM_X - mu) ** 2) / (2 * sigma**2))
-        aires = [{"courbe": 0, "a": a_zone, "b": b_zone, "couleur": "#3a6fd8"}] if a_zone is not None and b_zone is not None else None
+        gauss = (1.0 / (sigma * sp.sqrt(2 * sp.pi))) * sp.exp(
+            -((_SYM_X - mu) ** 2) / (2 * sigma**2)
+        )
+        aires = (
+            [{"courbe": 0, "a": a_zone, "b": b_zone, "couleur": "#3a6fd8"}]
+            if a_zone is not None and b_zone is not None
+            else None
+        )
         spec = _spec_courbes(
             f"Densité N({_fmt_num(mu)}, {_fmt_num(sigma)})",
             [("f(x)", gauss, "#3a6fd8", False)],
@@ -340,8 +375,12 @@ def _calculer_stats_proba(question: str) -> str | None:
     m_reg = re.search(r"x\s*=\s*\[([^\]]+)\].*?y\s*=\s*\[([^\]]+)\]", question, re.I)
     if m_reg and re.search(r"\b(regression|affine|correlation|nuage)\b", q_s):
         try:
-            xs = [float(v.strip().replace(",", ".")) for v in m_reg.group(1).split(",") if v.strip()]
-            ys = [float(v.strip().replace(",", ".")) for v in m_reg.group(2).split(",") if v.strip()]
+            xs = [
+                float(v.strip().replace(",", ".")) for v in m_reg.group(1).split(",") if v.strip()
+            ]
+            ys = [
+                float(v.strip().replace(",", ".")) for v in m_reg.group(2).split(",") if v.strip()
+            ]
         except ValueError:
             return None
         if len(xs) >= 2 and len(xs) == len(ys):
@@ -377,7 +416,9 @@ def _calculer_stats_proba(question: str) -> str | None:
             return "\n".join(lignes)
 
     # Statistiques descriptives sur une liste de nombres
-    if re.search(r"\b(statistiques?|stats|moyenne|mediane|ecart[- ]?type|variance|quartiles?)\b", q_s):
+    if re.search(
+        r"\b(statistiques?|stats|moyenne|mediane|ecart[- ]?type|variance|quartiles?)\b", q_s
+    ):
         # Cherche des nombres dans [...] ou apres le mot-cle
         m_liste = re.search(r"\[([^\]]+)\]", question)
         zone = m_liste.group(1) if m_liste else re.sub(r"^.*?(?:de|:)\s*", "", question, flags=re.I)
@@ -391,11 +432,15 @@ def _calculer_stats_proba(question: str) -> str | None:
             q3 = float(np.percentile(arr, 75))
             var_pop = float(np.var(arr, ddof=0))
             std_pop = float(np.std(arr, ddof=0))
-            somme_txt = " + ".join(_fmt_num(float(v)) for v in nums[:8]) + (" + …" if len(nums) > 8 else "")
-            carres_txt = " + ".join(f"({_fmt_num(float(v))} - {_fmt_num(moy)})^2" for v in nums[:6]) + (
-                " + …" if len(nums) > 6 else ""
+            somme_txt = " + ".join(_fmt_num(float(v)) for v in nums[:8]) + (
+                " + …" if len(nums) > 8 else ""
             )
-            serie = ", ".join(_fmt_num(float(v)) for v in nums[:8]) + (", …" if len(nums) > 8 else "")
+            carres_txt = " + ".join(
+                f"({_fmt_num(float(v))} - {_fmt_num(moy)})^2" for v in nums[:6]
+            ) + (" + …" if len(nums) > 6 else "")
+            serie = ", ".join(_fmt_num(float(v)) for v in nums[:8]) + (
+                ", …" if len(nums) > 8 else ""
+            )
             lignes = [
                 f"La série ${serie}$ a pour moyenne **{_fmt_num(moy)}** et pour écart-type **{_fmt_num(std_pop)}**.",
                 "",
@@ -416,14 +461,19 @@ def _calculer_stats_proba(question: str) -> str | None:
                 f"| Écart-type ($\\sigma$) | **{_fmt_num(std_pop)}** |",
             ]
             if abs(med - moy) < 1e-9:
-                lignes.extend([
-                    "",
-                    f"La distribution est symétrique autour de **{_fmt_num(moy)}** : moyenne et médiane sont égales.",
-                ])
+                lignes.extend(
+                    [
+                        "",
+                        f"La distribution est symétrique autour de **{_fmt_num(moy)}** : moyenne et médiane sont égales.",
+                    ]
+                )
             spec = {
                 "type": "barres",
                 "titre": "Valeurs de la série statistique",
-                "barres": [{"label": str(i + 1), "valeur": float(v), "actif": False} for i, v in enumerate(nums[:30])],
+                "barres": [
+                    {"label": str(i + 1), "valeur": float(v), "actif": False}
+                    for i, v in enumerate(nums[:30])
+                ],
             }
             lignes.extend(["", _bloc_graphique(spec)])
             return "\n".join(lignes)

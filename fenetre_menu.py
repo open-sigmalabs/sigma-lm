@@ -1,12 +1,30 @@
 """Menu de Sigma : feuille verticale dans le style du panneau de compte Google."""
+
 from __future__ import annotations
 
 import transitions
 from PySide6.QtCore import QPoint, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QPen, QPixmap, QShortcut
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetrics,
+    QKeySequence,
+    QPainter,
+    QPen,
+    QPixmap,
+    QShortcut,
+)
 from PySide6.QtWidgets import (
-    QApplication, QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
-    QScrollArea, QVBoxLayout, QWidget,
+    QApplication,
+    QButtonGroup,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
 )
 
 import icones
@@ -23,51 +41,72 @@ RAYON_FEUILLE = 20
 
 def _palette() -> dict:
     if theme.SOMBRE:
-        return {"feuille": "#2f3033", "carte": "#202124", "survol": "#3a3b3f", "bord": "#47494d",
-                "texte": "#e3e3e3", "doux": "#aeb1b6", "accent": "#a8c7fa", "choix": "#1f2f4d",
-                "quitter": "#f28b82", "eteint": "#76797e"}
-    return {"feuille": "#e9eef6", "carte": "#ffffff", "survol": "#dde3ee", "bord": "#c4c7c5",
-            "texte": "#1f1f1f", "doux": "#5f6368", "accent": "#0842a0", "choix": "#d3e3fd",
-            "quitter": "#b3261e", "eteint": "#a8adb4"}
+        return {
+            "feuille": "#2f3033",
+            "carte": "#202124",
+            "survol": "#3a3b3f",
+            "bord": "#47494d",
+            "texte": "#e3e3e3",
+            "doux": "#aeb1b6",
+            "accent": "#a8c7fa",
+            "choix": "#1f2f4d",
+            "quitter": "#f28b82",
+            "eteint": "#76797e",
+        }
+    return {
+        "feuille": "#e9eef6",
+        "carte": "#ffffff",
+        "survol": "#dde3ee",
+        "bord": "#c4c7c5",
+        "texte": "#1f1f1f",
+        "doux": "#5f6368",
+        "accent": "#0842a0",
+        "choix": "#d3e3fd",
+        "quitter": "#b3261e",
+        "eteint": "#a8adb4",
+    }
 
 
 def _style_menu() -> str:
     k = _palette()
-    return _STYLE_REGLAGES + f"""
+    return (
+        _STYLE_REGLAGES
+        + f"""
         QFrame#panneau_menu, QWidget#corps_menu {{ background: transparent; border: none; }}
         QScrollArea {{ background: transparent; border: none; }}
         QScrollBar:vertical {{ background: transparent; width: 6px; margin: 0; border: none; }}
-        QScrollBar::handle:vertical {{ background: {k['bord']}; border-radius: 3px; min-height: 32px; }}
+        QScrollBar::handle:vertical {{ background: {k["bord"]}; border-radius: 3px; min-height: 32px; }}
         QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; border: none; }}
         QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
-        QFrame#carte_menu {{ background: {k['carte']}; border: none; border-radius: 22px; }}
-        QFrame#separateur_menu {{ background: {k['bord']}; border: none; min-height: 1px; max-height: 1px; }}
-        QLabel#titre_menu {{ font-size: 22px; font-weight: 500; color: {k['texte']}; }}
-        QLabel#nom {{ font-size: 14px; font-weight: 600; color: {k['texte']}; }}
-        QLabel#detail, QLabel#section {{ font-size: 12px; color: {k['doux']}; }}
-        QLabel#texte_ligne {{ font-size: 13px; color: {k['texte']}; }}
+        QFrame#carte_menu {{ background: {k["carte"]}; border: none; border-radius: 22px; }}
+        QFrame#separateur_menu {{ background: {k["bord"]}; border: none; min-height: 1px; max-height: 1px; }}
+        QLabel#titre_menu {{ font-size: 22px; font-weight: 500; color: {k["texte"]}; }}
+        QLabel#nom {{ font-size: 14px; font-weight: 600; color: {k["texte"]}; }}
+        QLabel#detail, QLabel#section {{ font-size: 12px; color: {k["doux"]}; }}
+        QLabel#texte_ligne {{ font-size: 13px; color: {k["texte"]}; }}
         QPushButton#fermer_menu {{ background: transparent; border: 1px solid transparent;
             border-radius: 18px; padding: 0; }}
-        QPushButton#fermer_menu:hover {{ background: {k['survol']}; }}
-        QPushButton#contour {{ background: transparent; color: {k['texte']};
-            border: 1px solid {k['bord']}; border-radius: 12px; padding: 9px 18px;
+        QPushButton#fermer_menu:hover {{ background: {k["survol"]}; }}
+        QPushButton#contour {{ background: transparent; color: {k["texte"]};
+            border: 1px solid {k["bord"]}; border-radius: 12px; padding: 9px 18px;
             font-size: 13px; font-weight: 600; }}
-        QPushButton#contour:hover {{ background: {k['survol']}; }}
+        QPushButton#contour:hover {{ background: {k["survol"]}; }}
         QPushButton#contour:focus {{ border: 2px solid #4285f4; padding: 8px 17px; }}
-        QPushButton#segment, QPushButton#segment_ctx {{ background: transparent; color: {k['doux']};
-            border: 1px solid {k['bord']}; border-radius: 13px; min-height: 16px; padding: 6px 10px;
+        QPushButton#segment, QPushButton#segment_ctx {{ background: transparent; color: {k["doux"]};
+            border: 1px solid {k["bord"]}; border-radius: 13px; min-height: 16px; padding: 6px 10px;
             font-size: 12px; font-weight: 600; }}
-        QPushButton#segment:hover, QPushButton#segment_ctx:hover {{ background: {k['survol']}; }}
-        QPushButton#segment:checked, QPushButton#segment_ctx:checked {{ background: {k['choix']};
-            color: {k['accent']}; border-color: {k['choix']}; }}
+        QPushButton#segment:hover, QPushButton#segment_ctx:hover {{ background: {k["survol"]}; }}
+        QPushButton#segment:checked, QPushButton#segment_ctx:checked {{ background: {k["choix"]};
+            color: {k["accent"]}; border-color: {k["choix"]}; }}
         QPushButton#segment:focus, QPushButton#segment_ctx:focus {{ border: 2px solid #4285f4; padding: 5px 9px; }}
-        QPushButton#segment:disabled, QPushButton#segment_ctx:disabled {{ color: {k['eteint']}; }}
+        QPushButton#segment:disabled, QPushButton#segment_ctx:disabled {{ color: {k["eteint"]}; }}
         QPushButton#pied, QPushButton#quitter {{ background: transparent; border: 1px solid transparent;
-            border-radius: 14px; padding: 6px 12px; font-size: 12px; font-weight: 500; color: {k['doux']}; }}
-        QPushButton#quitter {{ color: {k['quitter']}; }}
-        QPushButton#pied:hover, QPushButton#quitter:hover {{ background: {k['survol']}; }}
+            border-radius: 14px; padding: 6px 12px; font-size: 12px; font-weight: 500; color: {k["doux"]}; }}
+        QPushButton#quitter {{ color: {k["quitter"]}; }}
+        QPushButton#pied:hover, QPushButton#quitter:hover {{ background: {k["survol"]}; }}
         QPushButton#pied:focus, QPushButton#quitter:focus {{ border-color: #4285f4; }}
     """
+    )
 
 
 def _sans_esperluette(texte: str) -> str:
@@ -120,7 +159,9 @@ class Rangee(QPushButton):
             p.setFont(police)
             p.setPen(doux)
             large = QFontMetrics(police).horizontalAdvance(self.raccourci)
-            p.drawText(QRectF(droite - large, 0, large + 1, self.height()), Qt.AlignVCenter, self.raccourci)
+            p.drawText(
+                QRectF(droite - large, 0, large + 1, self.height()), Qt.AlignVCenter, self.raccourci
+            )
             droite -= large + 10
         zone = max(20, droite - 50)
         police.setPixelSize(14)
@@ -136,8 +177,11 @@ class Rangee(QPushButton):
         police.setWeight(QFont.Normal)
         p.setFont(police)
         p.setPen(doux)
-        p.drawText(QRectF(50, milieu + 1, zone, 17), Qt.AlignVCenter,
-                   QFontMetrics(police).elidedText(self.detail, Qt.ElideRight, zone))
+        p.drawText(
+            QRectF(50, milieu + 1, zone, 17),
+            Qt.AlignVCenter,
+            QFontMetrics(police).elidedText(self.detail, Qt.ElideRight, zone),
+        )
 
 
 class PanneauMenu(QFrame):
@@ -209,7 +253,9 @@ class PanneauMenu(QFrame):
         pix = QPixmap(str(DOSSIER / "logo_barre.png"))
         if not pix.isNull():
             dpr = self.devicePixelRatioF() or 1.0
-            pix = pix.scaled(int(40 * dpr), int(40 * dpr), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            pix = pix.scaled(
+                int(40 * dpr), int(40 * dpr), Qt.KeepAspectRatio, Qt.SmoothTransformation
+            )
             pix.setDevicePixelRatio(dpr)
             logo.setPixmap(pix)
         identite.addWidget(logo)
@@ -247,12 +293,23 @@ class PanneauMenu(QFrame):
         dans.addLayout(nouvelle)
         dans.addWidget(self._separateur())
 
-        self._rangee(dans, "Joindre une image ou un document…  (Ctrl+O)", "document",
-                     "Joindre une image ou un document…", teinte=G_BLEU, raccourci="Ctrl+O")
+        self._rangee(
+            dans,
+            "Joindre une image ou un document…  (Ctrl+O)",
+            "document",
+            "Joindre une image ou un document…",
+            teinte=G_BLEU,
+            raccourci="Ctrl+O",
+        )
         self._rangee(dans, "Créer une image…", "image", teinte=G_BLEU)
         self._rangee(dans, "Rechercher sur le web", "globe", teinte=G_BLEU)
-        self._rangee(dans, "Capturer une zone de l'écran…  (Ctrl+Maj+S)", "capture",
-                     "Capturer l'écran…", raccourci="Ctrl+Maj+S")
+        self._rangee(
+            dans,
+            "Capturer une zone de l'écran…  (Ctrl+Maj+S)",
+            "capture",
+            "Capturer l'écran…",
+            raccourci="Ctrl+Maj+S",
+        )
         self._rangee(dans, "Skill pour la prochaine question", "ampoule")
         self._rangee(dans, "Exporter la conversation…", "export", "Exporter")
         corps.addWidget(carte)
@@ -267,9 +324,14 @@ class PanneauMenu(QFrame):
         actions_mode = sous_mode.actions() if sous_mode is not None else []
         for i, m in enumerate(modes.MODES):
             libelle = modes.pastille(m)
-            b = self._segment("segment", libelle, getattr(fen, "mode", "standard") == m,
-                              next((a for a in actions_mode
-                                    if self._source(a).startswith(modes.LIBELLES[m])), None))
+            b = self._segment(
+                "segment",
+                libelle,
+                getattr(fen, "mode", "standard") == m,
+                next(
+                    (a for a in actions_mode if self._source(a).startswith(modes.LIBELLES[m])), None
+                ),
+            )
             groupe.addButton(b)
             grille.addWidget(b, i // 3, i % 3)
             self.segments_mode.append(b)
@@ -286,8 +348,12 @@ class PanneauMenu(QFrame):
         sous_ctx = self._sous_menu("Contexte en ligne")
         actions_ctx = sous_ctx.actions() if sous_ctx is not None else []
         for cle, libelle in (("small", "Small"), ("medium", "Medium"), ("high", "High")):
-            b = self._segment("segment_ctx", libelle, getattr(fen, "niveau_contexte", "medium") == cle,
-                              next((a for a in actions_ctx if self._source(a).startswith(libelle)), None))
+            b = self._segment(
+                "segment_ctx",
+                libelle,
+                getattr(fen, "niveau_contexte", "medium") == cle,
+                next((a for a in actions_ctx if self._source(a).startswith(libelle)), None),
+            )
             groupe_ctx.addButton(b)
             niveaux.addWidget(b, 1)
             self.segments_contexte.append(b)
@@ -303,12 +369,22 @@ class PanneauMenu(QFrame):
         # --- systeme
         sous_systeme = self._sous_menu("Système")
         actions_sys = sous_systeme.actions() if sous_systeme is not None else []
-        auto = next((a for a in actions_sys
-                     if self._source(a).startswith("Vérifier les mises à jour au démarrage")), None)
+        auto = next(
+            (
+                a
+                for a in actions_sys
+                if self._source(a).startswith("Vérifier les mises à jour au démarrage")
+            ),
+            None,
+        )
         if auto is not None:
             self._ajouter_interrupteur(corps, auto, self._source(auto))
-        for debut, ic in (("Mettre à jour vers", "actualiser"), ("Rechercher une mise à jour…", "actualiser"),
-                          ("Quota", "modele"), ("Configurer la clé API NVIDIA", "cle")):
+        for debut, ic in (
+            ("Mettre à jour vers", "actualiser"),
+            ("Rechercher une mise à jour…", "actualiser"),
+            ("Quota", "modele"),
+            ("Configurer la clé API NVIDIA", "cle"),
+        ):
             act = next((a for a in actions_sys if self._source(a).startswith(debut)), None)
             if act is not None:
                 self._ajouter(corps, act, self._source(act), ic)
@@ -320,9 +396,10 @@ class PanneauMenu(QFrame):
         pied = QHBoxLayout()
         pied.addStretch(1)
         for debut, libelle, nom_objet in (
-                ("Aide et raccourcis clavier…  (?)", "Aide ?", "pied"),
-                ("Revoir l'accueil guidé…", "Accueil guidé", "pied"),
-                ("Quitter", "Quitter", "quitter")):
+            ("Aide et raccourcis clavier…  (?)", "Aide ?", "pied"),
+            ("Revoir l'accueil guidé…", "Accueil guidé", "pied"),
+            ("Quitter", "Quitter", "quitter"),
+        ):
             act = self._action(debut)
             b = QPushButton(libelle)
             b.setObjectName(nom_objet)
@@ -419,7 +496,9 @@ class PanneauMenu(QFrame):
         inter.setEnabled(action.isEnabled())
         inter.setAccessibleName(etiquette.text())
         inter.setToolTip(etiquette.text())
-        inter.toggled.connect(lambda actif, a=action: a.trigger() if a.isChecked() != actif else None)
+        inter.toggled.connect(
+            lambda actif, a=action: a.trigger() if a.isChecked() != actif else None
+        )
         cadre.addWidget(picto)
         cadre.addWidget(etiquette, 1)
         cadre.addWidget(inter)

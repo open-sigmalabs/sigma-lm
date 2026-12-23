@@ -8,6 +8,7 @@
 Copie du module publie avec le modele `Jwuthrich/piily-small` (licence Apache-2.0,
 revision ebd49972794e00883588ca1b9ebe0387fce5f5da). Voir `README.md`, credits.
 """
+
 import json
 from pathlib import Path
 
@@ -21,7 +22,16 @@ class PiiLy:
     add / remove: class names to add to or take out of `classes`.
     threshold: 0 to 1. Lower = misses less and masks more ordinary text. Default: the value of config.json."""
 
-    def __init__(self, folder=".", onnx_file="onnx/model_int8.onnx", classes="default", add=(), remove=(), threshold=None, threads=4):
+    def __init__(
+        self,
+        folder=".",
+        onnx_file="onnx/model_int8.onnx",
+        classes="default",
+        add=(),
+        remove=(),
+        threshold=None,
+        threads=4,
+    ):
         folder = Path(folder)
         config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
         policies = config["piily_policies"]
@@ -33,7 +43,9 @@ class PiiLy:
         chosen = [name for name in chosen if name not in set(remove)]
         unknown = sorted((set(chosen) | set(remove)) - set(policies["all"]))
         if unknown:
-            raise ValueError(f"unknown class names: {unknown}. The class names are in config.json, piily_policies['all'].")
+            raise ValueError(
+                f"unknown class names: {unknown}. The class names are in config.json, piily_policies['all']."
+            )
         if not chosen:
             raise ValueError("no class to mask")
         self.classes = chosen
@@ -43,13 +55,18 @@ class PiiLy:
         self.tokenizer.no_padding()
         bare = self.tokenizer.encode("a", add_special_tokens=False).ids
         full = self.tokenizer.encode("a", add_special_tokens=True).ids
-        at = next(i for i in range(len(full)) if full[i:i + len(bare)] == bare)
-        self.prefix, self.suffix = full[:at], full[at + len(bare):]  # the start and end tokens of a window
+        at = next(i for i in range(len(full)) if full[i : i + len(bare)] == bare)
+        self.prefix, self.suffix = (
+            full[:at],
+            full[at + len(bare) :],
+        )  # the start and end tokens of a window
         self.size = config["piily_max_tokens"] - len(self.prefix) - len(self.suffix)
 
         # member[tag, k] = 1 when the tag is the B- or I- tag of class k
         tags = [config["id2label"][str(i)] for i in range(len(config["id2label"]))]
-        self.member = np.array([[tag[2:] == name for name in self.classes] for tag in tags], dtype=np.float32)
+        self.member = np.array(
+            [[tag[2:] == name for name in self.classes] for tag in tags], dtype=np.float32
+        )
         # with more classes than the default ones, a token that the default classes mask keeps its default class
         default = set(policies["default"])
         inner = np.array([name in default for name in self.classes])
@@ -58,7 +75,9 @@ class PiiLy:
         options = ort.SessionOptions()
         options.intra_op_num_threads = threads
         options.inter_op_num_threads = 1
-        self.session = ort.InferenceSession(str(folder / onnx_file), options, providers=["CPUExecutionProvider"])
+        self.session = ort.InferenceSession(
+            str(folder / onnx_file), options, providers=["CPUExecutionProvider"]
+        )
 
     def _windows(self, n):
         """Token ranges that cover n tokens. The last window is moved back so that it is full size."""
@@ -75,9 +94,13 @@ class PiiLy:
         best = np.full(n, -1.0)
         for start, end in self._windows(n):
             sequence = self.prefix + ids[start:end] + self.suffix
-            feeds = {"input_ids": np.array([sequence], dtype=np.int64),
-                     "attention_mask": np.ones((1, len(sequence)), dtype=np.int64)}
-            logits = self.session.run(None, feeds)[0][0, len(self.prefix):len(self.prefix) + end - start]
+            feeds = {
+                "input_ids": np.array([sequence], dtype=np.int64),
+                "attention_mask": np.ones((1, len(sequence)), dtype=np.int64),
+            }
+            logits = self.session.run(None, feeds)[0][
+                0, len(self.prefix) : len(self.prefix) + end - start
+            ]
             exp = np.exp(logits - logits.max(axis=-1, keepdims=True))
             probabilities = (exp / exp.sum(axis=-1, keepdims=True)) @ self.member
             position = np.arange(start, end)
@@ -100,7 +123,9 @@ class PiiLy:
         top = probabilities.argmax(axis=1)
         if self.inner is not None:
             inside = probabilities[:, self.inner]
-            top = np.where(inside.sum(axis=1) > self.threshold, self.inner[inside.argmax(axis=1)], top)
+            top = np.where(
+                inside.sum(axis=1) > self.threshold, self.inner[inside.argmax(axis=1)], top
+            )
 
         spans, run = [], []  # run = the tokens of the open span
 

@@ -1,4 +1,5 @@
 """Micro-transitions : fondus et glissements courts, communs à toute l'interface."""
+
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QVariantAnimation
 from PySide6.QtWidgets import QGraphicsOpacityEffect
 

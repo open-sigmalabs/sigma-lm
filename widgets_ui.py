@@ -2,6 +2,7 @@
 
 Tout est dessine avec QPainter, aux couleurs du theme (`theme.c`), sans image ni dependance.
 """
+
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
@@ -93,5 +94,8 @@ class Jauge(QWidget):
         petite.setPixelSize(11)
         p.setFont(petite)
         p.setPen(QColor(c("#686b6e")))
-        p.drawText(QRectF(8, centre + 6, self.width() - 16, 30),
-                   Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap, self.sous_titre)
+        p.drawText(
+            QRectF(8, centre + 6, self.width() - 16, 30),
+            Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
+            self.sous_titre,
+        )

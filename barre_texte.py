@@ -1,4 +1,5 @@
 """Mise a plat du Markdown pour le presse-papiers."""
+
 import re
 
 from markdown_vue import (
@@ -14,11 +15,9 @@ def texte_a_copier(markdown):
     for m in morceaux:
         if m[0] == "code":
             # un bloc seul se colle directement, sans les ```
-            sortie.append(m[2] if len(morceaux) == 1
-                          else "```%s\n%s\n```" % (m[1], m[2]))
+            sortie.append(m[2] if len(morceaux) == 1 else "```%s\n%s\n```" % (m[1], m[2]))
         elif m[0] == "table":  # colle en colonnes dans un tableur
-            sortie.append("\n".join(
-                "\t".join(sans_style(c) for c in r) for r in [m[1]] + m[2]))
+            sortie.append("\n".join("\t".join(sans_style(c) for c in r) for r in [m[1]] + m[2]))
         elif m[0] == "map":
             url = m[1].get("url", "")
             if url:

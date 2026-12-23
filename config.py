@@ -1,7 +1,5 @@
 """Reglages fixes de l'assistant."""
 
-
-
 VERSION = "0.0.5"
 
 
@@ -31,15 +29,45 @@ MEMOIRE_LOCALE = 8  # echanges gardes en memoire vive (actions rapides, export, 
 #  recherche web (pages_court : pages lues pour une question de moins de 8 mots) ;
 #  notes/notes_car : extraits Obsidian, seulement si l'option « Joindre mes notes » est active.
 NIVEAUX = {
-    "small": {"libelle": "Small", "echanges": 3, "caracteres": 600,
-              "resultats": 3, "extrait": 300, "pages": 1, "pages_court": 0,
-              "passage": 600, "liens": 3, "notes": 0, "notes_car": 0},
-    "medium": {"libelle": "Medium", "echanges": 6, "caracteres": 3000,
-               "resultats": 5, "extrait": 450, "pages": 3, "pages_court": 3,
-               "passage": 1200, "liens": 4, "notes": 3, "notes_car": 900},
-    "high": {"libelle": "High", "echanges": 12, "caracteres": 6000,
-             "resultats": 8, "extrait": 600, "pages": 5, "pages_court": 5,
-             "passage": 2200, "liens": 5, "notes": 5, "notes_car": 2000},
+    "small": {
+        "libelle": "Small",
+        "echanges": 3,
+        "caracteres": 600,
+        "resultats": 3,
+        "extrait": 300,
+        "pages": 1,
+        "pages_court": 0,
+        "passage": 600,
+        "liens": 3,
+        "notes": 0,
+        "notes_car": 0,
+    },
+    "medium": {
+        "libelle": "Medium",
+        "echanges": 6,
+        "caracteres": 3000,
+        "resultats": 5,
+        "extrait": 450,
+        "pages": 3,
+        "pages_court": 3,
+        "passage": 1200,
+        "liens": 4,
+        "notes": 3,
+        "notes_car": 900,
+    },
+    "high": {
+        "libelle": "High",
+        "echanges": 12,
+        "caracteres": 6000,
+        "resultats": 8,
+        "extrait": 600,
+        "pages": 5,
+        "pages_court": 5,
+        "passage": 2200,
+        "liens": 5,
+        "notes": 5,
+        "notes_car": 2000,
+    },
 }
 NIVEAU_DEFAUT = "medium"
 
@@ -50,7 +78,6 @@ SYSTEM_EN_LIGNE = (
     "(listes, tableaux, blocs de code). Sois complet sans remplissage, et dis-le "
     "clairement quand tu n'es pas sûr."
 )
-
 
 
 LIMITE_PRESSE_PAPIERS = 6000  # caracteres envoyes au petit modele
@@ -88,12 +115,14 @@ ACTIONS_EN = (
 def systeme():
     """Consigne systeme du modele local, dans la langue de l'interface."""
     import langue
+
     return SYSTEM if langue.est_fr() else SYSTEM_EN
 
 
 def systeme_en_ligne():
     """Consigne systeme des grands modeles, dans la langue de l'interface."""
     import langue
+
     return SYSTEM_EN_LIGNE if langue.est_fr() else SYSTEM_EN_LIGNE_EN
 
 
@@ -117,8 +146,7 @@ MODELES_SIGMA = (
     ("super_3.5", "Sigma Super 3.5", "Nvidia"),
     ("ultra_3", "Sigma Ultra 3", "Nvidia"),
 )
-CATEGORIES_NIM_SIGMA = {"lite_3.5": "rapide", "super_3.5": "generaliste",
-                         "ultra_3": "profond"}
+CATEGORIES_NIM_SIGMA = {"lite_3.5": "rapide", "super_3.5": "generaliste", "ultra_3": "profond"}
 
 
 def modele_sigma_valide(valeur):
@@ -149,11 +177,12 @@ def identite_modele(modele=""):
     """Phrase d'identite ajoutee a la consigne du modele, dans la langue de l'interface."""
     nom = nom_modele(modele)
     import langue
+
     if langue.est_fr():
-        return (f"Tu t'appelles {nom}. Tu es un grand modèle de langage "
-                f"entraîné par {EDITEUR_MODELE}.")
-    return (f"Your name is {nom}. You are a large language model "
-            f"trained by {EDITEUR_MODELE}.")
+        return (
+            f"Tu t'appelles {nom}. Tu es un grand modèle de langage entraîné par {EDITEUR_MODELE}."
+        )
+    return f"Your name is {nom}. You are a large language model trained by {EDITEUR_MODELE}."
 
 
 def avec_identite(messages, modele=""):
@@ -165,7 +194,7 @@ def avec_identite(messages, modele=""):
             place = i
             break
     if place < len(copie) and not isinstance(copie[place].get("content"), str):
-        return copie   # image jointe : le message garde ses blocs d'origine
+        return copie  # image jointe : le message garde ses blocs d'origine
     copie.insert(place, {"role": "system", "content": identite_modele(modele)})
     return copie
 
@@ -173,4 +202,5 @@ def avec_identite(messages, modele=""):
 def actions():
     """Boutons sous la barre (libelles) dans la langue de l'interface."""
     import langue
+
     return ACTIONS if langue.est_fr() else ACTIONS_EN

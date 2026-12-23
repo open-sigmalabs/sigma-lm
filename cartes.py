@@ -1,4 +1,5 @@
 """Module Google Maps pour Sigma : detection de lieux/itineraires et generation de cartes."""
+
 from __future__ import annotations
 
 import json
@@ -12,21 +13,44 @@ from typing import Any
 _MODES = (
     (r"\b(a pied|pieton|marche|walking)\b", "walking", "À pied", "w"),
     (r"\b(en velo|a velo|bicyclette|cycliste|bicycling)\b", "bicycling", "À vélo", "b"),
-    (r"\b(en transports?(?: en commun)?|en metro|en bus|en train|en tram|transit)\b", "transit", "Transports", "r"),
+    (
+        r"\b(en transports?(?: en commun)?|en metro|en bus|en train|en tram|transit)\b",
+        "transit",
+        "Transports",
+        "r",
+    ),
     (r"\b(en voiture|en auto|driving)\b", "driving", "En voiture", "d"),
 )
 
 # Mots qui montrent qu'on ne parle pas d'un lieu : on ne trace pas de carte.
 _MOTS_NON_GEO = (
-    "fichier", "dossier", "parametre", "option", "bouton", "menu", "logiciel",
-    "programme", "application", "mot de passe", "wifi", "pilote", "erreur",
-    "probleme", "definition", "difference", "temps", "horloge", "reste",
+    "fichier",
+    "dossier",
+    "parametre",
+    "option",
+    "bouton",
+    "menu",
+    "logiciel",
+    "programme",
+    "application",
+    "mot de passe",
+    "wifi",
+    "pilote",
+    "erreur",
+    "probleme",
+    "definition",
+    "difference",
+    "temps",
+    "horloge",
+    "reste",
 )
+
 
 def _nom_commun(lieu: str) -> bool:
     """« la theorie » : un article suivi d'une minuscule, sans rien de propre."""
     return bool(re.match(r"(?i:la|le|les|l'|l’|un|une)\s*[a-zà-ÿ]", lieu)) and not re.search(
-        r"[A-ZÀ-Ý0-9]", lieu)
+        r"[A-ZÀ-Ý0-9]", lieu
+    )
 
 
 _COMMERCE = re.compile(
@@ -36,7 +60,8 @@ _COMMERCE = re.compile(
     r"h[oô]tels?|caf[eé]s?|bars?|supermarch[eé]s?|stations?[- ]service|parkings?|"
     r"cin[eé]mas?|mus[eé]es?|garages?|campings?|distributeurs?)(?:\s+(?!de\b)[a-zà-ÿ-]+){0,2}?)\s+"
     r"(?P<prep>(?i:pr[eè]s\s+de|autour\s+de|aux\s+alentours\s+de|[aà]|dans|vers))\s+"
-    r"(?P<ou>[A-ZÀ-Ý][\w'’ -]{1,60})")
+    r"(?P<ou>[A-ZÀ-Ý][\w'’ -]{1,60})"
+)
 
 _POSITION = {
     "chez moi": "Ma position",
@@ -107,8 +132,11 @@ def _construire_spec_ou_itineraire(q: str, force: bool = False) -> dict[str, Any
     propre, mode, mode_libelle, dirflg = _extraire_mode(q)
     q_s = _sans_accents(propre)
     pres_de_moi = bool(
-        re.search(r"\b(pres de moi|autour de moi|a proximite|proche de moi|near me|"
-        r"pres d'ici|autour d'ici)\b", q_s)
+        re.search(
+            r"\b(pres de moi|autour de moi|a proximite|proche de moi|near me|"
+            r"pres d'ici|autour d'ici)\b",
+            q_s,
+        )
     )
 
     # 0. Aller quelque part depuis un lieu : "je veux aller a Marseille depuis Paris"
@@ -177,8 +205,9 @@ def _construire_spec_ou_itineraire(q: str, force: bool = False) -> dict[str, Any
     ) or re.search(r"^(?i:itin[eé]raire|trajet)\s+([A-ZÀ-Ý].+)$", propre)
     if m_vers:
         dest = _nettoyer_lieu(m_vers.group(1))
-        abstrait = re.match(r"(?:la\s+|l')?(?:ligne|essentiel|bout|fond|toilette)\b",
-                            _sans_accents(dest))
+        abstrait = re.match(
+            r"(?:la\s+|l')?(?:ligne|essentiel|bout|fond|toilette)\b", _sans_accents(dest)
+        )
         if dest and len(dest) >= 2 and not abstrait:
             return _spec_itineraire("", _remplacer_position(dest), mode, mode_libelle, dirflg)
 
@@ -195,8 +224,7 @@ def _construire_spec_ou_itineraire(q: str, force: bool = False) -> dict[str, Any
         r"fais|faire|voir)(?:-moi|-nous)?|s'il\s+te\s+pla[iî]t|stp)\s+)*"
     )
     m_lieu = re.search(
-        r"(?i)^" + prefixe +
-        r"(?:sur\s+)?(?:(?:la\s+|une\s+|l'|ta\s+|ma\s+)?carte"
+        r"(?i)^" + prefixe + r"(?:sur\s+)?(?:(?:la\s+|une\s+|l'|ta\s+|ma\s+)?carte"
         r"(?:\s+(?:image|interactive|google))?|(?:le\s+|un\s+)?plan|"
         r"google\s*maps|maps)\s+"
         r"(?:de\s+la\s+|de\s+l'|des\s+|du\s+|de\s+|d'|pour\s+)?(.+)$",
@@ -206,14 +234,15 @@ def _construire_spec_ou_itineraire(q: str, force: bool = False) -> dict[str, Any
         lieu = _nettoyer_lieu(m_lieu.group(1))
         pas_un_lieu = re.match(
             r"(?:visite|voeux|credit|memoire|fidelite|vitale|grise|semaine|dissertation|"
-            r"travail|cours|revision|table|bataille|action|marketing)\b", _sans_accents(lieu or ""))
+            r"travail|cours|revision|table|bataille|action|marketing)\b",
+            _sans_accents(lieu or ""),
+        )
         if lieu and len(lieu) >= 2 and not pas_un_lieu:
             return _spec_lieu(lieu)
 
     # 5 bis. Lieu avant la carte : « Montre-moi Paris sur une carte »
     m_lieu_avant = re.search(
-        r"(?i)^" + prefixe +
-        r"(?P<lieu>[A-ZÀ-Ý][^,]{1,60}?)\s+(?:sur|dans)\s+"
+        r"(?i)^" + prefixe + r"(?P<lieu>[A-ZÀ-Ý][^,]{1,60}?)\s+(?:sur|dans)\s+"
         r"(?:une\s+|la\s+|ta\s+|ma\s+|google\s+)?(?:carte|plan|google\s*maps|maps)\s*$",
         propre,
     )
@@ -231,18 +260,28 @@ def _construire_spec_ou_itineraire(q: str, force: bool = False) -> dict[str, Any
     )
     if m_ou:
         lieu = _nettoyer_lieu(m_ou.group(1))
-        designe = re.match(r"(?:ce|cet|cette|ces|mon|ma|mes|ton|ta|tes)\b", _sans_accents(lieu or ""))
+        designe = re.match(
+            r"(?:ce|cet|cette|ces|mon|ma|mes|ton|ta|tes)\b", _sans_accents(lieu or "")
+        )
         # « ... dans cette histoire » : on parle d'autre chose qu'un lieu
-        figure = re.search(r"\bdans\s+(?:cette|ce|cet|ces|mon|ma|mes|l'histoire)\b", _sans_accents(lieu or ""))
-        if (lieu and len(lieu) >= 2 and not designe and not figure
-                and not any(w in _sans_accents(lieu) for w in _MOTS_NON_GEO)):
+        figure = re.search(
+            r"\bdans\s+(?:cette|ce|cet|ces|mon|ma|mes|l'histoire)\b", _sans_accents(lieu or "")
+        )
+        if (
+            lieu
+            and len(lieu) >= 2
+            and not designe
+            and not figure
+            and not any(w in _sans_accents(lieu) for w in _MOTS_NON_GEO)
+        ):
             return _spec_lieu(lieu)
 
     # 6 bis. Commerce ou lieu public autour d'un nom propre : « restaurants pres de Clisson »
     m_commerce = _COMMERCE.fullmatch(propre.strip(" ?!."))
     if m_commerce:
-        return _spec_lieu(_nettoyer_lieu(
-            f"{m_commerce['quoi']} {m_commerce['prep']} {m_commerce['ou']}"))
+        return _spec_lieu(
+            _nettoyer_lieu(f"{m_commerce['quoi']} {m_commerce['prep']} {m_commerce['ou']}")
+        )
 
     # 7. "restaurant italien pres de moi" : Google Maps utilisera la position du navigateur
     if pres_de_moi:
@@ -268,9 +307,8 @@ def _spec_lieu(lieu: str) -> dict[str, Any]:
     cle_maps = os.environ.get("GOOGLE_MAPS_API_KEY", "").strip()
     embed_v1_url = ""
     if cle_maps:
-        embed_v1_url = (
-            "https://www.google.com/maps/embed/v1/place?"
-            + urllib.parse.urlencode({"key": cle_maps, "q": lieu, "language": "fr"})
+        embed_v1_url = "https://www.google.com/maps/embed/v1/place?" + urllib.parse.urlencode(
+            {"key": cle_maps, "q": lieu, "language": "fr"}
         )
     return {
         "type": "lieu",
@@ -312,7 +350,9 @@ def _spec_itineraire(
             v1_dict["origin"] = origine
         if mode:
             v1_dict["mode"] = mode
-        embed_v1_url = "https://www.google.com/maps/embed/v1/directions?" + urllib.parse.urlencode(v1_dict)
+        embed_v1_url = "https://www.google.com/maps/embed/v1/directions?" + urllib.parse.urlencode(
+            v1_dict
+        )
 
     return {
         "type": "itineraire",
@@ -330,11 +370,15 @@ def _spec_itineraire(
 def _de_ou_d(nom: str) -> str:
     n = nom.strip()
     bas = _sans_accents(n)
-    for article, contracte in (("le ", "du "), ("la ", "de la "),
-                               ("les ", "des "), ("l'", "de l'"),
-                               ("l’", "de l’")):
+    for article, contracte in (
+        ("le ", "du "),
+        ("la ", "de la "),
+        ("les ", "des "),
+        ("l'", "de l'"),
+        ("l’", "de l’"),
+    ):
         if bas.startswith(article):
-            return f"{contracte}**{n[len(article):]}**"
+            return f"{contracte}**{n[len(article) :]}**"
     if n and bas[:1] in ("a", "e", "i", "o", "u", "y", "h"):
         return f"d'**{n}**"
     return f"de **{n}**"

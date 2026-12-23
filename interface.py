@@ -1,4 +1,5 @@
 """Couleurs, dimensions et petits widgets de la barre."""
+
 import ctypes
 import math
 import sys
@@ -49,10 +50,10 @@ DOSSIER = DOSSIER_RESSOURCES  # images, polices, assets (dossier interne dans l'
 POLICE = "Segoe UI"
 
 
-FOND = c("#ffffff")          # surfaces (cartes, champs)
+FOND = c("#ffffff")  # surfaces (cartes, champs)
 
 
-FOND_PAGE = c("#f8f9fb")     # fond des fenetres : quasi blanc
+FOND_PAGE = c("#f8f9fb")  # fond des fenetres : quasi blanc
 
 
 BORD = c("#e3e6ea")
@@ -79,10 +80,10 @@ ROUGE = c("#b3261e")
 ROUGE_FOND = c("#fce8e6")
 
 
-LARGEUR = 660          # largeur des cartes
+LARGEUR = 660  # largeur des cartes
 
 
-MARGE = 18             # place pour l'ombre
+MARGE = 18  # place pour l'ombre
 
 
 H_BARRE = 72
@@ -91,14 +92,16 @@ H_BARRE = 72
 ECART = 10
 
 
-RAYON = RAYON_L        # arrondi des cartes
-RAYON_PUCE = 18        # puces en pilule
-TRAIT = 1.8            # epaisseur unique des icones de la barre
+RAYON = RAYON_L  # arrondi des cartes
+RAYON_PUCE = 18  # puces en pilule
+TRAIT = 1.8  # epaisseur unique des icones de la barre
 
 # palette Google (versions foncees sur fond clair, pour rester lisibles)
 G_BLEU, G_ROUGE, G_JAUNE, G_VERT = (
-    ("#4285f4", "#ea4335", "#fbbc05", "#34a853") if SOMBRE
-    else ("#1a73e8", "#d93025", "#b06000", "#188038"))
+    ("#4285f4", "#ea4335", "#fbbc05", "#34a853")
+    if SOMBRE
+    else ("#1a73e8", "#d93025", "#b06000", "#188038")
+)
 
 
 def contour():
@@ -111,9 +114,9 @@ def ombre():
 
 
 H_MIN, H_MAX = 120, 540
-H_ECOUTE = 400         # ecran d'ecoute (dictee)
-H_IMAGE = 450          # carte pendant la creation d'une image
-H_PASTILLE = 36        # pastilles du document et de la skill joints
+H_ECOUTE = 400  # ecran d'ecoute (dictee)
+H_IMAGE = 450  # carte pendant la creation d'une image
+H_PASTILLE = 36  # pastilles du document et de la skill joints
 
 
 def degrade_google(r, phase=0.0, alpha=255):
@@ -121,8 +124,12 @@ def degrade_google(r, phase=0.0, alpha=255):
     decalage = (phase * 60) % (2 * r.width())
     g = QLinearGradient(r.left() + decalage, r.top(), r.left() + decalage + r.width(), r.bottom())
     g.setSpread(QLinearGradient.ReflectSpread)
-    for position, teinte in ((0.0, "#3a6fd8"), (0.45, "#4285f4"), (0.75, "#7aa7ff"),
-                             (1.0, "#8b7cf6")):
+    for position, teinte in (
+        (0.0, "#3a6fd8"),
+        (0.45, "#4285f4"),
+        (0.75, "#7aa7ff"),
+        (1.0, "#8b7cf6"),
+    ):
         couleur = QColor(teinte)
         couleur.setAlpha(alpha)
         g.setColorAt(position, couleur)
@@ -160,9 +167,14 @@ def aurore(p, r, rayon, phase, volume):
     forme.addRoundedRect(r, rayon, rayon)
     p.setClipPath(forme)
     p.setPen(Qt.NoPen)
-    for i, (teinte, x, large, haut, alpha) in enumerate((
-            ("#1b4fd8", 0.50, 0.95, 0.56, 230), ("#4285f4", 0.22, 0.48, 0.42, 220),
-            ("#4cc2ff", 0.46, 0.34, 0.34, 190), ("#8e7cf8", 0.80, 0.44, 0.46, 210))):
+    for i, (teinte, x, large, haut, alpha) in enumerate(
+        (
+            ("#1b4fd8", 0.50, 0.95, 0.56, 230),
+            ("#4285f4", 0.22, 0.48, 0.42, 220),
+            ("#4cc2ff", 0.46, 0.34, 0.34, 190),
+            ("#8e7cf8", 0.80, 0.44, 0.46, 210),
+        )
+    ):
         onde = math.sin(phase * (0.9 + i * 0.23) + i * 1.9)
         cx = r.left() + r.width() * (x + 0.06 * math.cos(phase * 0.7 + i))
         ry = r.height() * haut * (0.78 + 0.14 * onde + 0.45 * volume)
@@ -195,8 +207,11 @@ def trois_points(p, origine, phase):
         forme.addEllipse(centre, 3.2, 3.2)
         for k in range(6):
             angle = math.tau * k / 6 + phase * 0.5
-            forme.addEllipse(QPointF(centre.x() + 3 * math.cos(angle),
-                                     centre.y() + 3 * math.sin(angle)), 1.6, 1.6)
+            forme.addEllipse(
+                QPointF(centre.x() + 3 * math.cos(angle), centre.y() + 3 * math.sin(angle)),
+                1.6,
+                1.6,
+            )
         p.fillPath(forme, couleur)
     p.restore()
 
@@ -221,11 +236,12 @@ def trame_image(p, r, phase):
             x, y = i * pas + (pas / 2 if j % 2 else 0), j * pas
             u = (x / r.width() + 1 - y / r.height()) / 2
             u += 0.025 * math.sin((x + y) * 0.022 + phase)
-            force = math.exp(-((u - centre) / (0.23 if u < centre else 0.17)) ** 2)
+            force = math.exp(-(((u - centre) / (0.23 if u < centre else 0.17)) ** 2))
             niveau = int(force * 7 + 0.5)
             if niveau:
                 paquets.setdefault(((i + 2 * j) % 4, niveau), []).append(
-                    QPointF(r.left() + x, r.top() + y))
+                    QPointF(r.left() + x, r.top() + y)
+                )
     teintes = ("#ff6fae", "#4fdc8a", "#5b8cff", "#f4d35e")
     for (teinte, niveau), points in paquets.items():
         couleur = QColor(teintes[teinte])
@@ -352,22 +368,30 @@ def melange(a, b, t):
 class Bouton(QAbstractButton):
     """Bouton rond ou pilule, avec survol anime et effet d'appui."""
 
-    def __init__(self, parent, icone, texte="", fond=GRIS, fond_survol=c("#e2e6ec"),
-                 encre=DOUX, encre_survol=TEXTE):
+    def __init__(
+        self,
+        parent,
+        icone,
+        texte="",
+        fond=GRIS,
+        fond_survol=c("#e2e6ec"),
+        encre=DOUX,
+        encre_survol=TEXTE,
+    ):
         super().__init__(parent)
         self.icone = icone
         self.couleurs = (fond, fond_survol, encre, encre_survol)
         self.survol = 0.0
-        self.rayon = None     # None : pilule
-        self.teinte = None    # couleur d'accent de l'icone au repos
+        self.rayon = None  # None : pilule
+        self.teinte = None  # couleur d'accent de l'icone au repos
         self.setText(texte)
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.NoFocus)
         self.anim = QVariantAnimation(self, duration=140)
         self.anim.valueChanged.connect(self.avancer)
-        self.appui = 0.0      # enfoncement, anime
-        self.ouvert = False   # selecteur deplie
-        self.rotation = 0.0   # chevron : 0 vers le bas, 1 vers le haut
+        self.appui = 0.0  # enfoncement, anime
+        self.ouvert = False  # selecteur deplie
+        self.rotation = 0.0  # chevron : 0 vers le bas, 1 vers le haut
         self.pressed.connect(lambda: self._animer_appui(1.0, 70))
         self.released.connect(lambda: self._animer_appui(0.0, 180))
 
@@ -375,6 +399,7 @@ class Bouton(QAbstractButton):
         def appliquer(v):
             self.appui = v
             self.update()
+
         transitions.animer(self, appliquer, self.appui, cible, duree)
 
     def tourner(self, ouvert):
@@ -383,16 +408,17 @@ class Bouton(QAbstractButton):
         def appliquer(v):
             self.rotation = v
             self.update()
+
         transitions.animer(self, appliquer, self.rotation, 1.0 if ouvert else 0.0)
 
     def setText(self, texte):
         super().setText(texte)
         if texte:
-            self.setAccessibleName(texte)   # lecteur d'ecran : le texte du bouton
+            self.setAccessibleName(texte)  # lecteur d'ecran : le texte du bouton
 
     def setToolTip(self, texte):
         super().setToolTip(texte)
-        if not self.text():                 # bouton a icone seule : l'infobulle sert de nom
+        if not self.text():  # bouton a icone seule : l'infobulle sert de nom
             self.setAccessibleName(texte.split("  (")[0])
 
     def avancer(self, v):
@@ -427,7 +453,7 @@ class Bouton(QAbstractButton):
 
         couleur = melange(encre, encre_s, t)
         c = r.center()
-        if self.icone == "choix":            # selecteur : libelle puis chevron
+        if self.icone == "choix":  # selecteur : libelle puis chevron
             f = QFont(POLICE)
             f.setPixelSize(13)
             f.setWeight(QFont.DemiBold)
@@ -449,8 +475,9 @@ class Bouton(QAbstractButton):
             p.setFont(f)
             p.setPen(couleur)
             if "\n" in self.text():
-                p.drawText(r.adjusted(34, 2, -6, -2),
-                           Qt.AlignVCenter | Qt.TextWordWrap, self.text())
+                p.drawText(
+                    r.adjusted(34, 2, -6, -2), Qt.AlignVCenter | Qt.TextWordWrap, self.text()
+                )
             else:
                 p.drawText(r.adjusted(34, 0, -8, 0), Qt.AlignVCenter, self.text())
         if self.teinte and self.isEnabled() and encre == DOUX:
@@ -461,23 +488,23 @@ class Bouton(QAbstractButton):
         x, y = c.x(), c.y()
         p.setPen(QPen(couleur, TRAIT, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         p.setBrush(Qt.NoBrush)
-        if self.icone == "image":          # cadre photo + montagne
+        if self.icone == "image":  # cadre photo + montagne
             p.drawRoundedRect(QRectF(x - 8, y - 7, 16, 14), 2.5, 2.5)
             p.drawEllipse(QPointF(x - 3.5, y - 2.5), 1.2, 1.2)
             p.drawLine(QPointF(x - 6.5, y + 4), QPointF(x - 2.5, y + 0.5))
             p.drawLine(QPointF(x - 2.5, y + 0.5), QPointF(x + 1, y + 3.5))
             p.drawLine(QPointF(x + 1, y + 3.5), QPointF(x + 3.5, y + 1))
             p.drawLine(QPointF(x + 3.5, y + 1), QPointF(x + 6.5, y + 4))
-        elif self.icone == "document":      # feuille + lignes
+        elif self.icone == "document":  # feuille + lignes
             p.drawRoundedRect(QRectF(x - 5.5, y - 8, 11, 16), 2, 2)
             p.drawLine(QPointF(x - 2.5, y - 3.5), QPointF(x + 2.5, y - 3.5))
             p.drawLine(QPointF(x - 2.5, y), QPointF(x + 2.5, y))
             p.drawLine(QPointF(x - 2.5, y + 3.5), QPointF(x + 0.5, y + 3.5))
-        elif self.icone == "globe":         # cercle, equateur, meridien
+        elif self.icone == "globe":  # cercle, equateur, meridien
             p.drawEllipse(QPointF(x, y), 8, 8)
             p.drawLine(QPointF(x - 8, y), QPointF(x + 8, y))
             p.drawEllipse(QPointF(x, y), 3.5, 8)
-        elif self.icone == "envoyer":        # fleche vers le haut
+        elif self.icone == "envoyer":  # fleche vers le haut
             p.drawLine(QPointF(x, y + 7), QPointF(x, y - 7))
             p.drawLine(QPointF(x - 6, y - 1), QPointF(x, y - 7))
             p.drawLine(QPointF(x + 6, y - 1), QPointF(x, y - 7))
@@ -505,30 +532,35 @@ class Bouton(QAbstractButton):
             chemin.lineTo(x - 5, y - 5)
             chemin.lineTo(x + 3, y - 5)
             p.drawPath(chemin)
-        elif self.icone == "nouveau":      # plus
+        elif self.icone == "nouveau":  # plus
             p.drawLine(QPointF(x - 6, y), QPointF(x + 6, y))
             p.drawLine(QPointF(x, y - 6), QPointF(x, y + 6))
         elif self.icone == "resumer":
             for dy, fin in ((-5, 6), (0, 6), (5, 1)):
                 p.drawLine(QPointF(x - 6, y + dy), QPointF(x + fin, y + dy))
-        elif self.icone == "traduire":     # deux fleches opposees
+        elif self.icone == "traduire":  # deux fleches opposees
             for dy, sens in ((-3, 1), (4, -1)):
                 p.drawLine(QPointF(x - 6, y + dy), QPointF(x + 6, y + dy))
                 for k in (-3, 3):
-                    p.drawLine(QPointF(x + 6 * sens, y + dy),
-                               QPointF(x + 3 * sens, y + dy + k))
-        elif self.icone == "refaire":      # fleche circulaire
+                    p.drawLine(QPointF(x + 6 * sens, y + dy), QPointF(x + 3 * sens, y + dy + k))
+        elif self.icone == "refaire":  # fleche circulaire
             p.drawArc(QRectF(x - 6, y - 6, 12, 12), 60 * 16, 290 * 16)
             p.drawLine(QPointF(x + 3, y - 5), QPointF(x + 7, y - 5))
             p.drawLine(QPointF(x + 3, y - 5), QPointF(x + 3, y - 9))
-        elif self.icone == "micro":        # micro : capsule, arc, pied
+        elif self.icone == "micro":  # micro : capsule, arc, pied
             p.drawRoundedRect(QRectF(x - 3.5, y - 9, 7, 12), 3.5, 3.5)
             p.drawArc(QRectF(x - 7, y - 6, 14, 14), 200 * 16, 140 * 16)
             p.drawLine(QPointF(x, y + 8), QPointF(x, y + 11))
             p.drawLine(QPointF(x - 3, y + 11), QPointF(x + 3, y + 11))
-        elif self.icone == "lire":         # haut-parleur et onde
+        elif self.icone == "lire":  # haut-parleur et onde
             haut = QPainterPath(QPointF(x - 7, y - 3))
-            for px, py in ((x - 3, y - 3), (x + 1, y - 7), (x + 1, y + 7), (x - 3, y + 3), (x - 7, y + 3)):
+            for px, py in (
+                (x - 3, y - 3),
+                (x + 1, y - 7),
+                (x + 1, y + 7),
+                (x - 3, y + 3),
+                (x - 7, y + 3),
+            ):
                 haut.lineTo(px, py)
             haut.closeSubpath()
             p.drawPath(haut)
@@ -546,16 +578,19 @@ class Saisie(QPlainTextEdit):
     def __init__(self, parent, envoyer, rappeler, aide=None):
         super().__init__(parent)
         self.envoyer, self.rappeler, self.aide = envoyer, rappeler, aide
-        self.palette_commandes = None   # branchee par la fenetre principale
+        self.palette_commandes = None  # branchee par la fenetre principale
         self.setPlaceholderText("Demande à Sigma")
         self.setFrameShape(QFrame.NoFrame)
         self.setTabChangesFocus(True)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.document().setDocumentMargin(2)
-        self.setStyleSheet(c(
-            "QPlainTextEdit { background: transparent; color: %s; "
-            "font-size: 16px; selection-background-color: %s; "
-            "selection-color: %s; }" % (TEXTE, BLEU_PALE, TEXTE)))
+        self.setStyleSheet(
+            c(
+                "QPlainTextEdit { background: transparent; color: %s; "
+                "font-size: 16px; selection-background-color: %s; "
+                "selection-color: %s; }" % (TEXTE, BLEU_PALE, TEXTE)
+            )
+        )
 
     def text(self):
         return self.toPlainText()
@@ -563,10 +598,13 @@ class Saisie(QPlainTextEdit):
     def regler_discret(self, discret: bool):
         """Texte provisoire (dictee en cours) : couleur discrete ; sinon couleur normale."""
         encre = DOUX if discret else TEXTE
-        self.setStyleSheet(c(
-            "QPlainTextEdit { background: transparent; color: %s; "
-            "font-size: 16px; selection-background-color: %s; "
-            "selection-color: %s; }" % (encre, BLEU_PALE, encre)))
+        self.setStyleSheet(
+            c(
+                "QPlainTextEdit { background: transparent; color: %s; "
+                "font-size: 16px; selection-background-color: %s; "
+                "selection-color: %s; }" % (encre, BLEU_PALE, encre)
+            )
+        )
 
     def setText(self, texte):
         self.setPlainText(texte)
@@ -577,8 +615,12 @@ class Saisie(QPlainTextEdit):
 
     def event(self, e):
         # Tab sert au focus : la palette ouverte le prend avant
-        if (e.type() == QEvent.KeyPress and e.key() == Qt.Key_Tab
-                and self.palette_commandes is not None and self.palette_commandes.touche(e)):
+        if (
+            e.type() == QEvent.KeyPress
+            and e.key() == Qt.Key_Tab
+            and self.palette_commandes is not None
+            and self.palette_commandes.touche(e)
+        ):
             return True
         return super().event(e)
 
@@ -606,11 +648,13 @@ class Raccourci(QAbstractNativeEventFilter):
         self.action = action
         # MOD_ALT | MOD_CONTROL | MOD_NOREPEAT
         self.actif = sys.platform == "win32" and bool(
-            ctypes.windll.user32.RegisterHotKey(None, 1, 0x4003, ord("G")))
+            ctypes.windll.user32.RegisterHotKey(None, 1, 0x4003, ord("G"))
+        )
 
     def nativeEventFilter(self, genre, message):
         if self.actif:
             from ctypes import wintypes
+
             msg = wintypes.MSG.from_address(int(message))
             if msg.message == 0x0312 and msg.wParam == 1:  # WM_HOTKEY
                 self.action()

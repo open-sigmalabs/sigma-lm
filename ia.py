@@ -17,13 +17,15 @@ def ask(question):
         {"role": "user", "content": question},
     ]
     messages = avec_identite(messages, serveur_local.modele_servi(0.5) or MODEL)
-    body = json.dumps({
-        "model": MODEL,
-        "messages": messages,
-        "max_tokens": 500,
-        "temperature": 0.3,
-        "stream": False,
-    }).encode("utf-8")
+    body = json.dumps(
+        {
+            "model": MODEL,
+            "messages": messages,
+            "max_tokens": 500,
+            "temperature": 0.3,
+            "stream": False,
+        }
+    ).encode("utf-8")
     req = urllib.request.Request(URL, data=body, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=600) as r:
         data = json.load(r)

@@ -13,6 +13,7 @@ Trois regles :
 Limite connue : sans le modele PII, un nom de famille seul (« Dupont ») n'est reconnu que
 s'il suit un prenom courant, une civilite ou une tournure (« je m'appelle »).
 """
+
 from __future__ import annotations
 
 import re
@@ -24,8 +25,20 @@ import filtre_sensible
 SEUIL = 0.30  # strictement superieur : au-dela, le texte masque devient illisible
 
 # Jeton dans une reponse du modele : tolere espaces et casse (« [ personne_1 ] »).
-_TYPES = ("PERSONNE", "SECRET", "CHEMIN", "MONTANT", "EMAIL", "TEL", "IBAN", "ADRESSE",
-          "DATE", "CARTE", "ORGANISATION", "PRIVE")
+_TYPES = (
+    "PERSONNE",
+    "SECRET",
+    "CHEMIN",
+    "MONTANT",
+    "EMAIL",
+    "TEL",
+    "IBAN",
+    "ADRESSE",
+    "DATE",
+    "CARTE",
+    "ORGANISATION",
+    "PRIVE",
+)
 _JETON = re.compile(r"\[\s*(" + "|".join(_TYPES) + r")_(\d+)\s*\]", re.I)
 _DEBUT_JETON = re.compile(r"\[[A-Za-z_0-9 ]{0,20}$")  # jeton possiblement coupe en fin de morceau
 INCONNU = "(valeur masquée)"
@@ -74,9 +87,11 @@ class Table:
 
 def reinjecter(texte: str, table: Table | None) -> str:
     """Remet les vraies valeurs ; un jeton inconnu (ou table purgee) n'est jamais affiche."""
+
     def remplacer(m: re.Match) -> str:
         valeur = table.valeur(f"[{m.group(1).upper()}_{m.group(2)}]") if table else None
         return valeur if valeur is not None else INCONNU
+
     return _JETON.sub(remplacer, texte)
 
 
@@ -92,7 +107,7 @@ class Reinjecteur:
         self._tampon = ""
         coupe = _DEBUT_JETON.search(texte)
         if coupe:
-            self._tampon, texte = texte[coupe.start():], texte[:coupe.start()]
+            self._tampon, texte = texte[coupe.start() :], texte[: coupe.start()]
         return reinjecter(texte, self.table)
 
     def vider(self) -> str:
@@ -104,13 +119,27 @@ class Reinjecteur:
 # --------------------------------------------------------------------------- detection
 
 # Les 5 types de motifs de filtre_sensible, par nom de motif.
-_TYPE_MOTIF = {"adresse e-mail": "EMAIL", "IBAN": "IBAN", "numéro de téléphone": "TEL",
-               "numéro de carte bancaire": "CARTE", "clé d'API": "SECRET"}
+_TYPE_MOTIF = {
+    "adresse e-mail": "EMAIL",
+    "IBAN": "IBAN",
+    "numéro de téléphone": "TEL",
+    "numéro de carte bancaire": "CARTE",
+    "clé d'API": "SECRET",
+}
 _TYPE_PII = {
-    "PERSON_NAME": "PERSONNE", "EMAIL": "EMAIL", "PHONE": "TEL", "STREET_ADDRESS": "ADRESSE",
-    "CITY": "ADRESSE", "POSTAL_CODE": "ADRESSE", "PLACE_OF_BIRTH": "ADRESSE",
-    "IP_ADDRESS": "ADRESSE", "DATE_OF_BIRTH": "DATE", "SOCIAL_SECURITY_NUMBER": "SECRET",
-    "PIN_OR_CODE": "SECRET", "BANK_ACCOUNT": "IBAN", "CREDIT_CARD": "CARTE",
+    "PERSON_NAME": "PERSONNE",
+    "EMAIL": "EMAIL",
+    "PHONE": "TEL",
+    "STREET_ADDRESS": "ADRESSE",
+    "CITY": "ADRESSE",
+    "POSTAL_CODE": "ADRESSE",
+    "PLACE_OF_BIRTH": "ADRESSE",
+    "IP_ADDRESS": "ADRESSE",
+    "DATE_OF_BIRTH": "DATE",
+    "SOCIAL_SECURITY_NUMBER": "SECRET",
+    "PIN_OR_CODE": "SECRET",
+    "BANK_ACCOUNT": "IBAN",
+    "CREDIT_CARD": "CARTE",
     "ORGANIZATION": "ORGANISATION",
 }
 
@@ -119,25 +148,28 @@ _FIN = r"[^\s\"'<>|?*\n]"
 
 # Secrets : valeur seule (groupe 1) quand une etiquette la precede.
 _SECRETS = (
-    re.compile(r"\beyJ[\w\-]{8,}\.[\w\-]{8,}\.[\w\-]{8,}"),                    # jeton JWT
-    re.compile(r"(?i)\bbearer\s+([\w.\-]{16,})"),                              # en-tete Bearer
-    re.compile(r"\b[0-9a-fA-F]{32,}\b"),                                       # empreinte, cle hex
+    re.compile(r"\beyJ[\w\-]{8,}\.[\w\-]{8,}\.[\w\-]{8,}"),  # jeton JWT
+    re.compile(r"(?i)\bbearer\s+([\w.\-]{16,})"),  # en-tete Bearer
+    re.compile(r"\b[0-9a-fA-F]{32,}\b"),  # empreinte, cle hex
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"),
 )
 _ETIQUETTE_SECRET = re.compile(
     r"(?i)\b(?:mot de passe|mdp|password|passwd|pwd|token|jeton|secret|api[_ -]?key|"
-    r"cl[ée] (?:d')?api|code pin|pin)\b\s*(:|=|est|is)?\s*[\"']?([^\s\"',;]{4,})")
+    r"cl[ée] (?:d')?api|code pin|pin)\b\s*(:|=|est|is)?\s*[\"']?([^\s\"',;]{4,})"
+)
 
 _MONTANT = re.compile(
     r"(?<![\d.,])\d+(?:[ \u202f.]\d{3})*(?:[.,]\d+)?\s?(?:k\s?)?(?:€|euros?|eur\b|\$|dollars?|£)",
-    re.I)
+    re.I,
+)
 _LIEN_PERSONNE = re.compile(
-    r"(?i)\b(?:salaires?|paie|paye|r[ée]mun[ée]ration|revenus?|prime|bonus|honoraires|appointements)\b")
+    r"(?i)\b(?:salaires?|paie|paye|r[ée]mun[ée]ration|revenus?|prime|bonus|honoraires|appointements)\b"
+)
 
 _CHEMINS = (
-    re.compile(r"\b[A-Za-z]:[\\/]" + _FIN + r"*"),                              # C:\Users\Jean\...
-    re.compile(r"\\\\[\w.$\-]+\\" + _FIN + r"+"),                                # \\serveur\partage
-    re.compile(r"(?<![\w.])/(?:home|Users|root|mnt|Volumes)/" + _FIN + r"+"),    # /home/jean/...
+    re.compile(r"\b[A-Za-z]:[\\/]" + _FIN + r"*"),  # C:\Users\Jean\...
+    re.compile(r"\\\\[\w.$\-]+\\" + _FIN + r"+"),  # \\serveur\partage
+    re.compile(r"(?<![\w.])/(?:home|Users|root|mnt|Volumes)/" + _FIN + r"+"),  # /home/jean/...
     re.compile(r"(?<![\w.])~[\\/]" + _FIN + r"+"),
     re.compile(r"%(?:USERPROFILE|APPDATA|LOCALAPPDATA|HOMEPATH)%(?:[\\/]" + _FIN + r"*)?", re.I),
 )
@@ -148,18 +180,27 @@ _IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,3})?
 _ADRESSE = re.compile(
     r"\b\d{1,4}\s+(?:bis\s+|ter\s+)?(?:rue|avenue|av\.|boulevard|bd|impasse|chemin|place|route|"
     r"all[ée]e|quai|cours|square)\s+[\w'’\- ]{2,50}?(?=[,;\n.]|\s+\d{5}\b|$)"
-    r"|\b\d{5}\s+" + _NOM + r"(?:[ \-]" + _NOM + r"){0,2}", re.I)
+    r"|\b\d{5}\s+" + _NOM + r"(?:[ \-]" + _NOM + r"){0,2}",
+    re.I,
+)
 _NAISSANCE = re.compile(
-    r"(?i)\b(?:n[ée]{1,2}\s+le|date\s+de\s+naissance)\s*:?\s*(\d{1,2}[/\s.-]\d{1,2}[/\s.-]\d{2,4})")
+    r"(?i)\b(?:n[ée]{1,2}\s+le|date\s+de\s+naissance)\s*:?\s*(\d{1,2}[/\s.-]\d{1,2}[/\s.-]\d{2,4})"
+)
 
 # Personnes : civilite + nom, tournure d'identite, prenom courant (+ nom qui le suit).
 _CIVILITE = re.compile(
     r"\b(?:M\.|Mme|Mlle|Monsieur|Madame|Mademoiselle|Dr|Docteur|Pr|Professeur|Ma[iî]tre)\s+("
-    + _NOM + r"(?:\s+" + _NOM + r"){0,2})")
+    + _NOM
+    + r"(?:\s+"
+    + _NOM
+    + r"){0,2})"
+)
 _IDENTITE = re.compile(
     r"(?i:\b(?:je m'appelle|je m’appelle|mon nom est|mon nom c'est|s'appelle|s’appelle|"
-    r"pr[ée]nomm[ée]e?|nomm[ée]e?)\s+)(" + _NOM + r"(?:\s+" + _NOM + r"){0,2})")
-_PRENOMS = frozenset("""
+    r"pr[ée]nomm[ée]e?|nomm[ée]e?)\s+)(" + _NOM + r"(?:\s+" + _NOM + r"){0,2})"
+)
+_PRENOMS = frozenset(
+    """
 Adam Adrien Agathe Alain Albert Alexandre Alexis Alice Alicia Amandine Amélie Anaïs André
 Andrée Angélique Anne Annie Antoine Antonin Arthur Aurélie Aurore Axel Baptiste Barbara
 Béatrice Benjamin Benoît Bernard Bertrand Brigitte Bruno Camille Carole Caroline Catherine
@@ -181,18 +222,33 @@ Virginie Xavier Yann Yves Yvette Yvonne Zoé
 Ahmed Ali Aïcha Fatima Karim Mohamed Mohammed Nadia Samir Sofia Youssef
 Alex Anna Ben Daniela Elena Elizabeth James Jennifer John Jessica Linda Mary Michael
 Peter Robert Sara Susan William
-""".split())
-_MOTS_NON_NOM = frozenset("""
+""".split()
+)
+_MOTS_NON_NOM = frozenset(
+    """
 Le La Les Un Une Des Du De Pour Et Ou Au Aux Si Mais Dans Sur Avec Chez Par En Ce Cette Ces
 Je Tu Il Elle On Nous Vous Ils Elles Mon Ma Mes Ton Ta Tes Son Sa Ses Notre Votre Leur
 Lundi Mardi Mercredi Jeudi Vendredi Samedi Dimanche Janvier Février Mars Avril Mai Juin
 Juillet Août Septembre Octobre Novembre Décembre Python Windows Linux Excel Word Google
-""".split())
+""".split()
+)
 _MOT_CAPITALE = re.compile(_NOM)
 
 # priorite de resolution des chevauchements : plus petit = plus fort
-_PRIORITE = {"SECRET": 0, "CHEMIN": 1, "EMAIL": 2, "IBAN": 2, "TEL": 2, "CARTE": 2,
-             "ADRESSE": 3, "DATE": 3, "MONTANT": 4, "PRIVE": 5, "ORGANISATION": 6, "PERSONNE": 7}
+_PRIORITE = {
+    "SECRET": 0,
+    "CHEMIN": 1,
+    "EMAIL": 2,
+    "IBAN": 2,
+    "TEL": 2,
+    "CARTE": 2,
+    "ADRESSE": 3,
+    "DATE": 3,
+    "MONTANT": 4,
+    "PRIVE": 5,
+    "ORGANISATION": 6,
+    "PERSONNE": 7,
+}
 
 
 def _chemins(texte: str):
@@ -224,11 +280,18 @@ def _secrets(texte: str):
 def _montants(texte: str):
     """Montant d'argent lie a une personne : salaire, paie... dans la meme phrase."""
     for m in _MONTANT.finditer(texte):
-        debut = max(texte.rfind(".", 0, m.start()), texte.rfind("\n", 0, m.start()),
-                    texte.rfind("!", 0, m.start()), texte.rfind("?", 0, m.start())) + 1
+        debut = (
+            max(
+                texte.rfind(".", 0, m.start()),
+                texte.rfind("\n", 0, m.start()),
+                texte.rfind("!", 0, m.start()),
+                texte.rfind("?", 0, m.start()),
+            )
+            + 1
+        )
         fin_phrase = [i for i in (texte.find(c, m.end()) for c in ".!?\n") if i >= 0]
         fin = min(fin_phrase) if fin_phrase else len(texte)
-        if _LIEN_PERSONNE.search(texte[max(debut, m.start() - 80):min(fin, m.end() + 80)]):
+        if _LIEN_PERSONNE.search(texte[max(debut, m.start() - 80) : min(fin, m.end() + 80)]):
             yield m.start(), m.end(), "MONTANT"
 
 
@@ -314,7 +377,7 @@ class Preparation:
     messages: list[dict]
     taux: float = 0.0
     remplaces: int = 0
-    raison_locale: str = ""   # non vide : rester en local, et pourquoi (texte court)
+    raison_locale: str = ""  # non vide : rester en local, et pourquoi (texte court)
     jetons: int = field(default=0)
 
 
@@ -336,7 +399,9 @@ def preparer(messages: list[dict], table: Table) -> Preparation:
         if not texte:
             sortie.append(dict(message))
             continue
-        if rang == 0 and message.get("role") == "system":  # consigne de base : comptee, jamais masquee
+        if (
+            rang == 0 and message.get("role") == "system"
+        ):  # consigne de base : comptee, jamais masquee
             total += _non_blancs(texte)
             sortie.append(dict(message))
             continue

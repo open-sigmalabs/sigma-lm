@@ -3,22 +3,23 @@
 Source unique des valeurs de forme : les fenetres ne redessinent plus leurs ombres.
 Les couleurs restent dans theme.py (clair/sombre) et interface.py (roles).
 """
+
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPen
 
 from theme import SOMBRE
 
 # Rayons (px) : une echelle courte, du plus petit au plus grand
-RAYON_S = 10      # lignes de menu, petits controles
-RAYON_M = 16      # menus flottants
-RAYON_L = 20      # cartes et fenetres
+RAYON_S = 10  # lignes de menu, petits controles
+RAYON_M = 16  # menus flottants
+RAYON_L = 20  # cartes et fenetres
 RAYON_BARRE = 26  # barre de saisie
 
 # Elevation : (etalement, decalage vertical, opacite) — contact, puis ambiance
 _OMBRES = (
     ((1, 1, 14), (3, 2, 8), (6, 4, 4), (10, 6, 2), (14, 8, 1))
-    if not SOMBRE else
-    ((1, 1, 60), (3, 2, 30), (6, 4, 16), (10, 6, 8), (14, 8, 4))
+    if not SOMBRE
+    else ((1, 1, 60), (3, 2, 30), (6, 4, 16), (10, 6, 8), (14, 8, 4))
 )
 
 
@@ -28,8 +29,9 @@ def ombre_portee(p, r: QRectF, rayon: float) -> None:
     p.setPen(Qt.NoPen)
     for etale, dy, alpha in reversed(_OMBRES):
         p.setBrush(QColor(0, 0, 0, alpha) if SOMBRE else QColor(16, 24, 40, alpha))
-        p.drawRoundedRect(r.adjusted(-etale, -etale + dy, etale, etale + dy),
-                          rayon + etale, rayon + etale)
+        p.drawRoundedRect(
+            r.adjusted(-etale, -etale + dy, etale, etale + dy), rayon + etale, rayon + etale
+        )
     p.restore()
 
 

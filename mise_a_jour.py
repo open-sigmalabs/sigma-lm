@@ -11,6 +11,7 @@ Rien ne s'installe sans clic. Garanties (verifiees par les tests, hors Windows r
   echoue (fichier verrouille, disque plein...), tout est remis comme avant ;
 - jamais touches : Memoire/, .env*, .venv/, .git/, .sauvegarde/, bases et cles.
 """
+
 from __future__ import annotations
 
 import base64
@@ -34,15 +35,47 @@ import cles_maj
 HOTES = {"api.github.com", "github.com", "codeload.github.com"}
 LIMITE_ARCHIVE = 60 * 1024 * 1024
 LIMITE_FICHIER = 8 * 1024 * 1024
-EXTENSIONS = {".py", ".pyw", ".md", ".txt", ".tsv", ".bat", ".cmd", ".yml", ".yaml",
-              ".ttf", ".png", ".ico", ".js", ".css", ".json", ""}
-PROTEGES = {"memoire", ".git", ".venv", "venv", "__pycache__",
-            ".sauvegarde", ".maj_staging",
-            # donnees locales de l'utilisateur : une mise a jour n'y touche jamais (0.0.5)
-            "skills", "modele_pii", "modeles", "llama"}
+EXTENSIONS = {
+    ".py",
+    ".pyw",
+    ".md",
+    ".txt",
+    ".tsv",
+    ".bat",
+    ".cmd",
+    ".yml",
+    ".yaml",
+    ".ttf",
+    ".png",
+    ".ico",
+    ".js",
+    ".css",
+    ".json",
+    "",
+}
+PROTEGES = {
+    "memoire",
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".sauvegarde",
+    ".maj_staging",
+    # donnees locales de l'utilisateur : une mise a jour n'y touche jamais (0.0.5)
+    "skills",
+    "modele_pii",
+    "modeles",
+    "llama",
+}
 SUFFIXES_PROTEGES = (".db", ".sqlite", ".sqlite3", ".pem", ".key")
-RESERVES = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)),
-            *(f"lpt{i}" for i in range(1, 10))}
+RESERVES = {
+    "con",
+    "prn",
+    "aux",
+    "nul",
+    *(f"com{i}" for i in range(1, 10)),
+    *(f"lpt{i}" for i in range(1, 10)),
+}
 AGENT = "SigmaBarre-MAJ/1.0"
 SAUVEGARDES_GARDEES = 3
 # Cle publique Ed25519 (base64). La cle privee reste chez l'auteur, hors depot.
@@ -99,8 +132,9 @@ def _ouvrir(req, timeout):
 def _json(url: str, timeout: float):
     if not hote_autorise(url):
         raise ErreurMiseAJour("adresse refusée")
-    req = urllib.request.Request(url, headers={
-        "Accept": "application/vnd.github+json", "User-Agent": AGENT})
+    req = urllib.request.Request(
+        url, headers={"Accept": "application/vnd.github+json", "User-Agent": AGENT}
+    )
     with _ouvrir(req, timeout) as r:
         return json.load(r)
 
@@ -112,13 +146,15 @@ def _etiquette(tag) -> str:
     return tag
 
 
-_LIGNE_EMPREINTE = re.compile(r"^[ \t]*SHA256[ \t]*:[ \t]*([0-9a-fA-F]{64})[ \t]*$",
-                              re.IGNORECASE | re.MULTILINE)
+_LIGNE_EMPREINTE = re.compile(
+    r"^[ \t]*SHA256[ \t]*:[ \t]*([0-9a-fA-F]{64})[ \t]*$", re.IGNORECASE | re.MULTILINE
+)
 _LIGNE_SIGNATURE = re.compile(
-    r"^[ \t]*SIGNATURE[ \t]*:[ \t]*([A-Za-z0-9+/=_:-]+)[ \t]*$",
-    re.IGNORECASE | re.MULTILINE)
-_LIGNE_REVOQUEE = re.compile(r"^[ \t]*REVOKED[ \t]*:[ \t]*([0-9A-Fa-f, \t]+)[ \t]*$",
-                             re.IGNORECASE | re.MULTILINE)
+    r"^[ \t]*SIGNATURE[ \t]*:[ \t]*([A-Za-z0-9+/=_:-]+)[ \t]*$", re.IGNORECASE | re.MULTILINE
+)
+_LIGNE_REVOQUEE = re.compile(
+    r"^[ \t]*REVOKED[ \t]*:[ \t]*([0-9A-Fa-f, \t]+)[ \t]*$", re.IGNORECASE | re.MULTILINE
+)
 
 
 def empreinte_publiee(texte: str) -> str:
@@ -136,12 +172,14 @@ def verifier_empreinte(octets: bytes, attendue: str) -> None:
     if not re.fullmatch(r"[0-9a-f]{64}", attendue or ""):
         raise ErreurMiseAJour(
             "la release ne donne pas d'empreinte (ligne « SHA256: … » absente) : "
-            "mise à jour refusée")
+            "mise à jour refusée"
+        )
     obtenue = hashlib.sha256(octets).hexdigest()
     if not hmac.compare_digest(obtenue, attendue):
         raise ErreurMiseAJour(
             "l'empreinte SHA-256 de l'archive ne correspond pas à celle de la release : "
-            "mise à jour refusée")
+            "mise à jour refusée"
+        )
 
 
 def signature_publiee(texte: str) -> str:
@@ -165,8 +203,9 @@ def revoquees_publiees(texte: str) -> dict[str, str]:
     return revoquees
 
 
-def controler_signature(signature: str, version: str | None = None,
-                        revoquees_publiees_=()) -> cles_maj.Cle:
+def controler_signature(
+    signature: str, version: str | None = None, revoquees_publiees_=()
+) -> cles_maj.Cle:
     """Choisit et controle la cle de cette signature (revoquee, inconnue, expiree...)."""
     try:
         identifiant, _brut = cles_maj.analyser(signature)
@@ -174,7 +213,8 @@ def controler_signature(signature: str, version: str | None = None,
         revoquees = dict(CLES_REVOQUEES)
         revoquees.update(revoquees_publiees_ or {})
         return cles_maj.choisir(
-            identifiant, version, active, ANCIENNES_CLES, revoquees, VERSION_PLANCHER)
+            identifiant, version, active, ANCIENNES_CLES, revoquees, VERSION_PLANCHER
+        )
     except cles_maj.ErreurCle as err:
         raise ErreurMiseAJour(str(err)) from None
 
@@ -184,14 +224,15 @@ def verifier_signature(octets: bytes, signature: str, cle: str | None = None) ->
     if not signature:
         raise ErreurMiseAJour(
             "la release ne donne pas de signature (ligne « SIGNATURE: … » absente) : "
-            "mise à jour refusée")
+            "mise à jour refusée"
+        )
     choisie = controler_signature(signature)
     try:
         identifiant, brut = cles_maj.analyser(signature)
     except cles_maj.ErreurCle as err:
         raise ErreurMiseAJour(str(err)) from None
     if not identifiant and cle is not None:
-        choisie = cles_maj.Cle(cle)   # test ou appelant avec une cle explicite
+        choisie = cles_maj.Cle(cle)  # test ou appelant avec une cle explicite
     try:
         from cryptography.exceptions import InvalidSignature
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -200,11 +241,10 @@ def verifier_signature(octets: bytes, signature: str, cle: str | None = None) ->
         publique.verify(base64.b64decode(brut), octets)
     except InvalidSignature:
         raise ErreurMiseAJour(
-            "la signature de l'archive ne correspond pas à la clé publique : "
-            "mise à jour refusée") from None
+            "la signature de l'archive ne correspond pas à la clé publique : mise à jour refusée"
+        ) from None
     except Exception:
-        raise ErreurMiseAJour(
-            "signature ou clé publique illisible : mise à jour refusée") from None
+        raise ErreurMiseAJour("signature ou clé publique illisible : mise à jour refusée") from None
 
 
 def lire_derniere(depot: str, timeout: float = 6.0) -> dict | None:
@@ -216,11 +256,16 @@ def lire_derniere(depot: str, timeout: float = 6.0) -> dict | None:
         d = _json(base + "/releases/latest", timeout)
         version = _etiquette(d.get("tag_name"))
         corps = str(d.get("body") or "").strip()
-        return {"version": version, "titre": str(d.get("name") or version)[:80],
-                "notes": corps[:1500], "sha256": empreinte_publiee(corps),
-                "signature": signature_publiee(corps),
-                "revoquees": revoquees_publiees(corps),
-                "page": str(d.get("html_url", "")), "zip": str(d["zipball_url"])}
+        return {
+            "version": version,
+            "titre": str(d.get("name") or version)[:80],
+            "notes": corps[:1500],
+            "sha256": empreinte_publiee(corps),
+            "signature": signature_publiee(corps),
+            "revoquees": revoquees_publiees(corps),
+            "page": str(d.get("html_url", "")),
+            "zip": str(d["zipball_url"]),
+        }
     except urllib.error.HTTPError as err:
         if err.code != 404:
             raise
@@ -229,10 +274,15 @@ def lire_derniere(depot: str, timeout: float = 6.0) -> dict | None:
     if not valides:
         return None
     t = max(valides, key=lambda x: numeros(x["name"]))
-    return {"version": t["name"], "titre": t["name"], "notes": "", "sha256": "",
-            "signature": "",
-            "page": f"https://github.com/{depot}/releases/tag/{t['name']}",
-            "zip": str(t["zipball_url"])}
+    return {
+        "version": t["name"],
+        "titre": t["name"],
+        "notes": "",
+        "sha256": "",
+        "signature": "",
+        "page": f"https://github.com/{depot}/releases/tag/{t['name']}",
+        "zip": str(t["zipball_url"]),
+    }
 
 
 def verifier(depot: str, version_locale: str, lire=lire_derniere) -> dict | None:
@@ -291,13 +341,15 @@ def _fichiers_sains(archive: zipfile.ZipFile) -> dict[str, zipfile.ZipInfo]:
     base = min(candidats, key=len)  # avec ou sans dossier bin/
     sains = {}
     for info, parties in zip(entrees, chemins):
-        if parties[:len(base)] != base:
+        if parties[: len(base)] != base:
             continue
-        rel = parties[len(base):]
+        rel = parties[len(base) :]
         if not rel or any(_protege(p) for p in rel):
             continue
-        if PurePosixPath(rel[-1]).suffix.lower() not in EXTENSIONS \
-                or info.file_size > LIMITE_FICHIER:
+        if (
+            PurePosixPath(rel[-1]).suffix.lower() not in EXTENSIONS
+            or info.file_size > LIMITE_FICHIER
+        ):
             continue
         sains["/".join(rel)] = info
     return sains
@@ -326,7 +378,8 @@ def _remplacer(source: Path, cible: Path, essais: int = 6, pause: float = 0.4) -
             if tentative == essais - 1:
                 raise ErreurMiseAJour(
                     f"fichier verrouillé : {cible.name} (ferme les programmes qui "
-                    "l'utilisent, puis réessaie)") from None
+                    "l'utilisent, puis réessaie)"
+                ) from None
             time.sleep(pause)
 
 
@@ -393,20 +446,25 @@ def appliquer(octets: bytes, dossier: Path, sauvegarde: Path, remplacer=_remplac
         if echecs:
             raise ErreurMiseAJour(
                 f"{message}. Retour arrière incomplet pour : {', '.join(echecs[:5])} ; "
-                f"les anciennes copies sont dans {sauvegarde}.") from None
+                f"les anciennes copies sont dans {sauvegarde}."
+            ) from None
         shutil.rmtree(sauvegarde, ignore_errors=True)  # rien n'a change : pas de copies inutiles
         raise ErreurMiseAJour(f"{message}. Rien n'a été modifié.") from None
     finally:
         shutil.rmtree(staging.parent, ignore_errors=True)
     _elaguer(dossier / ".sauvegarde")
-    return {"fichiers": len(prets), "sauvegarde": str(sauvegarde) if prets else "",
-            "dependances": ancien_req != nouveau_req}
+    return {
+        "fichiers": len(prets),
+        "sauvegarde": str(sauvegarde) if prets else "",
+        "dependances": ancien_req != nouveau_req,
+    }
 
 
 def _elaguer(racine: Path, garder: int = SAUVEGARDES_GARDEES) -> None:
     try:
-        anciennes = sorted(p for p in racine.iterdir()
-                           if p.is_dir() and re.fullmatch(r"\d{8}-\d{6}", p.name))
+        anciennes = sorted(
+            p for p in racine.iterdir() if p.is_dir() and re.fullmatch(r"\d{8}-\d{6}", p.name)
+        )
         for p in anciennes[:-garder]:
             shutil.rmtree(p, ignore_errors=True)
     except OSError:

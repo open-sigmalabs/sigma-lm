@@ -5,6 +5,7 @@ commande, jamais de suppression. Chaque chemin est resolu puis verifie dans le
 dossier racine ; `..`, chemins absolus hors racine, liens symboliques et points
 de jonction qui sortent du dossier sont refuses.
 """
+
 from __future__ import annotations
 
 import datetime
@@ -13,11 +14,11 @@ import os
 import re
 from pathlib import Path
 
-LECTURE_MAX = 200 * 1024     # octets lus par fichier
-ECRITURE_MAX = 1024 * 1024   # octets ecrits par fichier
-LISTE_MAX = 200              # entrees d'un listage
+LECTURE_MAX = 200 * 1024  # octets lus par fichier
+ECRITURE_MAX = 1024 * 1024  # octets ecrits par fichier
+LISTE_MAX = 200  # entrees d'un listage
 SAUVEGARDE = ".sauvegarde_coding"
-DIFF_MAX = 6000              # caracteres de diff montres
+DIFF_MAX = 6000  # caracteres de diff montres
 
 
 class ErreurCoding(Exception):
@@ -40,8 +41,16 @@ def racine_valide(dossier) -> Path:
 
 
 # Noms de périphériques Windows : jamais un fichier du dossier de coding.
-_RESERVES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
-             *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+_RESERVES = {
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
+    "CONIN$",
+    "CONOUT$",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
 
 
 def verifier_chemin(racine, chemin, existe: bool | None = None) -> Path:
@@ -60,9 +69,13 @@ def verifier_chemin(racine, chemin, existe: bool | None = None) -> Path:
         raise ErreurCoding("Les chemins réseau (\\\\serveur\\partage) sont refusés.")
     for nom in parties:
         # Windows ignore le point ou l'espace final, et « CON », « NUL.txt »... sont des périphériques
-        if nom not in ("", ".") and (nom != nom.rstrip(" .") or nom.split(".")[0].upper() in _RESERVES):
+        if nom not in ("", ".") and (
+            nom != nom.rstrip(" .") or nom.split(".")[0].upper() in _RESERVES
+        ):
             raise ErreurCoding(f"Nom de fichier refusé sous Windows : « {nom[:40]} ».")
-    if any(":" in p for p in parties[1:]) or (":" in brut and not re.match(r"^[A-Za-z]:[\\/]", brut)):
+    if any(":" in p for p in parties[1:]) or (
+        ":" in brut and not re.match(r"^[A-Za-z]:[\\/]", brut)
+    ):
         raise ErreurCoding("Chemin refusé (caractère « : » non autorisé).")
     candidat = Path(brut)
     if not candidat.is_absolute():
@@ -125,7 +138,11 @@ def lire(racine, chemin, maximum: int = LECTURE_MAX) -> tuple[str, bool]:
     try:
         texte = brut.decode("utf-8")
     except UnicodeDecodeError:
-        texte = brut.decode("utf-8", errors="ignore") if tronque else brut.decode("cp1252", errors="replace")
+        texte = (
+            brut.decode("utf-8", errors="ignore")
+            if tronque
+            else brut.decode("cp1252", errors="replace")
+        )
     return texte.replace("\r\n", "\n").replace("\r", "\n"), tronque
 
 
@@ -134,8 +151,13 @@ def diff(ancien: str, nouveau: str, nom: str = "fichier") -> str:
     if not ancien:
         texte = "Nouveau fichier :\n" + nouveau
     else:
-        lignes = difflib.unified_diff(ancien.splitlines(), nouveau.splitlines(),
-                                      f"{nom} (avant)", f"{nom} (après)", lineterm="")
+        lignes = difflib.unified_diff(
+            ancien.splitlines(),
+            nouveau.splitlines(),
+            f"{nom} (avant)",
+            f"{nom} (après)",
+            lineterm="",
+        )
         texte = "\n".join(lignes) or "(aucun changement)"
     return texte if len(texte) <= DIFF_MAX else texte[:DIFF_MAX] + "\n… (diff tronqué)"
 

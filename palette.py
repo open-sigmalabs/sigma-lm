@@ -3,6 +3,7 @@
 La fenetre ne prend jamais le focus : le champ de saisie garde le clavier et lui
 transmet les touches (voir `touche`).
 """
+
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QWidget
@@ -39,9 +40,14 @@ def filtrer(texte: str):
 
 class PaletteCommandes(QWidget):
     def __init__(self, champ):
-        super().__init__(champ.window(), Qt.Tool | Qt.FramelessWindowHint
-                         | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
-                         | Qt.NoDropShadowWindowHint)
+        super().__init__(
+            champ.window(),
+            Qt.Tool
+            | Qt.FramelessWindowHint
+            | Qt.WindowStaysOnTopHint
+            | Qt.WindowDoesNotAcceptFocus
+            | Qt.NoDropShadowWindowHint,
+        )
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setFocusPolicy(Qt.NoFocus)
@@ -97,7 +103,7 @@ class PaletteCommandes(QWidget):
             self.valider()
         elif cle in (Qt.Key_Return, Qt.Key_Enter) and not e.modifiers() & Qt.ShiftModifier:
             if self.champ.toPlainText().lower() == self.lignes[self.choix][0]:
-                self.hide()      # commande deja complete : Entree l'envoie
+                self.hide()  # commande deja complete : Entree l'envoie
                 return False
             self.valider()
         else:
@@ -134,8 +140,12 @@ class PaletteCommandes(QWidget):
         fin = min(len(self.lignes), self.premiere + VISIBLES)
         for rang, i in enumerate(range(self.premiere, fin)):
             nom, aide = self.lignes[i]
-            r = QRectF(cadre.left() + BORD_INT, cadre.top() + BORD_INT + rang * LIGNE,
-                       cadre.width() - 2 * BORD_INT, LIGNE)
+            r = QRectF(
+                cadre.left() + BORD_INT,
+                cadre.top() + BORD_INT + rang * LIGNE,
+                cadre.width() - 2 * BORD_INT,
+                LIGNE,
+            )
             if i == self.choix:
                 p.setPen(Qt.NoPen)
                 p.setBrush(QColor(GRIS))
@@ -148,5 +158,8 @@ class PaletteCommandes(QWidget):
             p.setFont(police)
             p.setPen(QColor(DOUX))
             zone = r.adjusted(104, 0, -10, 0)
-            p.drawText(zone, Qt.AlignVCenter, p.fontMetrics().elidedText(
-                langue.t(aide), Qt.ElideRight, int(zone.width())))
+            p.drawText(
+                zone,
+                Qt.AlignVCenter,
+                p.fontMetrics().elidedText(langue.t(aide), Qt.ElideRight, int(zone.width())),
+            )

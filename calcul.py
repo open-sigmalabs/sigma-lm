@@ -4,6 +4,7 @@ Certaines integrales prennent des dizaines de secondes : faites dans la fenetre,
 elles la figeaient sans recours. Ici le calcul tourne ailleurs, la barre reste
 vivante, et on peut l'interrompre (Echap ou delai depasse) en tuant le processus.
 """
+
 from __future__ import annotations
 
 import json
@@ -97,8 +98,13 @@ class Calculateur(QObject):
                 return "ok", json.loads(bytes(processus.readLine()).decode("ascii"))
             except (ValueError, UnicodeDecodeError):
                 pass
-        etat = ("annule" if self._annule else
-                "panne" if processus.state() == QProcess.NotRunning else "trop_long")
+        etat = (
+            "annule"
+            if self._annule
+            else "panne"
+            if processus.state() == QProcess.NotRunning
+            else "trop_long"
+        )
         self.arreter()
         if etat != "panne":
             self.demarrer()  # le suivant n'attend pas le rechargement de sympy

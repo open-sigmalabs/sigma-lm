@@ -6,6 +6,7 @@ aucune limite de credit : la creation est gratuite et illimitee.
 
 Module sans Qt : importable partout, testable sans fenetre.
 """
+
 from __future__ import annotations
 
 import datetime
@@ -19,11 +20,10 @@ from chemins import DOSSIER_APP
 
 SERVICE = "https://image.pollinations.ai/prompt/"
 DELAI = 120.0
-TAILLE_MAX = 30 * 1024 * 1024   # octets : au-dela, l'image est refusee
+TAILLE_MAX = 30 * 1024 * 1024  # octets : au-dela, l'image est refusee
 DOSSIER_DEFAUT = DOSSIER_APP / "Images"
 AGENT = "Sigma/1.0"
-EXTENSIONS = {"image/jpeg": ".jpg", "image/jpg": ".jpg",
-              "image/png": ".png", "image/webp": ".webp"}
+EXTENSIONS = {"image/jpeg": ".jpg", "image/jpg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 
 
 class ErreurImage(Exception):
@@ -42,8 +42,7 @@ def adresse(description, largeur=1024, hauteur=1024, graine=None):
         "model": "flux",
         "seed": int(graine) if graine is not None else secrets.randbelow(1_000_000),
     }
-    return (SERVICE + urllib.parse.quote(texte, safe="") + "?"
-            + urllib.parse.urlencode(params))
+    return SERVICE + urllib.parse.quote(texte, safe="") + "?" + urllib.parse.urlencode(params)
 
 
 def est_image(octets):
@@ -58,8 +57,7 @@ def est_image(octets):
     return ""
 
 
-def generer(description, largeur=1024, hauteur=1024, graine=None, stop=None,
-            delai=DELAI):
+def generer(description, largeur=1024, hauteur=1024, graine=None, stop=None, delai=DELAI):
     """Telecharge l'image decrite. Rend (octets, type_mime).
 
     `stop` (threading.Event) permet d'abandonner avant et apres le telechargement.
@@ -88,8 +86,7 @@ def enregistrer(octets, type_mime="", dossier=None):
     base = Path(dossier) if dossier else DOSSIER_DEFAUT
     base.mkdir(parents=True, exist_ok=True)
     extension = EXTENSIONS.get((type_mime or "").lower(), ".jpg")
-    nom = (f"sigma-{datetime.datetime.now():%Y%m%d-%H%M%S}-"
-           f"{secrets.token_hex(2)}{extension}")
+    nom = f"sigma-{datetime.datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(2)}{extension}"
     chemin = base / nom
     partiel = base / (nom + ".part")
     partiel.write_bytes(octets)

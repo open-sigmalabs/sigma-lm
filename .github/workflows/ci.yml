@@ -14,6 +14,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Lint (ruff + AST)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer ruff
+        run: python -m pip install --upgrade pip ruff==0.17.8
+
+      - name: Verifier le format (ruff format)
+        run: ruff format --check .
+
+      - name: Verifier le lint (ruff check)
+        run: ruff check .
+
+      - name: Verifier l'AST de chaque fichier Python
+        run: |
+          python - <<'PY'
+          import ast, pathlib, sys
+          fichiers = sorted(pathlib.Path('.').glob('*.py')) + [pathlib.Path('sigma.pyw')]
+          erreurs = []
+          for p in fichiers:
+              try:
+                  ast.parse(p.read_text(encoding='utf-8-sig'), filename=str(p))
+              except SyntaxError as exc:
+                  erreurs.append(f"{p}: {exc}")
+          print(f"{len(fichiers)} fichiers Python : AST OK")
+          if erreurs:
+              print("\n".join(erreurs))
+              sys.exit(1)
+          PY
+
   secrets:
     name: Scan des secrets (gitleaks)
     runs-on: ubuntu-latest
@@ -37,7 +76,7 @@ jobs:
   tests:
     name: Tests (Windows, Python 3.12)
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONIOENCODING: utf-8
@@ -64,4 +103,9 @@ jobs:
           for p in list(pathlib.Path('.').glob('*.py')) + [pathlib.Path('sigma.pyw')]]"
 
       - name: Lancer les tests
-        run: python -m unittest tests_assistant -v
+        run: >-
+          python -m unittest -v
+          tests_assistant
+          tests_architecture
+          tests_audit
+          tests_entreprise

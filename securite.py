@@ -1,4 +1,5 @@
 """Garde-fous : secret chiffre, journee Gemini, calculs demesures, blocs non fiables."""
+
 from __future__ import annotations
 
 import base64
@@ -26,7 +27,11 @@ def _dpapi(donnees: bytes, chiffrer: bool) -> bytes:
     tampon = ctypes.create_string_buffer(donnees, len(donnees))
     entree = Blob(len(donnees), ctypes.cast(tampon, ctypes.POINTER(ctypes.c_char)))
     sortie = Blob()
-    f = ctypes.windll.crypt32.CryptProtectData if chiffrer else ctypes.windll.crypt32.CryptUnprotectData
+    f = (
+        ctypes.windll.crypt32.CryptProtectData
+        if chiffrer
+        else ctypes.windll.crypt32.CryptUnprotectData
+    )
     if not f(ctypes.byref(entree), None, None, None, None, 1, ctypes.byref(sortie)):
         raise OSError("chiffrement Windows impossible")
     try:
@@ -70,35 +75,32 @@ def proteger(secret: str) -> str:
         cle = _mlkem().MLKEM1024PrivateKey.generate()
         secret_partage, chiffre_kem = cle.public_key().encapsulate()
         nonce = os.urandom(12)
-        donnees = AESGCM(_kdf(secret_partage)).encrypt(
-            nonce, secret.encode("utf-8"), chiffre_kem)
+        donnees = AESGCM(_kdf(secret_partage)).encrypt(nonce, secret.encode("utf-8"), chiffre_kem)
         enveloppe = {
             "v": 1,
             "alg": ALGORITHME_PQ,
             "kem": base64.b64encode(chiffre_kem).decode("ascii"),
             "nonce": base64.b64encode(nonce).decode("ascii"),
             "donnees": base64.b64encode(donnees).decode("ascii"),
-            "cle": base64.b64encode(
-                _dpapi(cle.private_bytes_raw(), True)).decode("ascii"),
+            "cle": base64.b64encode(_dpapi(cle.private_bytes_raw(), True)).decode("ascii"),
         }
-        return PREFIXE_PQ + base64.b64encode(
-            json.dumps(enveloppe).encode("utf-8")).decode("ascii")
+        return PREFIXE_PQ + base64.b64encode(json.dumps(enveloppe).encode("utf-8")).decode("ascii")
     except Exception:
         # post-quantique indisponible : on retombe sur le scellement DPAPI
-        return PREFIXE + base64.b64encode(
-            _dpapi(secret.encode("utf-8"), True)).decode("ascii")
+        return PREFIXE + base64.b64encode(_dpapi(secret.encode("utf-8"), True)).decode("ascii")
 
 
 def _reveler_pq(valeur: str) -> str:
     try:
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-        enveloppe = json.loads(base64.b64decode(valeur[len(PREFIXE_PQ):]))
+        enveloppe = json.loads(base64.b64decode(valeur[len(PREFIXE_PQ) :]))
         if enveloppe.get("alg") != ALGORITHME_PQ:
             return ""
         chiffre_kem = base64.b64decode(enveloppe["kem"])
         cle = _mlkem().MLKEM1024PrivateKey.from_seed_bytes(
-            _dpapi(base64.b64decode(enveloppe["cle"]), False))
+            _dpapi(base64.b64decode(enveloppe["cle"]), False)
+        )
         secret_partage = cle.decapsulate(chiffre_kem)
         clair = AESGCM(_kdf(secret_partage)).decrypt(
             base64.b64decode(enveloppe["nonce"]),
@@ -116,7 +118,7 @@ def reveler(valeur: str) -> str:
     if not valeur.startswith(PREFIXE):
         return valeur  # ancienne cle en clair
     try:
-        return _dpapi(base64.b64decode(valeur[len(PREFIXE):]), False).decode("utf-8")
+        return _dpapi(base64.b64decode(valeur[len(PREFIXE) :]), False).decode("utf-8")
     except (OSError, ValueError, AttributeError):
         return ""
 
@@ -133,7 +135,9 @@ def jour_pacifique(instant: float) -> str:
 
     def dimanche(mois: int, rang: int) -> datetime.datetime:
         premier = datetime.datetime(hiver.year, mois, 1)
-        return premier + datetime.timedelta(days=(6 - premier.weekday()) % 7 + 7 * (rang - 1), hours=2)
+        return premier + datetime.timedelta(
+            days=(6 - premier.weekday()) % 7 + 7 * (rang - 1), hours=2
+        )
 
     ete = dimanche(3, 2) <= hiver < dimanche(11, 1)
     return (utc - datetime.timedelta(hours=7 if ete else 8)).strftime("%Y-%m-%d")
@@ -146,8 +150,11 @@ def calcul_demesure(question: str) -> bool:
         return True
     if any(int(n) > 10_000 for n in re.findall(r"\^\(?(\d{1,12})", q)):
         return True
-    factorielles = (re.findall(r"factorial\((\d+)(?:\^(\d+))?", q) + re.findall(r"(\d+)(?:\^(\d+))?!", q)
-                    + re.findall(r"(?i)factoriellede(\d+)(?:\^(\d+))?", q))
+    factorielles = (
+        re.findall(r"factorial\((\d+)(?:\^(\d+))?", q)
+        + re.findall(r"(\d+)(?:\^(\d+))?!", q)
+        + re.findall(r"(?i)factoriellede(\d+)(?:\^(\d+))?", q)
+    )
     return any(int(a) ** min(int(b or 1), 10) > 5_000 for a, b in factorielles)
 
 

@@ -1,4 +1,5 @@
 """Lecture du flux, arret, finalisation et actions sur la reponse."""
+
 import colab_sigma
 import etapes
 import langue
@@ -108,10 +109,11 @@ class Reponses:
         if self.busy or not self.demande:
             return
         # on oublie l'echange precedent avant de reposer la question
-        if (len(self.historique) >= 2
-                and self.historique[-2]["content"] == re.sub(
-                    r"(?i)^/(web|local) ", "", self.demande[1])
-                and self.historique[-1]["content"] == self.recu.strip()):
+        if (
+            len(self.historique) >= 2
+            and self.historique[-2]["content"] == re.sub(r"(?i)^/(web|local) ", "", self.demande[1])
+            and self.historique[-1]["content"] == self.recu.strip()
+        ):
             del self.historique[-2:]
         if self._tour_document:  # le contenu brut n'est pas garde : on rejoue avec le meme fichier
             document, question, local = self._tour_document
@@ -129,8 +131,12 @@ class Reponses:
             self.recu = ""
             self.sources = []
             self.afficher(
-                langue.t("Écris ta question dans la barre, puis choisis « Rechercher sur le web » (clic droit)."),
-                DOUX, statut="Recherche web")
+                langue.t(
+                    "Écris ta question dans la barre, puis choisis « Rechercher sur le web » (clic droit)."
+                ),
+                DOUX,
+                statut="Recherche web",
+            )
             return
         self.question = question
         self.coupe = False
@@ -149,9 +155,13 @@ class Reponses:
             self.recu = ""
             self.sources = []
             self.afficher(
-                langue.t("Écris une description de l'image dans la barre, puis choisis "
-                         "« Créer une image » (clic droit)."),
-                DOUX, statut="Créer une image")
+                langue.t(
+                    "Écris une description de l'image dans la barre, puis choisis "
+                    "« Créer une image » (clic droit)."
+                ),
+                DOUX,
+                statut="Créer une image",
+            )
             return
         self.question = description
         self.coupe = False
@@ -165,8 +175,7 @@ class Reponses:
         self.statut = langue.t(statut)
         texte = langue.t_message(texte)
         self.reponse.regler_largeur(LARGEUR - 54)
-        self.reponse.rendre(
-            texte, couleur, self.sources if self.recu else ())
+        self.reponse.rendre(texte, couleur, self.sources if self.recu else ())
         h = self.reponse.hauteur() + 90
         self.ouvert = True
         self.h_reponse = max(H_MIN, min(H_MAX, h))
@@ -206,8 +215,8 @@ class Reponses:
             self.fini(erreur=fin[1])
         elif nouveau:
             self.afficher(
-                securite.neutraliser_blocs(self.recu),
-                statut="Échap pour arrêter", suivre=True)
+                securite.neutraliser_blocs(self.recu), statut="Échap pour arrêter", suivre=True
+            )
 
     def arreter(self):
         if self._image_en_cours:
@@ -250,21 +259,34 @@ class Reponses:
         # est possible, le filtre de donnees sensibles prepare l'apercu puis demande
         # l'accord de l'utilisateur (bouton Accepter / Refuser).
         if erreur is not None and isinstance(erreur, colab_sigma.ColabErreur):
-            propose = (not self._colab_consentement_propose and self.demande
-                       and self.demande[2] and self._locaux and not self._image_utilisee
-                       and self.cle_nim() and self.mode_en_ligne != "jamais"
-                       and not self.en_ligne_interdit())
-            msg = ("**Session Colab indisponible.**\n\n" + str(erreur)
-                   + "\n\nTa demande n'a pas été envoyée à NVIDIA.")
+            propose = (
+                not self._colab_consentement_propose
+                and self.demande
+                and self.demande[2]
+                and self._locaux
+                and not self._image_utilisee
+                and self.cle_nim()
+                and self.mode_en_ligne != "jamais"
+                and not self.en_ligne_interdit()
+            )
+            msg = (
+                "**Session Colab indisponible.**\n\n"
+                + str(erreur)
+                + "\n\nTa demande n'a pas été envoyée à NVIDIA."
+            )
             if propose:
                 self._colab_consentement_propose = True
-                msg += ("\n\nLe filtre de données sensibles prépare un envoi en ligne "
-                        "pseudonymisé : vérifie l'aperçu ci-dessous et donne ton accord.")
+                msg += (
+                    "\n\nLe filtre de données sensibles prépare un envoi en ligne "
+                    "pseudonymisé : vérifie l'aperçu ci-dessous et donne ton accord."
+                )
                 QTimer.singleShot(0, self._proposer_consentement_colab)
             else:
                 self._colab_consentement_propose = False
-                msg += ("\n\nRelance la session Colab (menu « Modèle Colab (gratuit)… »), "
-                        "puis renvoie ta demande.")
+                msg += (
+                    "\n\nRelance la session Colab (menu « Modèle Colab (gratuit)… »), "
+                    "puis renvoie ta demande."
+                )
             if rep:
                 msg = rep + "\n\n" + msg
             self.afficher(msg, ROUGE, statut="Colab arrêté")
@@ -273,16 +295,22 @@ class Reponses:
         # NVIDIA en echec (cle refusee, reseau) : on ne laisse pas l'utilisateur sans reponse
         if erreur is not None and self._cloud_utilise and self.demande:
             texte = str(erreur)
-            if re.search(r"API key not valid|API_KEY_INVALID|401|403|PERMISSION_DENIED|"
-                         r"UNAUTHENTICATED|Autorisation NVIDIA", texte):
+            if re.search(
+                r"API key not valid|API_KEY_INVALID|401|403|PERMISSION_DENIED|"
+                r"UNAUTHENTICATED|Autorisation NVIDIA",
+                texte,
+            ):
                 self._cle_nim_invalide = True
-            if (not self._reessai_local and (self._locaux or self._messages)
-                    and not self._image_utilisee):
+            if (
+                not self._reessai_local
+                and (self._locaux or self._messages)
+                and not self._image_utilisee
+            ):
                 self._reessai_local = True
                 self._note_routage = "NVIDIA indisponible · reprise en local"
                 self._demarrer_execution(
-                    self._locaux or self._messages, self.demande[1], False,
-                    utiliser_cloud=False)
+                    self._locaux or self._messages, self.demande[1], False, utiliser_cloud=False
+                )
                 return
 
         if erreur is not None:
@@ -295,18 +323,29 @@ class Reponses:
         else:
             if not self._image_utilisee:  # un tour avec image ne sert pas de fil
                 self.historique += [
-                    {"role": "user", "prive": self._prive,
-                     "content": re.sub(r"(?i)^/(web|local) ", "", self.demande[1])},
+                    {
+                        "role": "user",
+                        "prive": self._prive,
+                        "content": re.sub(r"(?i)^/(web|local) ", "", self.demande[1]),
+                    },
                     {"role": "assistant", "prive": self._prive, "content": rep},
                 ]
-            del self.historique[:-2 * MEMOIRE_LOCALE]
-            if (self.demande and self.demande[2] and not arrete and not self.coupe
-                    and not self._image_utilisee
-                    and self._outil != "devise"  # un taux perime ne sert pas de memoire
-                    and len(rep) >= 60 and len(self.demande[1]) >= 6):
+            del self.historique[: -2 * MEMOIRE_LOCALE]
+            if (
+                self.demande
+                and self.demande[2]
+                and not arrete
+                and not self.coupe
+                and not self._image_utilisee
+                and self._outil != "devise"  # un taux perime ne sert pas de memoire
+                and len(rep) >= 60
+                and len(self.demande[1]) >= 6
+            ):
                 memoire_obsidian.enregistrer(
-                    re.sub(r"(?i)^/(web|local)\s+", "", self.demande[1]), rep,
-                    source="prive" if self._prive or self._donnees_perso else "")
+                    re.sub(r"(?i)^/(web|local)\s+", "", self.demande[1]),
+                    rep,
+                    source="prive" if self._prive or self._donnees_perso else "",
+                )
             try:
                 self.minuteur_memoire.start()
             except Exception:
@@ -334,7 +373,11 @@ class Reponses:
                     affichage = affichage + "\n\n" + verificateur.pied_non_verifie()
 
             if self._skill_utilisee:
-                statut = f"{statut} · skill {self._skill_utilisee}" if statut else f"Skill {self._skill_utilisee}"
+                statut = (
+                    f"{statut} · skill {self._skill_utilisee}"
+                    if statut
+                    else f"Skill {self._skill_utilisee}"
+                )
             if self.coupe:
                 statut = "Texte tronqué"
             if self.hors_ligne:

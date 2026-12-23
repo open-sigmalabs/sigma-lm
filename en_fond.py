@@ -1,4 +1,5 @@
 """Appels lents (reseau) hors du fil de la fenetre."""
+
 from __future__ import annotations
 
 import threading

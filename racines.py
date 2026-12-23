@@ -3,6 +3,7 @@
 Bibliotheque standard uniquement : sert aussi bien au rendu Markdown (Qt) qu'aux
 modules de maths, qui tournent dans un sous-processus sans Qt.
 """
+
 from __future__ import annotations
 
 import re
@@ -35,6 +36,8 @@ _PUISSANCE_FRACTION = re.compile(r"(?<![\w.)])(\d+|[A-Za-z]\w*)\^\(1/(\d+)\)")
 
 def vers_texte(texte: str) -> str:
     """Remplace `2^(1/4)` par `⁴√2` dans un texte (exposants 1/n avec n >= 2)."""
+
     def remplacer(m):
         return racine_texte(m.group(2), m.group(1)) if int(m.group(2)) >= 2 else m.group(0)
+
     return _PUISSANCE_FRACTION.sub(remplacer, texte)

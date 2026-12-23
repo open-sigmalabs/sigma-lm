@@ -1,4 +1,5 @@
 """Derivees, integrales, limites, suites et etude de fonction."""
+
 from __future__ import annotations
 
 import math
@@ -41,8 +42,13 @@ def _methode_derivee(f: sp.Expr, df: sp.Expr, var: sp.Symbol) -> tuple[str, str]
             f"La fonction est linéaire, de pente constante ${_tex(coeff)}$ :",
             f"\\frac{{d}}{{d{v}}}({avant}{v}) = {_tex(coeff)}",
         )
-    if (reste.is_Pow and reste.base == var and reste.exp.is_number
-            and reste.exp.is_integer and reste.exp.is_positive):
+    if (
+        reste.is_Pow
+        and reste.base == var
+        and reste.exp.is_number
+        and reste.exp.is_integer
+        and reste.exp.is_positive
+    ):
         n = int(reste.exp)
         avant = "" if coeff == 1 else _tex(coeff) + " "
         methode = (
@@ -58,10 +64,7 @@ def _methode_derivee(f: sp.Expr, df: sp.Expr, var: sp.Symbol) -> tuple[str, str]
                 f" = {_tex(df)}"
             )
         else:
-            calcul = (
-                f"\\frac{{d}}{{d{v}}}({v}^{{{n}}}) = {n}\\,{v}^{{{n}-1}}"
-                f" = {_tex(df)}"
-            )
+            calcul = f"\\frac{{d}}{{d{v}}}({v}^{{{n}}}) = {n}\\,{v}^{{{n}-1}} = {_tex(df)}"
         return methode, calcul
 
     fonctions = {str(a.func) for a in sp.preorder_traversal(f)}
@@ -145,18 +148,26 @@ def _calculer_derivee(question: str) -> str | None:
         y0 = sp.simplify(f.subs(var, sp.nsimplify(x0)))
         pente = sp.simplify(df.subs(var, sp.nsimplify(x0)))
         tangente = sp.simplify(pente * (var - sp.nsimplify(x0)) + y0)
-        lignes.extend([
-            "",
-            f"**Tangente au point $x_0 = {_fmt_num(x0)}$**",
-            "",
-            f"Le point de contact a pour ordonnée $f(x_0)$ = {_math(y0)} et la pente "
-            f"vaut $f'(x_0)$ = {_math(pente)}, d'où l'équation de la tangente :",
-            "",
-            _aff(f"y = {_tex(tangente)}"),
-        ])
+        lignes.extend(
+            [
+                "",
+                f"**Tangente au point $x_0 = {_fmt_num(x0)}$**",
+                "",
+                f"Le point de contact a pour ordonnée $f(x_0)$ = {_math(y0)} et la pente "
+                f"vaut $f'(x_0)$ = {_math(pente)}, d'où l'équation de la tangente :",
+                "",
+                _aff(f"y = {_tex(tangente)}"),
+            ]
+        )
         courbes.append(("Tangente", tangente, "#0f9d58", False))
         try:
-            pts.append({"x": float(x0), "y": float(sp.N(y0)), "label": f"({_fmt_num(x0, 2)}; {_fmt_num(float(sp.N(y0)), 2)})"})
+            pts.append(
+                {
+                    "x": float(x0),
+                    "y": float(sp.N(y0)),
+                    "label": f"({_fmt_num(x0, 2)}; {_fmt_num(float(sp.N(y0)), 2)})",
+                }
+            )
         except Exception:
             pass
         xmin, xmax = x0 - 5.0, x0 + 5.0
@@ -253,14 +264,16 @@ def _calculer_integrale(question: str) -> str | None:
             "les fonctions élémentaires."
         )
     else:
-        lignes.extend([
-            f"Une primitive de ${_tex(f)}$ par rapport à ${v}$ est **${_tex(prim)}$**, "
-            "à une constante près.",
-            "",
-            _methode_integrale(f, var),
-            "",
-            _aff(f"\\int {_tex(f)}\\,d{v} = {_tex(prim)} + C"),
-        ])
+        lignes.extend(
+            [
+                f"Une primitive de ${_tex(f)}$ par rapport à ${v}$ est **${_tex(prim)}$**, "
+                "à une constante près.",
+                "",
+                _methode_integrale(f, var),
+                "",
+                _aff(f"\\int {_tex(f)}\\,d{v} = {_tex(prim)} + C"),
+            ]
+        )
 
     if a_expr is not None and b_expr is not None:
         val_exacte = sp.integrate(f, (var, a_expr, b_expr))
@@ -273,29 +286,37 @@ def _calculer_integrale(question: str) -> str | None:
             # Fallback numerique
             f_num = sp.lambdify(var, f, modules=["numpy"])
             xs_num = np.linspace(a_num, b_num, 400)
-            val_num = float(np.trapezoid(f_num(xs_num), xs_num)) if hasattr(np, "trapezoid") else float(np.trapz(f_num(xs_num), xs_num))
-            lignes.extend([
-                "",
-                f"Sur $[{_tex(a_expr)} ; {_tex(b_expr)}]$, le calcul numérique donne :",
-                "",
-                _aff(
-                    f"\\int_{{{_tex(a_expr)}}}^{{{_tex(b_expr)}}} {_tex(f)}\\,d{v} \\approx {_fmt_num(val_num, 5)}"
-                ),
-            ])
+            val_num = (
+                float(np.trapezoid(f_num(xs_num), xs_num))
+                if hasattr(np, "trapezoid")
+                else float(np.trapz(f_num(xs_num), xs_num))
+            )
+            lignes.extend(
+                [
+                    "",
+                    f"Sur $[{_tex(a_expr)} ; {_tex(b_expr)}]$, le calcul numérique donne :",
+                    "",
+                    _aff(
+                        f"\\int_{{{_tex(a_expr)}}}^{{{_tex(b_expr)}}} {_tex(f)}\\,d{v} \\approx {_fmt_num(val_num, 5)}"
+                    ),
+                ]
+            )
         else:
             prim_b = sp.simplify(prim.subs(var, b_expr))
             prim_a = sp.simplify(prim.subs(var, a_expr))
-            lignes.extend([
-                "",
-                f"Sur $[{_tex(a_expr)} ; {_tex(b_expr)}]$, on applique le théorème fondamental "
-                "en remplaçant dans la primitive :",
-                "",
-                _aff(
-                    f"\\int_{{{_tex(a_expr)}}}^{{{_tex(b_expr)}}} {_tex(f)}\\,d{v} = "
-                    f"\\left[ {_tex(prim)} \\right]_{{{_tex(a_expr)}}}^{{{_tex(b_expr)}}} = "
-                    f"{_tex(prim_b)} - {_tex(prim_a)} = {_tex(val_exacte)}"
-                ),
-            ])
+            lignes.extend(
+                [
+                    "",
+                    f"Sur $[{_tex(a_expr)} ; {_tex(b_expr)}]$, on applique le théorème fondamental "
+                    "en remplaçant dans la primitive :",
+                    "",
+                    _aff(
+                        f"\\int_{{{_tex(a_expr)}}}^{{{_tex(b_expr)}}} {_tex(f)}\\,d{v} = "
+                        f"\\left[ {_tex(prim)} \\right]_{{{_tex(a_expr)}}}^{{{_tex(b_expr)}}} = "
+                        f"{_tex(prim_b)} - {_tex(prim_a)} = {_tex(val_exacte)}"
+                    ),
+                ]
+            )
         lo, hi = min(a_num, b_num), max(a_num, b_num)
         marge = max(2.0, (hi - lo) * 0.6)
         spec = _spec_courbes(
@@ -361,46 +382,54 @@ def _calculer_limite(question: str) -> str | None:
     if direction:
         res = sp.limit(f, var, cible, dir=direction)
         cote = "à gauche" if direction == "-" else "à droite"
-        lignes.extend([
-            f"La limite {cote} de ${_tex(f)}$ quand ${v} \\to {_tex(cible)}$ est **{_math(res)}**.",
-            "",
-            "On étudie le comportement de la fonction au voisinage de cette valeur :",
-            "",
-            _aff(f"{v} \\to {_tex(cible)} \\Rightarrow {_tex(f)} \\to {_tex(res)}"),
-        ])
+        lignes.extend(
+            [
+                f"La limite {cote} de ${_tex(f)}$ quand ${v} \\to {_tex(cible)}$ est **{_math(res)}**.",
+                "",
+                "On étudie le comportement de la fonction au voisinage de cette valeur :",
+                "",
+                _aff(f"{v} \\to {_tex(cible)} \\Rightarrow {_tex(f)} \\to {_tex(res)}"),
+            ]
+        )
         limite_val = res
     else:
         try:
             g = sp.limit(f, var, cible, dir="-")
             d = sp.limit(f, var, cible, dir="+")
             if g == d:
-                lignes.extend([
-                    f"La limite de ${_tex(f)}$ quand ${v} \\to {_tex(cible)}$ est **{_math(d)}**.",
-                    "",
-                    "On remplace, puis on lève l'indétermination éventuelle en simplifiant l'expression :",
-                    "",
-                    _aff(f"{v} \\to {_tex(cible)} \\Rightarrow {_tex(f)} \\to {_tex(d)}"),
-                ])
+                lignes.extend(
+                    [
+                        f"La limite de ${_tex(f)}$ quand ${v} \\to {_tex(cible)}$ est **{_math(d)}**.",
+                        "",
+                        "On remplace, puis on lève l'indétermination éventuelle en simplifiant l'expression :",
+                        "",
+                        _aff(f"{v} \\to {_tex(cible)} \\Rightarrow {_tex(f)} \\to {_tex(d)}"),
+                    ]
+                )
                 limite_val = d
             else:
-                lignes.extend([
-                    f"La fonction ${_tex(f)}$ n'a pas de limite en ${_tex(cible)}$ : "
-                    "les limites à gauche et à droite sont différentes.",
-                    "",
-                    f"À gauche, quand ${v}$ tend vers ${_tex(cible)}$ par valeurs inférieures, "
-                    f"on obtient **{_math(g)}**.",
-                    "",
-                    f"À droite, quand ${v}$ tend vers ${_tex(cible)}$ par valeurs supérieures, "
-                    f"on obtient **{_math(d)}**.",
-                ])
+                lignes.extend(
+                    [
+                        f"La fonction ${_tex(f)}$ n'a pas de limite en ${_tex(cible)}$ : "
+                        "les limites à gauche et à droite sont différentes.",
+                        "",
+                        f"À gauche, quand ${v}$ tend vers ${_tex(cible)}$ par valeurs inférieures, "
+                        f"on obtient **{_math(g)}**.",
+                        "",
+                        f"À droite, quand ${v}$ tend vers ${_tex(cible)}$ par valeurs supérieures, "
+                        f"on obtient **{_math(d)}**.",
+                    ]
+                )
                 limite_val = None
         except Exception:
             res = sp.limit(f, var, cible)
-            lignes.extend([
-                f"La limite de ${_tex(f)}$ quand ${v} \\to {_tex(cible)}$ est **{_math(res)}**.",
-                "",
-                _aff(f"{v} \\to {_tex(cible)} \\Rightarrow {_tex(f)} \\to {_tex(res)}"),
-            ])
+            lignes.extend(
+                [
+                    f"La limite de ${_tex(f)}$ quand ${v} \\to {_tex(cible)}$ est **{_math(res)}**.",
+                    "",
+                    _aff(f"{v} \\to {_tex(cible)} \\Rightarrow {_tex(f)} \\to {_tex(res)}"),
+                ]
+            )
             limite_val = res
 
     if cible == sp.oo:
@@ -503,8 +532,7 @@ def _etudier_suite(question: str) -> str | None:
                 raison = None
 
         phrase = (
-            f"La suite définie par $u_0 = {_fmt_num(u0)}$ et $u_{{n+1}} = {g_txt}$ "
-            f"est **{sens}**"
+            f"La suite définie par $u_0 = {_fmt_num(u0)}$ et $u_{{n+1}} = {g_txt}$ est **{sens}**"
         )
         if limite is not None and raison is not None and abs(complex(sp.N(raison))) < 1:
             phrase += f" et converge vers **${_tex(limite)}$**."
@@ -589,7 +617,14 @@ def _etudier_suite(question: str) -> str | None:
     else:
         phrase += "."
 
-    lignes = [phrase, "", "On calcule les premiers termes :", "", "| $n$ | $u_n$ |", "| :---: | :---: |"]
+    lignes = [
+        phrase,
+        "",
+        "On calcule les premiers termes :",
+        "",
+        "| $n$ | $u_n$ |",
+        "| :---: | :---: |",
+    ]
     for i, v in valeurs[:10]:
         lignes.append(f"| {i} | {_fmt_num(v, 5)} |")
 
@@ -615,7 +650,9 @@ def _etudier_fonction(question: str) -> str | None:
     q = question.strip().rstrip(" ?.")
     q_s = _sans_accents(q)
     est_etude = bool(re.search(r"\b(etude|etudie[rz]?|variations?|tableau de variations?)\b", q_s))
-    est_trace = bool(re.search(r"\b(trace[rz]?|dessine[rz]?|affiche[rz]?|graphe|graphique|courbe)\b", q_s))
+    est_trace = bool(
+        re.search(r"\b(trace[rz]?|dessine[rz]?|affiche[rz]?|graphe|graphique|courbe)\b", q_s)
+    )
     est_fx = bool(re.match(r"(?i)^[fgh]\s*\(\s*[xt]\s*\)\s*=", q))
     if not (est_etude or est_trace or est_fx):
         return None
@@ -692,7 +729,13 @@ def _etudier_fonction(question: str) -> str | None:
                 yc = complex(sp.N(f.subs(var, vc.real), 10))
                 if abs(yc.imag) < 1e-9 and math.isfinite(yc.real):
                     pts_crit.append((float(vc.real), float(yc.real)))
-                    pts.append({"x": float(vc.real), "y": float(vc.real), "label": f"Ext({_fmt_num(vc.real, 2)})"})
+                    pts.append(
+                        {
+                            "x": float(vc.real),
+                            "y": float(vc.real),
+                            "label": f"Ext({_fmt_num(vc.real, 2)})",
+                        }
+                    )
     except Exception:
         pass
 
@@ -776,10 +819,16 @@ def _etudier_fonction(question: str) -> str | None:
     if y0 is not None:
         details.append(f"Ordonnée à l'origine : $f(0) = {_tex(y0)}$.")
     if reelles:
-        details.append(            "Racines : " + " ; ".join(f"${var} = {_fmt_num(r, 3)}$" for r in sorted(reelles)[:6]) + ".")
+        details.append(
+            "Racines : "
+            + " ; ".join(f"${var} = {_fmt_num(r, 3)}$" for r in sorted(reelles)[:6])
+            + "."
+        )
     if l_moins is not None and l_plus is not None:
-        details.append(            f"Limites : $f \\to {_tex_vers(l_moins)}$ en $-\\infty$ et "
-            f"$f \\to {_tex_vers(l_plus)}$ en $+\\infty$.")
+        details.append(
+            f"Limites : $f \\to {_tex_vers(l_moins)}$ en $-\\infty$ et "
+            f"$f \\to {_tex_vers(l_plus)}$ en $+\\infty$."
+        )
     if details:
         lignes.extend(["", " ".join(details)])
 

@@ -1,4 +1,5 @@
 """Accueil au premier lancement."""
+
 import filtre_pii
 import filtre_sensible
 import installer_filtre
@@ -121,16 +122,22 @@ class DialogueAccueil(_DialogueCarte):
         page.addLayout(ligne_langue)
         intro = QLabel(
             "Comment Sigma doit-il répondre ? Tu pourras changer ce choix dans "
-            "le menu → Modèle en ligne.")
+            "le menu → Modèle en ligne."
+        )
         intro.setWordWrap(True)
         page.addWidget(intro)
         self.choix_auto = self._bouton_choix(
-            "Colab gratuit (Gemma 4 26B) et NVIDIA NIM automatiquement (recommandé)")
+            "Colab gratuit (Gemma 4 26B) et NVIDIA NIM automatiquement (recommandé)"
+        )
         self.choix_demander = self._bouton_choix("Utiliser un modèle en ligne après mon accord")
         self.choix_local = self._bouton_choix(
-            "Mode hors-ligne (installe le secours local ~850 Mo si besoin)")
-        self._modes = {self.choix_local: "jamais", self.choix_demander: "demander",
-                       self.choix_auto: "auto"}
+            "Mode hors-ligne (installe le secours local ~850 Mo si besoin)"
+        )
+        self._modes = {
+            self.choix_local: "jamais",
+            self.choix_demander: "demander",
+            self.choix_auto: "auto",
+        }
         self._groupe_modes = QButtonGroup(self)
         self._groupe_modes.setExclusive(True)
         mode = str(self.fen.reglages.value("en_ligne", "auto"))
@@ -141,12 +148,13 @@ class DialogueAccueil(_DialogueCarte):
             bouton.setChecked(valeur == mode)
             page.addWidget(bouton)
         lien_colab = self._bouton("Configurer Colab gratuit (Gemma 4 26B)…", "secondaire")
-        lien_colab.clicked.connect(
-            lambda: getattr(self.fen, "ouvrir_colab", lambda: None)())
+        lien_colab.clicked.connect(lambda: getattr(self.fen, "ouvrir_colab", lambda: None)())
         page.addWidget(lien_colab, alignment=Qt.AlignLeft)
-        aide = QLabel("La base fonctionne tout de suite avec Colab gratuit et NVIDIA NIM, "
-                      "sans modèle local. Le filtre de données personnelles regex est actif "
-                      "(zéro Mo). En mode hors-ligne, le secours local est téléchargé.")
+        aide = QLabel(
+            "La base fonctionne tout de suite avec Colab gratuit et NVIDIA NIM, "
+            "sans modèle local. Le filtre de données personnelles regex est actif "
+            "(zéro Mo). En mode hors-ligne, le secours local est téléchargé."
+        )
         aide.setWordWrap(True)
         page.addWidget(aide)
         page.addStretch(1)
@@ -160,7 +168,8 @@ class DialogueAccueil(_DialogueCarte):
             "gratuit (Gemma 4 26B) et NVIDIA NIM fonctionnent tout de suite. Choisis un "
             "modèle pour le hors-ligne puis clique sur Installer le secours local : "
             "Sigma télécharge llama.cpp et le modèle, et vérifie les fichiers. Tu peux "
-            "ignorer cette étape.")
+            "ignorer cette étape."
+        )
         intro.setWordWrap(True)
         page.addWidget(intro)
         choisi = modeles_locaux.lire_choix()
@@ -198,12 +207,12 @@ class DialogueAccueil(_DialogueCarte):
         page.addWidget(self.btn_telecharger, alignment=Qt.AlignLeft)
         note_colab = QLabel(
             "Autre choix : Gemma 4 26B A4B sur une session Colab gratuite, sans "
-            "téléchargement sur ce PC (il faut Internet et un compte Google).")
+            "téléchargement sur ce PC (il faut Internet et un compte Google)."
+        )
         note_colab.setWordWrap(True)
         page.addWidget(note_colab)
         self.btn_colab = self._bouton("Utiliser Colab (gratuit)…", "secondaire")
-        self.btn_colab.clicked.connect(
-            lambda: getattr(self.fen, "ouvrir_colab", lambda: None)())
+        self.btn_colab.clicked.connect(lambda: getattr(self.fen, "ouvrir_colab", lambda: None)())
         page.addWidget(self.btn_colab, alignment=Qt.AlignLeft)
         page.addStretch(1)
         self._maj_modele()
@@ -244,7 +253,8 @@ class DialogueAccueil(_DialogueCarte):
         else:
             self.label_modele.setText(
                 f"{modele.nom} n'est pas encore téléchargé ({modele.taille}). "
-                "Clique sur Télécharger : le fichier sera vérifié avant d'être utilisé.")
+                "Clique sur Télécharger : le fichier sera vérifié avant d'être utilisé."
+            )
             self.btn_telecharger.setEnabled(not en_cours)
         if en_cours:
             self.btn_telecharger.setEnabled(False)
@@ -270,7 +280,8 @@ class DialogueAccueil(_DialogueCarte):
         self.barre_modele.setRange(0, 100)
         self.barre_modele.setValue(0)
         self.barre_modele.setLegende(
-            langue.t("Téléchargement de ") + modele.nom + langue.t(" en cours…"))
+            langue.t("Téléchargement de ") + modele.nom + langue.t(" en cours…")
+        )
         self.barre_modele.setActif(True)
         self.barre_modele.show()
         self.label_modele.setText(f"Téléchargement de {modele.nom} en cours…")
@@ -283,8 +294,8 @@ class DialogueAccueil(_DialogueCarte):
         def travail():
             try:
                 ok = packs.installer_hors_ligne(
-                    progres=progres, arret=arret, journal=lambda _m: None,
-                    modele_cle=modele.cle)
+                    progres=progres, arret=arret, journal=lambda _m: None, modele_cle=modele.cle
+                )
                 etat["ok"] = bool(ok)
                 if not ok:
                     etat["erreur"] = "Installation incomplète."
@@ -310,7 +321,8 @@ class DialogueAccueil(_DialogueCarte):
             self.barre_modele.setValue(max(0, min(100, pourcentage)))
             self.label_modele.setText(
                 f"Téléchargement en cours : {pourcentage} % "
-                f"({etat['recu'] / (1024 ** 2):.0f} Mo reçus)…")
+                f"({etat['recu'] / (1024**2):.0f} Mo reçus)…"
+            )
         else:
             self.label_modele.setText("Téléchargement en cours : réception des données…")
         if not etat["fini"]:
@@ -323,10 +335,10 @@ class DialogueAccueil(_DialogueCarte):
         if etat["ok"]:
             self.barre_modele.setValue(100)
             self.barre_modele.setTermine(True)
-            self.barre_modele.setLegende(langue.t(
-                "Téléchargement terminé : le modèle est vérifié et prêt."))
-            self.label_modele.setText(
-                "Téléchargement terminé : le modèle est vérifié et prêt.")
+            self.barre_modele.setLegende(
+                langue.t("Téléchargement terminé : le modèle est vérifié et prêt.")
+            )
+            self.label_modele.setText("Téléchargement terminé : le modèle est vérifié et prêt.")
             self.btn_telecharger.setEnabled(False)
             threading.Thread(target=serveur_local.demarrer_en_fond, daemon=True).start()
             modele = self.modele_selectionne()
@@ -341,8 +353,7 @@ class DialogueAccueil(_DialogueCarte):
         else:
             self.barre_modele.setErreur(True)
             self.barre_modele.setLegende(langue.t("Échec du téléchargement : ") + etat["erreur"])
-            self.label_modele.setText(
-                f"Échec du téléchargement : {etat['erreur']}")
+            self.label_modele.setText(f"Échec du téléchargement : {etat['erreur']}")
             self.btn_telecharger.setEnabled(True)
         langue.traduire_interface(self)
 
@@ -351,18 +362,23 @@ class DialogueAccueil(_DialogueCarte):
         page.setSpacing(8)
         intro = QLabel(
             "Clé API NVIDIA (facultatif). Sans clé, Sigma reste en local. "
-            "La clé est chiffrée sur cet ordinateur et n'est jamais affichée ici.")
+            "La clé est chiffrée sur cet ordinateur et n'est jamais affichée ici."
+        )
         intro.setWordWrap(True)
         page.addWidget(intro)
         self.champ_cle = QLineEdit()
         self.champ_cle.setEchoMode(QLineEdit.PasswordEchoOnEdit)
         actuelle = securite.reveler(str(self.fen.reglages.value("nim_api_key", "") or ""))
         self.champ_cle.setPlaceholderText(
-            "Clé déjà enregistrée — laisse vide pour la garder" if actuelle
-            else "Colle ta clé API NVIDIA (facultatif)")
+            "Clé déjà enregistrée — laisse vide pour la garder"
+            if actuelle
+            else "Colle ta clé API NVIDIA (facultatif)"
+        )
         page.addWidget(self.champ_cle)
-        note = QLabel("Clé gratuite sur build.nvidia.com. Elle sert seulement "
-                      "aux modèles en ligne et à la vision.")
+        note = QLabel(
+            "Clé gratuite sur build.nvidia.com. Elle sert seulement "
+            "aux modèles en ligne et à la vision."
+        )
         note.setWordWrap(True)
         page.addWidget(note)
         page.addStretch(1)
@@ -376,13 +392,16 @@ class DialogueAccueil(_DialogueCarte):
             "IBAN et adresses : elle est active tout de suite et ne prend aucun espace "
             "disque. Le pack Confidentialité renforcée (~107 Mo) est facultatif : "
             "installe-le seulement si tu veux, dans Réglages → Confidentialité "
-            "(réglages avancés). Tout reste sur ta machine.")
+            "(réglages avancés). Tout reste sur ta machine."
+        )
         intro.setWordWrap(True)
         page.addWidget(intro)
         self.case_filtre = self._bouton_choix(
-            "Utiliser le pack renforcé s'il est installé (noms, adresses, numéros)")
+            "Utiliser le pack renforcé s'il est installé (noms, adresses, numéros)"
+        )
         self.case_filtre.setChecked(
-            str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
+            str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1")
+        )
         page.addWidget(self.case_filtre)
         page.addStretch(1)
         return page
@@ -399,7 +418,8 @@ class DialogueAccueil(_DialogueCarte):
         else:
             self.label_pii.setText(
                 "Le modèle local n'est pas installé : la regex reste active. "
-                "Tu peux l'installer maintenant (petit modèle PII, environ 107 Mo).")
+                "Tu peux l'installer maintenant (petit modèle PII, environ 107 Mo)."
+            )
             self.btn_pii.setEnabled(self._dl is None)
             self.btn_pii.show()
         langue.traduire_interface(self)
@@ -427,13 +447,16 @@ class DialogueAccueil(_DialogueCarte):
         def travail():
             messages = []
             try:
-                ok = installer_filtre.installer(progres=progres, arret=arret, journal=messages.append)
+                ok = installer_filtre.installer(
+                    progres=progres, arret=arret, journal=messages.append
+                )
                 if ok:
                     etat["ok"] = True
                 else:
                     etat["erreur"] = next(
                         (m for m in reversed(messages) if "ERREUR" in m),
-                        "Téléchargement impossible.")
+                        "Téléchargement impossible.",
+                    )
             except Exception as exc:
                 etat["erreur"] = str(exc) or "Téléchargement impossible."
             finally:
@@ -449,7 +472,8 @@ class DialogueAccueil(_DialogueCarte):
             self.barre_pii.setValue(max(0, min(100, pourcentage)))
             self.label_pii.setText(
                 f"Téléchargement en cours : {pourcentage} % "
-                f"({etat['recu'] / (1024 ** 2):.1f} Mo reçus)…")
+                f"({etat['recu'] / (1024**2):.1f} Mo reçus)…"
+            )
         if not etat["fini"]:
             langue.traduire_interface(self)
             return
@@ -478,7 +502,8 @@ class DialogueAccueil(_DialogueCarte):
         page.setSpacing(8)
         intro = QLabel(
             "Dossier de notes (facultatif). Sigma garde ses notes Markdown dans ce "
-            "dossier. Laisse vide pour utiliser `Memoire/` dans son dossier.")
+            "dossier. Laisse vide pour utiliser `Memoire/` dans son dossier."
+        )
         intro.setWordWrap(True)
         page.addWidget(intro)
         self.champ_notes = QLineEdit(str(self.fen.reglages.value("dossier_notes", "") or ""))
@@ -503,12 +528,16 @@ class DialogueAccueil(_DialogueCarte):
             "Outils MCP (facultatif). Les serveurs se déclarent dans `mcp.json` "
             "(modèle `mcp.exemple.json`), en local (stdio) ou à distance (HTTPS avec "
             "liste blanche d'hôtes). Aucun serveur n'est lancé au démarrage ; chaque "
-            "appel demande ta confirmation.")
+            "appel demande ta confirmation."
+        )
         intro.setWordWrap(True)
         page.addWidget(intro)
         serveurs = mcp.lire_config()
-        etat = (f"{len(serveurs)} serveur(s) configuré(s)." if serveurs
-                else "Aucun serveur configuré pour l'instant.")
+        etat = (
+            f"{len(serveurs)} serveur(s) configuré(s)."
+            if serveurs
+            else "Aucun serveur configuré pour l'instant."
+        )
         label = QLabel(etat)
         label.setWordWrap(True)
         page.addWidget(label)
@@ -569,8 +598,11 @@ class DialogueAccueil(_DialogueCarte):
                 else:
                     self.fen.reglages.setValue("en_ligne", mode)
                 self.fen.mode_en_ligne = mode
-                if (mode == "jamais" and not packs.hors_ligne_installe()
-                        and hasattr(self.fen, "lancer_pack")):
+                if (
+                    mode == "jamais"
+                    and not packs.hors_ligne_installe()
+                    and hasattr(self.fen, "lancer_pack")
+                ):
                     self.fen.lancer_pack("hors_ligne")
         if hasattr(self, "champ_cle"):
             cle = self.champ_cle.text().strip()

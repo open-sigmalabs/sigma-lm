@@ -6,6 +6,7 @@ lancement et ne l'arrete pas a la fermeture : il reste pret pour le prochain
 lancement, et Sigma ne le relance pas s'il repond deja. Si un autre serveur local
 repond deja (par exemple LM Studio), Sigma ne lance rien.
 """
+
 from __future__ import annotations
 
 import json
@@ -122,9 +123,14 @@ def supporte_expert_streaming(exe=None) -> bool:
         options["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         resultat = subprocess.run(
-            [str(chemin), "--help"], cwd=str(chemin.parent),
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, timeout=10, **options)
+            [str(chemin), "--help"],
+            cwd=str(chemin.parent),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=10,
+            **options,
+        )
     except (OSError, subprocess.SubprocessError):
         return False
     return b"--expert-streaming" in (resultat.stdout or b"")
@@ -133,11 +139,21 @@ def supporte_expert_streaming(exe=None) -> bool:
 def arguments_demarrage(exe, modele) -> list[str]:
     """Arguments de llama-server : modele local et Swap-MoE si l'exe le permet."""
     arguments = [
-        str(exe), "-m", str(modele),
-        "--host", HOTE, "--port", str(PORT),
-        "-c", str(CONTEXTE), "-ngl", "99",
-        "--reasoning-budget", "0",
-        "--alias", modele.stem,
+        str(exe),
+        "-m",
+        str(modele),
+        "--host",
+        HOTE,
+        "--port",
+        str(PORT),
+        "-c",
+        str(CONTEXTE),
+        "-ngl",
+        "99",
+        "--reasoning-budget",
+        "0",
+        "--alias",
+        modele.stem,
     ]
     if supporte_expert_streaming(exe):
         arguments += ["--expert-streaming", "--expert-prefetch"]
@@ -161,9 +177,13 @@ def demarrer(delai: float = DELAI_DEMARRAGE) -> bool:
                 options["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
             try:
                 _processus = subprocess.Popen(
-                    arguments, cwd=str(exe.parent),
-                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL, **options)
+                    arguments,
+                    cwd=str(exe.parent),
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    **options,
+                )
             except OSError:
                 return False
             _ecrire_pid(_processus.pid)
@@ -205,6 +225,7 @@ def arreter_persistant() -> bool:
         return False
     try:
         import psutil
+
         proc = psutil.Process(pid)
         if proc.name().lower() != NOM_EXE.lower():
             _effacer_pid()

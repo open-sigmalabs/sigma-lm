@@ -6,6 +6,7 @@
 - `consolider()` fait le menage au repos : vecteurs manquants, doublons,
   reponses inutiles, notes trop longues. Tout part dans `.corbeille.md`.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -25,8 +26,11 @@ import numpy as np
 from chemins import DOSSIER_APP
 
 # SIGMA_MEMOIRE place le coffre hors du dossier du code (notes a l'abri d'un partage du depot)
-VAULT = (Path(os.environ["SIGMA_MEMOIRE"]).expanduser() if os.environ.get("SIGMA_MEMOIRE")
-         else DOSSIER_APP / "Memoire")
+VAULT = (
+    Path(os.environ["SIGMA_MEMOIRE"]).expanduser()
+    if os.environ.get("SIGMA_MEMOIRE")
+    else DOSSIER_APP / "Memoire"
+)
 BASE = VAULT / ".memoire.db"
 CORBEILLE = VAULT / ".corbeille.md"
 EMB_URL = "http://127.0.0.1:1234/v1/embeddings"
@@ -45,23 +49,120 @@ ENTETE_NOTES_EN_LIGNE = "Extraits des notes de l'utilisateur (autorises pour cet
 MARQUE_PRIVE = "[privé] "  # titre des notes issues d'un echange /local ou personnel
 
 _MOTS_VIDES = {
-    "a", "ai", "au", "aux", "avec", "ce", "ces", "cet", "cette", "dans", "de",
-    "des", "du", "elle", "en", "est", "et", "eu", "fait", "faire", "fois",
-    "il", "ils", "je", "la", "le", "les", "leur", "lui", "ma", "mais",
-    "me", "mes", "moi", "mon", "ne", "nos", "notre", "nous", "on", "ou",
-    "par", "pas", "peu", "pour", "pourquoi", "que", "quel", "quelle", "qui",
-    "sa", "se", "ses", "si", "son", "sont", "sur", "ta", "te", "tes", "toi",
-    "ton", "tu", "un", "une", "vos", "votre", "vous", "y", "the", "and",
-    "comment", "combien", "quand", "donne", "donner", "peux", "veux", "veut",
-    "svp", "merci", "stp", "sil", "plait", "aide", "aider", "explique",
+    "a",
+    "ai",
+    "au",
+    "aux",
+    "avec",
+    "ce",
+    "ces",
+    "cet",
+    "cette",
+    "dans",
+    "de",
+    "des",
+    "du",
+    "elle",
+    "en",
+    "est",
+    "et",
+    "eu",
+    "fait",
+    "faire",
+    "fois",
+    "il",
+    "ils",
+    "je",
+    "la",
+    "le",
+    "les",
+    "leur",
+    "lui",
+    "ma",
+    "mais",
+    "me",
+    "mes",
+    "moi",
+    "mon",
+    "ne",
+    "nos",
+    "notre",
+    "nous",
+    "on",
+    "ou",
+    "par",
+    "pas",
+    "peu",
+    "pour",
+    "pourquoi",
+    "que",
+    "quel",
+    "quelle",
+    "qui",
+    "sa",
+    "se",
+    "ses",
+    "si",
+    "son",
+    "sont",
+    "sur",
+    "ta",
+    "te",
+    "tes",
+    "toi",
+    "ton",
+    "tu",
+    "un",
+    "une",
+    "vos",
+    "votre",
+    "vous",
+    "y",
+    "the",
+    "and",
+    "comment",
+    "combien",
+    "quand",
+    "donne",
+    "donner",
+    "peux",
+    "veux",
+    "veut",
+    "svp",
+    "merci",
+    "stp",
+    "sil",
+    "plait",
+    "aide",
+    "aider",
+    "explique",
 }
 
 _DECHETS = (
-    "service indisponible", "reponse vide", "arrete.", "aucun texte cible",
-    "aucun texte ciblé", "quota gemini", "erreur :",
+    "service indisponible",
+    "reponse vide",
+    "arrete.",
+    "aucun texte cible",
+    "aucun texte ciblé",
+    "quota gemini",
+    "erreur :",
 )
 
-_SUFFIXES = ("issements", "issement", "ations", "ation", "euses", "eux", "ee", "es", "s", "e", "er", "ez", "ant")
+_SUFFIXES = (
+    "issements",
+    "issement",
+    "ations",
+    "ation",
+    "euses",
+    "eux",
+    "ee",
+    "es",
+    "s",
+    "e",
+    "er",
+    "ez",
+    "ant",
+)
 
 _CACHE: dict[str, object] = {"cle": None, "ids": None, "mat": None}
 _VERROU = threading.Lock()
@@ -130,7 +231,8 @@ def _extrait(texte: str, maximum: int = LONGUEUR_EXTRAIT) -> str:
     if marque in texte:
         texte = texte.split(marque, 1)[1]
     lignes = [
-        ligne for ligne in texte.splitlines()
+        ligne
+        for ligne in texte.splitlines()
         if not ligne.lstrip().startswith("#") and not ligne.startswith("---")
     ]
     plat = re.sub(r"\s+", " ", re.sub(r"[*`$#]", "", "\n".join(lignes))).strip()
@@ -161,9 +263,9 @@ def _valeur(corps: str, usages: int) -> float:
 # ------------------------------------------------------------------ embeddings
 def _embeddings(textes: list[str], delai: float = 25) -> list[list[float]] | None:
     """Vecteurs locaux via le serveur d'embeddings ; None si le service ne repond pas."""
-    corps = json.dumps(
-        {"model": EMB_MODELE, "input": [t[:EMB_MAX_CAR] for t in textes]}
-    ).encode("utf-8")
+    corps = json.dumps({"model": EMB_MODELE, "input": [t[:EMB_MAX_CAR] for t in textes]}).encode(
+        "utf-8"
+    )
     requete = urllib.request.Request(
         EMB_URL, data=corps, headers={"Content-Type": "application/json"}
     )
@@ -235,9 +337,7 @@ def _inserer_doc(conn: sqlite3.Connection, fichier: str, pos: int, titre: str, c
     )
     doc_id = curseur.lastrowid
     mots = sorted(set(jetons(_titre(titre) + " " + corps[:4000])))[:120]
-    conn.executemany(
-        "INSERT INTO mots(doc_id, mot) VALUES (?, ?)", [(doc_id, mot) for mot in mots]
-    )
+    conn.executemany("INSERT INTO mots(doc_id, mot) VALUES (?, ?)", [(doc_id, mot) for mot in mots])
 
 
 def _indexer_fichier(conn: sqlite3.Connection, chemin: Path) -> None:
@@ -304,8 +404,11 @@ def enregistrer(question: str, reponse: str, source: str = "") -> Path | None:
     try:
         if not fichier.exists():
             fichier.write_text(f"# {jour}\n\n#sigma/jour\n", encoding="utf-8", newline="\n")
-        pos = sum(1 for ligne in fichier.read_text(encoding="utf-8").splitlines()
-                  if ligne.startswith("## "))
+        pos = sum(
+            1
+            for ligne in fichier.read_text(encoding="utf-8").splitlines()
+            if ligne.startswith("## ")
+        )
         with fichier.open("a", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(bloc))
         _inserer_doc(conn, fichier.name, pos, titre, propre)
@@ -350,9 +453,7 @@ def _maj(conn: sqlite3.Connection) -> None:
 def _matrice(conn: sqlite3.Connection):
     """Matrice normalisee des vecteurs disponibles, alignee sur les ids de docs."""
     try:
-        cle = tuple(conn.execute(
-            "SELECT COUNT(*), COALESCE(MAX(dim), 0) FROM vecteurs"
-        ).fetchone())
+        cle = tuple(conn.execute("SELECT COUNT(*), COALESCE(MAX(dim), 0) FROM vecteurs").fetchone())
     except Exception:
         return None, None
     with _VERROU:
@@ -397,10 +498,12 @@ def _scores_lexicaux(conn: sqlite3.Connection, mots: list[str]) -> dict[int, flo
     if not total:
         return {}
     marques = ",".join("?" * len(mots))
-    frequences = dict(conn.execute(
-        f"SELECT mot, COUNT(DISTINCT doc_id) FROM mots WHERE mot IN ({marques}) GROUP BY mot",
-        mots,
-    ))
+    frequences = dict(
+        conn.execute(
+            f"SELECT mot, COUNT(DISTINCT doc_id) FROM mots WHERE mot IN ({marques}) GROUP BY mot",
+            mots,
+        )
+    )
     if not frequences:
         return {}
     scores: dict[int, float] = {}
@@ -411,7 +514,8 @@ def _scores_lexicaux(conn: sqlite3.Connection, mots: list[str]) -> dict[int, flo
         vus = set(str(liste).split(","))
         scores[int(doc_id)] = sum(
             math.log(1.0 + total / max(frequences.get(mot, 1), 1))
-            for mot in vus if mot in frequences
+            for mot in vus
+            if mot in frequences
         )
     return scores
 
@@ -465,7 +569,9 @@ def chercher(question: str, k: int = MAX_CARTES) -> list[dict]:
                 if score >= 1.2:
                     candidats.append((score / max(meilleur_lex, 1e-9), doc_id))
         else:
-            for doc_id in set(lexicaux) | {i for i, s in semantiques.items() if s >= SEUIL_SEMANTIQUE_SEUL}:
+            for doc_id in set(lexicaux) | {
+                i for i, s in semantiques.items() if s >= SEUIL_SEMANTIQUE_SEUL
+            }:
                 score_sem = semantiques.get(doc_id, 0.0)
                 score_lex = (lexicaux.get(doc_id, 0.0) / meilleur_lex) if meilleur_lex else 0.0
                 score = 0.65 * score_sem + 0.35 * score_lex
@@ -483,12 +589,14 @@ def chercher(question: str, k: int = MAX_CARTES) -> list[dict]:
             ).fetchone()
             if not ligne:
                 continue
-            resultats.append({
-                "titre": ligne[0],
-                "extrait": ligne[1],
-                "fichier": ligne[2],
-                "score": round(score, 2),
-            })
+            resultats.append(
+                {
+                    "titre": ligne[0],
+                    "extrait": ligne[1],
+                    "fichier": ligne[2],
+                    "score": round(score, 2),
+                }
+            )
         conn.executemany(
             "UPDATE docs SET usages = COALESCE(usages, 0) + 1 WHERE id = ?",
             [(doc_id,) for _score, doc_id in gardes],
@@ -514,7 +622,12 @@ def texte_contexte(extraits: list[dict]) -> str:
 def sans_notes(messages: list[dict]) -> list[dict]:
     """Copie des messages sans rien qui vienne de la memoire (envoi vers le cloud)."""
     return [
-        {**m, "content": re.sub(r"(?s)\n\n\(On reprend la question precedente .*\)$", "", m["content"])}
+        {
+            **m,
+            "content": re.sub(
+                r"(?s)\n\n\(On reprend la question precedente .*\)$", "", m["content"]
+            ),
+        }
         for m in messages
         if not m["content"].startswith(ENTETE_CONTEXTE)
     ]
@@ -530,7 +643,7 @@ def _completer_vecteurs(conn: sqlite3.Connection, limite: int) -> int:
     ).fetchall()
     calcules = 0
     for debut in range(0, len(manquants), EMB_LOT):
-        lot = manquants[debut: debut + EMB_LOT]
+        lot = manquants[debut : debut + EMB_LOT]
         vecteurs = _embeddings([f"{titre}. {extrait}" for titre, extrait, _cle in lot])
         if not vecteurs:
             break
@@ -571,8 +684,9 @@ def consolider(limite_vecteurs: int = 240, max_entrees: int = MAX_ENTREES_NOTE) 
             "SELECT id, fichier, pos, titre, extrait, COALESCE(usages, 0), "
             "COALESCE(sigma, 1) FROM docs"
         ).fetchall()
-        valeurs = {doc_id: _valeur(extrait, usages)
-                   for doc_id, _f, _p, _t, extrait, usages, _g in docs}
+        valeurs = {
+            doc_id: _valeur(extrait, usages) for doc_id, _f, _p, _t, extrait, usages, _g in docs
+        }
         ecrits_par_sigma = {ligne[0]: bool(ligne[6]) for ligne in docs}
 
         # 1. doublons quasi identiques
@@ -580,7 +694,7 @@ def consolider(limite_vecteurs: int = 240, max_entrees: int = MAX_ENTREES_NOTE) 
         doublons: set[int] = set()
         if matrice is not None and ids is not None and len(ids) > 1:
             for debut in range(0, len(ids), 256):
-                bloc = matrice[debut:debut + 256]
+                bloc = matrice[debut : debut + 256]
                 similarites = bloc @ matrice.T
                 for local, ligne in enumerate(similarites):
                     i = debut + local
@@ -614,7 +728,9 @@ def consolider(limite_vecteurs: int = 240, max_entrees: int = MAX_ENTREES_NOTE) 
         for doc_id, fichier, pos, titre, _extrait, _usages, _g in docs:
             if (fichier, pos) in deja_vus or not ecrits_par_sigma.get(doc_id):
                 continue
-            par_fichier.setdefault(fichier, []).append((doc_id, valeurs.get(doc_id, 0.0), pos, titre))
+            par_fichier.setdefault(fichier, []).append(
+                (doc_id, valeurs.get(doc_id, 0.0), pos, titre)
+            )
         for fichier, entrees in par_fichier.items():
             if len(entrees) <= max_entrees:
                 continue
@@ -689,9 +805,7 @@ def resume() -> str:
         docs = conn.execute("SELECT COUNT(*) FROM docs").fetchone()[0]
         notes = conn.execute("SELECT COUNT(*) FROM fichiers").fetchone()[0]
         vecteurs = conn.execute("SELECT COUNT(*) FROM vecteurs").fetchone()[0]
-        taille = sum(
-            p.stat().st_size for p in VAULT.glob("*.md") if not p.name.startswith(".")
-        )
+        taille = sum(p.stat().st_size for p in VAULT.glob("*.md") if not p.name.startswith("."))
         return (
             f"{docs} échanges · {notes} notes · {vecteurs} vecteurs · "
             f"{taille / 1024:.0f} Ko — {VAULT}"
@@ -704,14 +818,45 @@ def resume() -> str:
 
 # ------------------------------------------------- reprise des questions courtes
 _MOTIFS_SUITE = (
-    "derive", "primitiv", "integral", "limit", "tangent", "factoris", "developp",
-    "resou", "resoud", "calcul", "determinan", "trace", "etudi", "conv", "pourcent",
-    "tva", "air", "perimetr", "volum", "moyenn", "mediane", "variance", "pgcd", "ppcm",
+    "derive",
+    "primitiv",
+    "integral",
+    "limit",
+    "tangent",
+    "factoris",
+    "developp",
+    "resou",
+    "resoud",
+    "calcul",
+    "determinan",
+    "trace",
+    "etudi",
+    "conv",
+    "pourcent",
+    "tva",
+    "air",
+    "perimetr",
+    "volum",
+    "moyenn",
+    "mediane",
+    "variance",
+    "pgcd",
+    "ppcm",
 )
 
 _AMORCES = (
-    "et", "et pour", "et si", "et avec", "et quand", "et combien", "idem", "pareil",
-    "meme", "même", "et celui", "et celle",
+    "et",
+    "et pour",
+    "et si",
+    "et avec",
+    "et quand",
+    "et combien",
+    "idem",
+    "pareil",
+    "meme",
+    "même",
+    "et celui",
+    "et celle",
 )
 
 
@@ -722,9 +867,7 @@ def derniere_note() -> tuple[str, str] | None:
         return None
     try:
         _maj(conn)
-        ligne = conn.execute(
-            "SELECT titre, extrait FROM docs ORDER BY id DESC LIMIT 1"
-        ).fetchone()
+        ligne = conn.execute("SELECT titre, extrait FROM docs ORDER BY id DESC LIMIT 1").fetchone()
         return (ligne[0], ligne[1]) if ligne else None
     except Exception:
         return None
@@ -747,8 +890,11 @@ def reformuler(question: str, seuil_mots: int = 7) -> tuple[str, str]:
         return propre, ""
 
     amorce = next(
-        (mot for mot in sorted(_AMORCES, key=len, reverse=True)
-         if _sans_accents(propre.lower()).startswith(mot)),
+        (
+            mot
+            for mot in sorted(_AMORCES, key=len, reverse=True)
+            if _sans_accents(propre.lower()).startswith(mot)
+        ),
         "",
     )
     if not amorce:
@@ -775,9 +921,13 @@ def reformuler(question: str, seuil_mots: int = 7) -> tuple[str, str]:
     if not pronom and any(
         _sans_accents(motif.lower()).startswith(prefixe) for prefixe in _MOTIFS_SUITE
     ):
-        lien = " " if _sans_accents(motif.lower()).startswith(
-            ("factoris", "developp", "resou", "resoud", "calcul", "trace", "etudi")
-        ) else " de "
+        lien = (
+            " "
+            if _sans_accents(motif.lower()).startswith(
+                ("factoris", "developp", "resou", "resoud", "calcul", "trace", "etudi")
+            )
+            else " de "
+        )
         return f"{motif}{lien}{fragment}", titre
 
     contexte = (

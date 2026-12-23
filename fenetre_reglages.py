@@ -1,4 +1,5 @@
 """Menu et reglages de la fenetre (cle, modeles, statut, demarrage)."""
+
 import json
 import sys
 import urllib.request
@@ -49,16 +50,29 @@ def modeles_disponibles():
     try:
         adresse = URL.rsplit("/chat/", 1)[0] + "/models"
         with urllib.request.urlopen(adresse, timeout=1.5) as r:
-            return [m["id"] for m in json.load(r)["data"]
-                    if "embed" not in m["id"].lower()]
+            return [m["id"] for m in json.load(r)["data"] if "embed" not in m["id"].lower()]
     except (OSError, ValueError, KeyError, TypeError):
         return []
 
 
 _CLES_USAGE = (
-    "x", "bas", "modele", "modele_nim", "modele_sigma", "web", "en_ligne", "niveau_contexte",
-    "notes_en_ligne", "avis_en_ligne", "nim_api_key", "filtre_pii", "mots_prives",
-    "dossier_notes", "maj_derniere", "maj_auto", "maj_ignoree",
+    "x",
+    "bas",
+    "modele",
+    "modele_nim",
+    "modele_sigma",
+    "web",
+    "en_ligne",
+    "niveau_contexte",
+    "notes_en_ligne",
+    "avis_en_ligne",
+    "nim_api_key",
+    "filtre_pii",
+    "mots_prives",
+    "dossier_notes",
+    "maj_derniere",
+    "maj_auto",
+    "maj_ignoree",
 )
 
 
@@ -73,6 +87,7 @@ class Reglages:
 
     def ouvrir_reglages(self):
         from fenetre_dialogue import DialogueReglages
+
         self._dialogue_reglages = DialogueReglages(self)
         self._dialogue_reglages.show()
         self._dialogue_reglages.raise_()
@@ -80,6 +95,7 @@ class Reglages:
 
     def afficher_raccourcis(self):
         from fenetre_dialogue import DialogueAide
+
         self._dialogue_aide = DialogueAide(self)
         self._dialogue_aide.show()
         self._dialogue_aide.raise_()
@@ -87,12 +103,14 @@ class Reglages:
 
     def ouvrir_mcp(self):
         from fenetre_dialogue import DialogueMcp
+
         self._dialogue_mcp = DialogueMcp(self)
         self._dialogue_mcp.show()
         self._dialogue_mcp.raise_()
 
     def ouvrir_colab(self):
         from fenetre_dialogue import DialogueColab
+
         self._dialogue_colab = DialogueColab(self)
         self._dialogue_colab.show()
         self._dialogue_colab.raise_()
@@ -113,8 +131,9 @@ class Reglages:
         notes_connues = bool(str(reg.value("dossier_notes", "") or "").strip())
         if not notes_connues:
             try:
-                notes_connues = bool(memoire_obsidian.VAULT.is_dir()
-                                     and any(memoire_obsidian.VAULT.glob("*.md")))
+                notes_connues = bool(
+                    memoire_obsidian.VAULT.is_dir() and any(memoire_obsidian.VAULT.glob("*.md"))
+                )
             except OSError:
                 notes_connues = False
         if not notes_connues:
@@ -152,6 +171,7 @@ class Reglages:
 
     def _ouvrir_accueil(self, etapes=None):
         from fenetre_dialogue import DialogueAccueil
+
         self._dialogue_accueil = DialogueAccueil(self, etapes=etapes)
         self._dialogue_accueil.show()
         self._dialogue_accueil.raise_()
@@ -185,8 +205,13 @@ class Reglages:
                 "L'outil s'exécute dans un processus local sur ta machine. "
                 "Confirme pour l'appeler ; rien n'est envoyé par Sigma."
             )
-        self.demande_en_attente = {"type": "mcp", "serveur": serveur, "outil": outil,
-                                   "arguments": arguments, "texte": texte}
+        self.demande_en_attente = {
+            "type": "mcp",
+            "serveur": serveur,
+            "outil": outil,
+            "arguments": arguments,
+            "texte": texte,
+        }
         self.afficher(texte, statut="Accord MCP requis")
 
     def executer_mcp_confirme(self, attente):
@@ -197,30 +222,36 @@ class Reglages:
 
         def revenir(resultat, erreur):
             if erreur is not None:
-                detail = str(erreur) if isinstance(erreur, mcp.ErreurMcp) else messages_erreur.lisible(erreur)
+                detail = (
+                    str(erreur)
+                    if isinstance(erreur, mcp.ErreurMcp)
+                    else messages_erreur.lisible(erreur)
+                )
                 self.recu = f"### Outil MCP\n\nÉchec : {detail}"
                 self.afficher(self.recu, ROUGE, statut="MCP échoué")
                 return
-            self.recu = (f"### Outil MCP — {serveur} / {outil}\n\n"
-                         + mcp.texte_resultat(resultat))
+            self.recu = f"### Outil MCP — {serveur} / {outil}\n\n" + mcp.texte_resultat(resultat)
             self.afficher(self.recu, statut="MCP terminé")
 
         en_fond.lancer(
-            lambda: mcp.appeler_outil(serveur, outil, arguments, consentement=True),
-            revenir, self)
+            lambda: mcp.appeler_outil(serveur, outil, arguments, consentement=True), revenir, self
+        )
 
     # ---------- menu ----------
     def menu(self):
         menu = QMenu(self)
         arrondir(menu)
-        menu.setStyleSheet(c(
-            "QMenu { background: #ffffff; color: #1f1f1f; "
-            "font-size: 13px; "
-            "border: 1px solid #e3e6ea; border-radius: 16px; padding: 8px; }"
-            "QMenu::item { padding: 4px 16px; border-radius: 8px; }"
-            "QMenu::item:selected { background: #f0f2f5; color: #1f1f1f; }"
-            "QMenu::item:disabled { color: #a8adb4; }"
-            "QMenu::separator { height: 1px; background: #e3e6ea; margin: 4px 10px; }"))
+        menu.setStyleSheet(
+            c(
+                "QMenu { background: #ffffff; color: #1f1f1f; "
+                "font-size: 13px; "
+                "border: 1px solid #e3e6ea; border-radius: 16px; padding: 8px; }"
+                "QMenu::item { padding: 4px 16px; border-radius: 8px; }"
+                "QMenu::item:selected { background: #f0f2f5; color: #1f1f1f; }"
+                "QMenu::item:disabled { color: #a8adb4; }"
+                "QMenu::separator { height: 1px; background: #e3e6ea; margin: 4px 10px; }"
+            )
+        )
         # Conversation
         self._section(menu, "Conversation")
         menu.addAction("Nouvelle discussion  (Ctrl+N)", self.nouveau)
@@ -239,7 +270,9 @@ class Reglages:
         if not trouvees:
             sous_skill.addAction("Aucune skill (modèles : skills.exemple/)").setEnabled(False)
         if problemes:
-            sous_skill.addAction(f"{len(problemes)} fichier(s) illisible(s) : /skill liste").setEnabled(False)
+            sous_skill.addAction(
+                f"{len(problemes)} fichier(s) illisible(s) : /skill liste"
+            ).setEnabled(False)
         sous_skill.addSeparator()
         sous_skill.addAction("Lister les skills", lambda: self.commande_skill("/skill liste"))
         sous_skill.addAction("Aucune skill", lambda: self.commande_skill("/skill aucune"))
@@ -252,7 +285,9 @@ class Reglages:
         sous_mode = menu.addMenu("Choisir le mode")
         arrondir(sous_mode)
         for m in modes.MODES:
-            action = sous_mode.addAction(modes.LIBELLES[m] + ("  (verrouillé)" if self.verrou("mode") else ""))
+            action = sous_mode.addAction(
+                modes.LIBELLES[m] + ("  (verrouillé)" if self.verrou("mode") else "")
+            )
             action.setCheckable(True)
             action.setChecked(self.mode == m)
             action.setEnabled(not self.verrou("mode") and self.mode_disponible(m))
@@ -260,8 +295,9 @@ class Reglages:
         sous_lecons = menu.addMenu("Leçons (Apprentissage)")
         arrondir(sous_lecons)
         sous_lecons.setEnabled(self.mode == "apprentissage")
-        sous_lecons.addAction("Enregistrer la dernière réponse comme leçon…",
-                              lambda: self.commande_lecon("/lecon"))
+        sous_lecons.addAction(
+            "Enregistrer la dernière réponse comme leçon…", lambda: self.commande_lecon("/lecon")
+        )
         sous_lecons.addAction("Lister les leçons", lambda: self.commande_lecons("/lecons liste"))
         # Modele
         self._section(menu, "Modèle")
@@ -274,8 +310,7 @@ class Reglages:
             action.setCheckable(True)
             action.setChecked(cle == courant_sigma)
             groupe_sigma.addAction(action)
-            action.triggered.connect(
-                lambda _=False, c=cle: self.choisir_modele_sigma(c))
+            action.triggered.connect(lambda _=False, c=cle: self.choisir_modele_sigma(c))
         sous = menu.addMenu("Modèle local")
         arrondir(sous)
         groupe = QActionGroup(sous)
@@ -286,8 +321,7 @@ class Reglages:
             action.setCheckable(True)
             action.setChecked(nom == self.modele)
             groupe.addAction(action)
-            action.triggered.connect(
-                lambda _=False, n=nom: self.choisir_modele(n))
+            action.triggered.connect(lambda _=False, n=nom: self.choisir_modele(n))
         if not noms:
             sous.addAction("Aucun modèle local trouvé").setEnabled(False)
         sous_ligne = menu.addMenu("Modèle en ligne")
@@ -298,13 +332,15 @@ class Reglages:
             action.setCheckable(True)
             action.setChecked(mode == self.mode_en_ligne)
             groupe_ligne.addAction(action)
-            action.triggered.connect(
-                lambda _=False, m=mode: self.choisir_en_ligne(m))
+            action.triggered.connect(lambda _=False, m=mode: self.choisir_en_ligne(m))
         sous_niveau = menu.addMenu("Contexte en ligne")
         arrondir(sous_niveau)
         groupe_niveau = QActionGroup(sous_niveau)
-        descriptions = {"small": "Small : rapide et économe", "medium": "Medium : équilibré",
-                        "high": "High : approfondi"}
+        descriptions = {
+            "small": "Small : rapide et économe",
+            "medium": "Medium : équilibré",
+            "high": "High : approfondi",
+        }
         for cle, texte in descriptions.items():
             action = sous_niveau.addAction(texte)
             action.setCheckable(True)
@@ -320,8 +356,10 @@ class Reglages:
         hors_ligne.setCheckable(True)
         hors_ligne.setChecked(bool(getattr(self, "mode_hors_ligne", False)))
         hors_ligne.triggered.connect(lambda on: self.activer_hors_ligne(bool(on)))
-        menu.addAction("Installer le secours local (hors-ligne, ~850 Mo)…",
-                       lambda: self.lancer_pack("hors_ligne"))
+        menu.addAction(
+            "Installer le secours local (hors-ligne, ~850 Mo)…",
+            lambda: self.lancer_pack("hors_ligne"),
+        )
         menu.addAction("Modèle Colab (gratuit)…", self.ouvrir_colab)
         menu.addAction("Réglages…", self.ouvrir_reglages)
         # Web et outils
@@ -329,22 +367,24 @@ class Reglages:
         sous_web = menu.addMenu("Recherche web")
         arrondir(sous_web)
         groupe_web = QActionGroup(sous_web)
-        for mode, libelle in (("auto", "Automatique"),
-                              ("toujours", "Toujours"),
-                              ("jamais", "Jamais")):
+        for mode, libelle in (
+            ("auto", "Automatique"),
+            ("toujours", "Toujours"),
+            ("jamais", "Jamais"),
+        ):
             action = sous_web.addAction(libelle)
             action.setCheckable(True)
             action.setChecked(mode == self.mode_web)
             groupe_web.addAction(action)
-            action.triggered.connect(
-                lambda _=False, m=mode: self.choisir_web(m))
+            action.triggered.connect(lambda _=False, m=mode: self.choisir_web(m))
         menu.addAction("Appeler un outil MCP…  (/mcp)", self.ouvrir_mcp)
         # Systeme
         sous_systeme = menu.addMenu("Système")
         arrondir(sous_systeme)
         if self._maj_info:
-            sous_systeme.addAction(f"Mettre à jour vers {self._maj_info['version']}…",
-                                   lambda: self._proposer_maj(True))
+            sous_systeme.addAction(
+                f"Mettre à jour vers {self._maj_info['version']}…", lambda: self._proposer_maj(True)
+            )
         else:
             sous_systeme.addAction("Rechercher une mise à jour…", self.verifier_maj)
         auto = sous_systeme.addAction("Vérifier les mises à jour au démarrage")
@@ -377,6 +417,7 @@ class Reglages:
 
     def configurer_cle_nim(self):
         from fenetre_dialogue import DialogueCle
+
         self._dialogue_cle = DialogueCle(self)
         self._dialogue_cle.show()
         self._dialogue_cle.raise_()
@@ -392,13 +433,14 @@ class Reglages:
             # l'utilisateur est peut-etre deja passe a autre chose
             if self.busy or self.recu != attente or not self.ouvert:
                 return
-            self.recu = (f"### {titre}\n\nÉchec : {erreur}" if erreur else rediger(resultat))
+            self.recu = f"### {titre}\n\nÉchec : {erreur}" if erreur else rediger(resultat)
             self.afficher(self.recu, statut=statut)
 
         en_fond.lancer(fonction, revenir, self)
 
     def afficher_statut_nim(self):
         from fenetre_dialogue import DialogueStatut
+
         self._dialogue_statut = DialogueStatut(self)
         self._dialogue_statut.show()
         self._dialogue_statut.raise_()
@@ -407,16 +449,21 @@ class Reglages:
     def verifier_installation(self):
         """Meme controle que `sigma --verif`, lu dans la conversation (lecture seule)."""
         import diagnostic
+
         lg = langue.langue()
         titre = langue.t("Vérifier l'installation")
         self._en_fond_affiche(
-            titre, titre, lambda: diagnostic.controler(lg),
-            lambda lignes: f"### {titre}\n\n```\n{diagnostic.rediger(lignes, lg)}\n```")
+            titre,
+            titre,
+            lambda: diagnostic.controler(lg),
+            lambda lignes: f"### {titre}\n\n```\n{diagnostic.rediger(lignes, lg)}\n```",
+        )
 
     def actualiser_modeles(self):
         """Liste des modeles locaux, gardee en memoire : le menu s'ouvre sans attendre."""
-        en_fond.lancer(modeles_disponibles,
-                       lambda noms, _err: setattr(self, "_modeles", noms or []), self)
+        en_fond.lancer(
+            modeles_disponibles, lambda noms, _err: setattr(self, "_modeles", noms or []), self
+        )
 
     def demarrer_apres_diagnostics(self, rapport):
         self.rapport_demarrage = rapport
@@ -429,13 +476,15 @@ class Reglages:
     # --- repli verifie des donnees (0.0.4) ---------------------------------------------
     def dossier_sauvegarde(self) -> Path:
         from chemins import DOSSIER_APP
+
         return DOSSIER_APP / ".sauvegarde"
 
     def _suivis_donnees(self):
         from chemins import DOSSIER_APP
+
         return sauvegarde_donnees.fichiers_suivis(
-            memoire_obsidian.VAULT, routeur_nim.chemin_quota_defaut(),
-            DOSSIER_APP / "modeles")
+            memoire_obsidian.VAULT, routeur_nim.chemin_quota_defaut(), DOSSIER_APP / "modeles"
+        )
 
     def _etat_reglages(self) -> str:
         self.reglages.sync()
@@ -454,8 +503,12 @@ class Reglages:
     def demander_restauration(self, problemes) -> bool:
         boite = QMessageBox(self)
         boite.setWindowTitle(langue.t("Restaurer la sauvegarde ?"))
-        boite.setText(langue.t("Restaurer la dernière sauvegarde saine ? Le fichier abîmé est "
-                               "mis de côté, jamais supprimé."))
+        boite.setText(
+            langue.t(
+                "Restaurer la dernière sauvegarde saine ? Le fichier abîmé est "
+                "mis de côté, jamais supprimé."
+            )
+        )
         boite.setInformativeText(sauvegarde_donnees.resume(problemes, langue.t))
         boite.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
         boite.setDefaultButton(QMessageBox.No)
@@ -473,8 +526,9 @@ class Reglages:
         if not problemes:
             return []
         if self.demander_restauration(problemes):
-            sauvegarde_donnees.restaurer(racine, problemes, suivis, accord=True,
-                                         valeurs_reglages=valeurs)
+            sauvegarde_donnees.restaurer(
+                racine, problemes, suivis, accord=True, valeurs_reglages=valeurs
+            )
             for nom, valeur in valeurs.items():
                 self.reglages.setValue(nom, valeur)
             self.reglages.sync()
@@ -506,12 +560,11 @@ class Reglages:
 
     def exporter(self):
         if not self.historique:
-            self.afficher("Rien à exporter : la conversation est vide.", DOUX,
-                          statut="Export")
+            self.afficher("Rien à exporter : la conversation est vide.", DOUX, statut="Export")
             return
         chemin, _ = QFileDialog.getSaveFileName(
-            self, "Exporter la conversation", export_md.nom_fichier(),
-            "Markdown (*.md)")
+            self, "Exporter la conversation", export_md.nom_fichier(), "Markdown (*.md)"
+        )
         if not chemin:
             return
         try:
@@ -519,8 +572,9 @@ class Reglages:
         except OSError as exc:
             self.afficher(f"Export impossible : {exc}", statut="Export")
             return
-        self.afficher(f"Conversation exportée : **{Path(chemin).name}**", DOUX,
-                      statut="Export terminé")
+        self.afficher(
+            f"Conversation exportée : **{Path(chemin).name}**", DOUX, statut="Export terminé"
+        )
 
     def choisir_web(self, mode):
         self.mode_web = mode
@@ -528,6 +582,7 @@ class Reglages:
 
     def ouvrir_menu(self):
         from fenetre_menu import PanneauMenu
+
         self.actualiser_modeles()
         self.menu_actif = PanneauMenu(self, self.menu())
         self.menu_actif.popup(QCursor.pos())

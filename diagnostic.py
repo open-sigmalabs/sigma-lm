@@ -10,6 +10,7 @@ Code de sortie : 0 si aucun ECHEC ; 1 s'il y a au moins un ECHEC (ou un ATTENTIO
 
 Pas de widgets Qt ici : `QtCore` seulement, pour lire la langue et les reglages.
 """
+
 from __future__ import annotations
 
 import os
@@ -22,11 +23,32 @@ from pathlib import Path
 import reseau
 
 OK, ATTENTION, ECHEC = "OK", "ATTENTION", "ECHEC"
-FICHIERS_CLES = ("sigma.pyw", "config.py", "interface.py", "mise_a_jour.py",
-                 "filtre_sensible.py", "en_ligne.py", "design.py", "palette.py", "journal.py", "audit_reseau.py",
-                 "rapport_support.py", "choix_modele.py", "dialogue_base.py",
-                 "dialogue_accueil.py", "dialogue_colab.py", "dialogue_statut.py", "barre_texte.py",
-                 "barre_disposition.py", "barre_peinture.py", "barre_voix.py", "barre_envoi.py", "barre_reponse.py", "requirements.txt", "LICENSE")
+FICHIERS_CLES = (
+    "sigma.pyw",
+    "config.py",
+    "interface.py",
+    "mise_a_jour.py",
+    "filtre_sensible.py",
+    "en_ligne.py",
+    "design.py",
+    "palette.py",
+    "journal.py",
+    "audit_reseau.py",
+    "rapport_support.py",
+    "choix_modele.py",
+    "dialogue_base.py",
+    "dialogue_accueil.py",
+    "dialogue_colab.py",
+    "dialogue_statut.py",
+    "barre_texte.py",
+    "barre_disposition.py",
+    "barre_peinture.py",
+    "barre_voix.py",
+    "barre_envoi.py",
+    "barre_reponse.py",
+    "requirements.txt",
+    "LICENSE",
+)
 HOTES_RESEAU = (("api.github.com", "mises à jour"),)
 URL_LOCAL = "http://127.0.0.1:1234/v1/models"
 
@@ -71,6 +93,7 @@ def _sans_erreur(etat) -> bool:
     """Vrai si l'etat de QSettings est « NoError » (PySide6 : enum ; tests : 0)."""
     try:
         from PySide6.QtCore import QSettings
+
         return etat == QSettings.NoError or etat == 0
     except Exception:
         return etat == 0
@@ -86,6 +109,7 @@ def t(texte: str, lg: str = "fr", **valeurs) -> str:
 
 def _reglages():
     from PySide6.QtCore import QSettings
+
     return QSettings("Sigma", "barre")
 
 
@@ -99,6 +123,7 @@ def _cle_presente(reglages) -> tuple[bool, bool]:
     if valeur.strip():
         try:
             import securite
+
             securite.reveler(valeur)
             return True, True
         except Exception:
@@ -107,9 +132,12 @@ def _cle_presente(reglages) -> tuple[bool, bool]:
         return True, True
     try:
         import chemins
+
         env = chemins.DOSSIER_APP / ".env"
-        if env.exists() and ("NVIDIA_API_KEY=" in env.read_text(encoding="utf-8", errors="ignore")
-                             or "NIM_API_KEY=" in env.read_text(encoding="utf-8", errors="ignore")):
+        if env.exists() and (
+            "NVIDIA_API_KEY=" in env.read_text(encoding="utf-8", errors="ignore")
+            or "NIM_API_KEY=" in env.read_text(encoding="utf-8", errors="ignore")
+        ):
             return True, True
     except OSError:
         pass
@@ -132,17 +160,31 @@ def _serveur_repond(delai: float = 1.0):
         return False
 
 
-def controler(lg: str = "fr", racine=None, vault=None, dossier_modeles=None,
-              reglages=None, serveur_local=None, joignable=None, cle=None):
+def controler(
+    lg: str = "fr",
+    racine=None,
+    vault=None,
+    dossier_modeles=None,
+    reglages=None,
+    serveur_local=None,
+    joignable=None,
+    cle=None,
+):
     """Rend la liste [(statut, texte localise)] ; ne modifie rien."""
     lignes = []
     racine = Path(racine) if racine else Path(__file__).resolve().parent
     try:
         import config
+
         version = config.VERSION
     except Exception:
         version = "?"
-    lignes.append((OK, t("Version", lg) + f" : {version}" if lg == "fr" else t("Version", lg) + f": {version}"))
+    lignes.append(
+        (
+            OK,
+            t("Version", lg) + f" : {version}" if lg == "fr" else t("Version", lg) + f": {version}",
+        )
+    )
 
     manquants = [nom for nom in FICHIERS_CLES if not (racine / nom).exists()]
     if manquants:
@@ -161,8 +203,17 @@ def controler(lg: str = "fr", racine=None, vault=None, dossier_modeles=None,
             nb = len(reglages.allKeys())
             if _sans_erreur(etat):
                 code_lg = str(reglages.value("langue", "en") or "en")
-                lignes.append((OK, t("Réglages : lisibles ({n} valeur(s), langue : {code})", lg,
-                                     n=nb, code=code_lg)))
+                lignes.append(
+                    (
+                        OK,
+                        t(
+                            "Réglages : lisibles ({n} valeur(s), langue : {code})",
+                            lg,
+                            n=nb,
+                            code=code_lg,
+                        ),
+                    )
+                )
             else:
                 lignes.append((ECHEC, t("Réglages : illisibles ou en erreur", lg)))
         except Exception:
@@ -174,7 +225,9 @@ def controler(lg: str = "fr", racine=None, vault=None, dossier_modeles=None,
     if cle is not None:
         presente, lisible = bool(cle), True
     if not presente:
-        lignes.append((ATTENTION, t("Clé NVIDIA : absente : seuls les modèles locaux sont utilisés", lg)))
+        lignes.append(
+            (ATTENTION, t("Clé NVIDIA : absente : seuls les modèles locaux sont utilisés", lg))
+        )
     elif not lisible:
         lignes.append((ECHEC, t("Clé NVIDIA : présente dans les réglages mais illisible", lg)))
     else:
@@ -182,30 +235,63 @@ def controler(lg: str = "fr", racine=None, vault=None, dossier_modeles=None,
 
     try:
         import modeles_locaux
+
         dossier = Path(dossier_modeles) if dossier_modeles else modeles_locaux.DOSSIER_MODELES
-        modeles = [m for m in modeles_locaux.MODELES
-                   if modeles_locaux.est_present(m, dossier)]
+        modeles = [m for m in modeles_locaux.MODELES if modeles_locaux.est_present(m, dossier)]
         if modeles:
             lignes.append((OK, t("Modèle local : {n} installé(s)", lg, n=len(modeles))))
         else:
-            lignes.append((ATTENTION, t("Modèle local : aucun modèle installé : installe-en un depuis Réglages → Modèles", lg)))
+            lignes.append(
+                (
+                    ATTENTION,
+                    t(
+                        "Modèle local : aucun modèle installé : installe-en un depuis Réglages → Modèles",
+                        lg,
+                    ),
+                )
+            )
     except Exception:
-        lignes.append((ATTENTION, t("Modèle local : aucun modèle installé : installe-en un depuis Réglages → Modèles", lg)))
+        lignes.append(
+            (
+                ATTENTION,
+                t(
+                    "Modèle local : aucun modèle installé : installe-en un depuis Réglages → Modèles",
+                    lg,
+                ),
+            )
+        )
 
-    repond = (serveur_local() if callable(serveur_local) else _serveur_repond())
+    repond = serveur_local() if callable(serveur_local) else _serveur_repond()
     if repond:
         lignes.append((OK, t("Serveur local : répond sur 127.0.0.1:1234", lg)))
     else:
-        lignes.append((ATTENTION, t("Serveur local : ne répond pas sur 127.0.0.1:1234 (LM Studio ou llama.cpp arrêté ?)", lg)))
+        lignes.append(
+            (
+                ATTENTION,
+                t(
+                    "Serveur local : ne répond pas sur 127.0.0.1:1234 (LM Studio ou llama.cpp arrêté ?)",
+                    lg,
+                ),
+            )
+        )
 
     try:
         import memoire_obsidian
+
         dossier_memoire = Path(vault) if vault else memoire_obsidian.VAULT
     except Exception:
         dossier_memoire = Path(vault) if vault else (racine / "Memoire")
     if not dossier_memoire.exists():
-        lignes.append((OK, t("Mémoire : dossier absent (créé à la première note) : {chemin}", lg,
-                             chemin=str(dossier_memoire))))
+        lignes.append(
+            (
+                OK,
+                t(
+                    "Mémoire : dossier absent (créé à la première note) : {chemin}",
+                    lg,
+                    chemin=str(dossier_memoire),
+                ),
+            )
+        )
     else:
         try:
             notes = len(list(dossier_memoire.glob("*.md")))
@@ -231,15 +317,26 @@ def controler(lg: str = "fr", racine=None, vault=None, dossier_modeles=None,
         lignes.append((OK, t("Réseau : coupé (--sans-reseau) : aucun accès externe", lg)))
     else:
         try:
-            ok = joignable("api.github.com") if callable(joignable) else _joignable("api.github.com")
+            ok = (
+                joignable("api.github.com") if callable(joignable) else _joignable("api.github.com")
+            )
             if ok:
                 lignes.append((OK, t("Réseau : GitHub joignable", lg)))
             else:
-                lignes.append((ATTENTION, t("Réseau : GitHub injoignable : {raison}", lg,
-                                            raison="délai" if lg == "fr" else "timeout")))
+                lignes.append(
+                    (
+                        ATTENTION,
+                        t(
+                            "Réseau : GitHub injoignable : {raison}",
+                            lg,
+                            raison="délai" if lg == "fr" else "timeout",
+                        ),
+                    )
+                )
         except Exception as err:
-            lignes.append((ATTENTION, t("Réseau : GitHub injoignable : {raison}", lg,
-                                        raison=str(err)[:60])))
+            lignes.append(
+                (ATTENTION, t("Réseau : GitHub injoignable : {raison}", lg, raison=str(err)[:60]))
+            )
     return lignes
 
 
@@ -278,6 +375,7 @@ def _afficher(texte: str) -> None:
     if sys.stdout is None and sys.platform == "win32":
         try:
             import ctypes
+
             ctypes.windll.kernel32.AttachConsole(-1)
             sys.stdout = open("CONOUT$", "w", encoding="utf-8")
         except Exception:
@@ -285,6 +383,7 @@ def _afficher(texte: str) -> None:
     if sys.stdout is None:
         try:
             import chemins
+
             (chemins.DOSSIER_APP / "verification.txt").write_text(texte, encoding="utf-8")
         except OSError:
             pass

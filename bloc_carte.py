@@ -4,6 +4,7 @@ Le lieu est geocode et les tuiles sont telechargees en arriere-plan, puis
 assemblees en une image affichee dans une carte arrondie. Un clic ouvre Google
 Maps dans le navigateur (QDesktopServices).
 """
+
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QUrl
@@ -39,20 +40,22 @@ class BlocCarte(QWidget):
         self.setToolTip("Cliquez pour ouvrir dans Google Maps")
         self.etiquette = QLabel("Carte", self)
         self.etiquette.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self.etiquette.setStyleSheet(c(
-            "color: #3c4043; font-size: 12px; font-weight: 600; "
-            "background: transparent;"))
+        self.etiquette.setStyleSheet(
+            c("color: #3c4043; font-size: 12px; font-weight: 600; background: transparent;")
+        )
         self.b_couche = QPushButton("Satellite", self)
         self.b_couche.setCursor(Qt.PointingHandCursor)
         self.b_couche.setFocusPolicy(Qt.NoFocus)
-        self.b_couche.setStyleSheet(c("""
+        self.b_couche.setStyleSheet(
+            c("""
             QPushButton { background: #ffffff; border: 1px solid #dde3ee;
                           border-radius: 13px; padding: 3px 12px;
                           color: #3c4043; font-size: 12px;
                           font-weight: 600; }
             QPushButton:hover { background: #f7f9fd; }
             QPushButton:pressed { background: #eef2fa; }
-        """))
+        """)
+        )
         self.b_couche.clicked.connect(self.basculer_couche)
 
     # ------------------------------------------------------------- actions
@@ -171,9 +174,12 @@ class BlocCarte(QWidget):
         self.b_couche.setGeometry(self.width() - 94, 6, 78, 26)
 
     def _corps(self) -> QRectF:
-        return QRectF(10.0, self.ENTETE + 6.0,
-                      max(40.0, self.width() - 20.0),
-                      max(40.0, self.height() - self.ENTETE - 14.0))
+        return QRectF(
+            10.0,
+            self.ENTETE + 6.0,
+            max(40.0, self.width() - 20.0),
+            max(40.0, self.height() - self.ENTETE - 14.0),
+        )
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -228,7 +234,12 @@ class BlocCarte(QWidget):
         police.setPixelSize(13)
         p.setFont(police)
         p.setPen(QColor(TEXTE))
-        p.drawText(QRectF(r.left() + 14, haut + 46, r.width() - 28, 20), Qt.AlignCenter, self.erreur)
+        p.drawText(
+            QRectF(r.left() + 14, haut + 46, r.width() - 28, 20), Qt.AlignCenter, self.erreur
+        )
         p.setPen(QColor(DOUX))
-        p.drawText(QRectF(r.left() + 14, haut + 66, r.width() - 28, 20), Qt.AlignCenter,
-                   "Cliquez ici pour l'afficher dans Google Maps.")
+        p.drawText(
+            QRectF(r.left() + 14, haut + 66, r.width() - 28, 20),
+            Qt.AlignCenter,
+            "Cliquez ici pour l'afficher dans Google Maps.",
+        )

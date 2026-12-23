@@ -1,4 +1,5 @@
 """Animation de demarrage et tests automatiques d'integrite, quota et acces NVIDIA."""
+
 from __future__ import annotations
 
 import math
@@ -320,9 +321,7 @@ class EcranDemarrage(QWidget):
 
         cle_reglage = securite.reveler(str(self.reglages.value("nim_api_key", "") or ""))
         self._lignes_etapes = construire_etapes(cle_reglage, self.quota)
-        self.resultats = [
-            ResultatEtape(eid, titre) for eid, titre, _, _ in self._lignes_etapes
-        ]
+        self.resultats = [ResultatEtape(eid, titre) for eid, titre, _, _ in self._lignes_etapes]
         for _, titre, _, _ in self._lignes_etapes:
             pastille = _PastilleEtape(titre, self)
             self.widgets_etapes.append(pastille)
@@ -355,9 +354,7 @@ class EcranDemarrage(QWidget):
                     ok, detail = fn()
                 except Exception as exc:
                     ok, detail = False, f"Erreur : {exc}"
-                self.file.put(
-                    ("etat", idx, "ok" if ok else "echec", detail, (idx + 1) / total)
-                )
+                self.file.put(("etat", idx, "ok" if ok else "echec", detail, (idx + 1) / total))
             self.file.put(("fini",))
 
         threading.Thread(target=_worker, daemon=True).start()
@@ -385,13 +382,16 @@ class EcranDemarrage(QWidget):
             return
 
         self.setFixedSize(470, 340)
-        self.msg_etat.setText("Certains contrôles ont échoué. Tu peux réessayer ou continuer en mode local.")
+        self.msg_etat.setText(
+            "Certains contrôles ont échoué. Tu peux réessayer ou continuer en mode local."
+        )
         self.b_reessayer.show()
         self.b_cle.show()
         self.b_continuer.show()
 
     def configurer_cle(self):
         from fenetre_dialogue import DialogueCle
+
         self._dialogue_cle = DialogueCle(self, apres=self.lancer_tests)
         self._dialogue_cle.show()
         self._dialogue_cle.raise_()
@@ -428,14 +428,20 @@ class EcranDemarrage(QWidget):
             cote = int(math.ceil(38 * (self.devicePixelRatioF() or 1.0)))
             if self._logo_lisse is None or self._logo_cote != cote:
                 self._logo_lisse = self.logo.scaled(
-                    cote, cote, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                    cote, cote, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                )
                 self._logo_cote = cote
-            p.drawPixmap(QRectF(cx - t / 2, cy - t / 2, t, t),
-                         self._logo_lisse, QRectF(self._logo_lisse.rect()))
+            p.drawPixmap(
+                QRectF(cx - t / 2, cy - t / 2, t, t),
+                self._logo_lisse,
+                QRectF(self._logo_lisse.rect()),
+            )
 
         f1 = QFont(POLICE)
         f1.setPixelSize(17)
         f1.setBold(True)
         p.setFont(f1)
         p.setPen(QColor(TEXTE))
-        p.drawText(QRectF(r.left() + 68, r.top() + 20, r.width() - 90, 32), Qt.AlignVCenter, "Sigma")
+        p.drawText(
+            QRectF(r.left() + 68, r.top() + 20, r.width() - 90, 32), Qt.AlignVCenter, "Sigma"
+        )

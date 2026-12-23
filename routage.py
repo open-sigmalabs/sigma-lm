@@ -14,6 +14,7 @@ Ordre de verification (le premier qui reconnait la phrase gagne) :
   8. probleme  : petit probleme en texte
   9. modele    : tout le reste
 """
+
 from __future__ import annotations
 
 import re
@@ -34,23 +35,29 @@ class Aiguillage:
     outil: str  # commande, app, refus, carte, devise, maths, outils, probleme, modele, arret
     reponse: str | None = None
     application: Any = None  # ResultatControleApp
-    etat: str = "ok"         # annule ou trop_long quand outil == "arret"
+    etat: str = "ok"  # annule ou trop_long quand outil == "arret"
 
 
 def normaliser(texte: str) -> str:
     """Minuscules, sans accents, apostrophes droites, espaces simples."""
-    t = unicodedata.normalize("NFD", (texte or "").lower().replace("\u2019", "'").replace("\u2018", "'"))
+    t = unicodedata.normalize(
+        "NFD", (texte or "").lower().replace("\u2019", "'").replace("\u2018", "'")
+    )
     t = "".join(c for c in t if not unicodedata.combining(c))
     return " ".join(t.split())
 
 
 # Commandes de la barre. Mot entier : « /mode » oui, « /modele » non.
 COMMANDES = (
-    "mode",                # voir ou changer de mode
-    "lecons", "lecon",     # mode Apprentissage
-    "fichiers", "lire", "ecrire",  # mode Coding
-    "skill", "skills",     # skills locales (5.5)
-    "mcp",                 # outils MCP
+    "mode",  # voir ou changer de mode
+    "lecons",
+    "lecon",  # mode Apprentissage
+    "fichiers",
+    "lire",
+    "ecrire",  # mode Coding
+    "skill",
+    "skills",  # skills locales (5.5)
+    "mcp",  # outils MCP
 )
 _COMMANDE = re.compile(r"/(?:" + "|".join(COMMANDES) + r")(?=\s|$)")
 

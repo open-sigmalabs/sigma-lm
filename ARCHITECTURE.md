@@ -33,8 +33,12 @@ et point d'entrée. Le reste du comportement est réparti par responsabilité.
 
 ## Vérifier
 
+    python -m ruff format --check .
     python -m ruff check .
     python -m unittest tests_assistant tests_architecture tests_entreprise tests_audit
+
+La CI (`.github/workflows/ci.yml`) lance ces controles sur chaque push et chaque
+pull request : lint et format ruff, verification AST, scan gitleaks et tests.
 
 ## Journal : la règle
 

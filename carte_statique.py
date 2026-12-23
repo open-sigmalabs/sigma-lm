@@ -4,6 +4,7 @@ Remplace le moteur web (QtWebEngine) : le lieu est geocode sur Nominatim, les
 tuiles Esri sont telechargees puis assemblees en une image PNG native, dessinee
 dans une carte arrondie PySide6. Aucun navigateur n'est embarque.
 """
+
 from __future__ import annotations
 
 import json
@@ -49,9 +50,14 @@ def geocoder(nom: str, timeout: float = 8.0) -> tuple[float, float] | None:
     with _VERROU:
         if cle in _GEOCACHE:
             return _GEOCACHE[cle]
-    requete_url = "https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode({
-        "format": "json", "limit": 1, "accept-language": "fr", "q": cle,
-    })
+    requete_url = "https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode(
+        {
+            "format": "json",
+            "limit": 1,
+            "accept-language": "fr",
+            "q": cle,
+        }
+    )
     reponse = json.loads(_lire(requete_url, timeout).decode("utf-8", "replace") or "[]")
     resultat = None
     if reponse:
@@ -68,7 +74,9 @@ def geocoder(nom: str, timeout: float = 8.0) -> tuple[float, float] | None:
 
 def url_tuile(z: int, x: int, y: int, satellite: bool = False) -> str:
     service = "World_Imagery" if satellite else "World_Street_Map"
-    return f"https://server.arcgisonline.com/ArcGIS/rest/services/{service}/MapServer/tile/{z}/{y}/{x}"
+    return (
+        f"https://server.arcgisonline.com/ArcGIS/rest/services/{service}/MapServer/tile/{z}/{y}/{x}"
+    )
 
 
 def tuile(z: int, x: int, y: int, satellite: bool = False, timeout: float = 8.0) -> bytes:
@@ -86,7 +94,7 @@ def tuile(z: int, x: int, y: int, satellite: bool = False, timeout: float = 8.0)
 
 def monde(lat: float, lon: float, z: int) -> tuple[float, float]:
     """Position (pixels) du point dans la projection Web Mercator au zoom z."""
-    n = float(2 ** z)
+    n = float(2**z)
     x = (lon + 180.0) / 360.0 * TAILLE_TUILE * n
     latitude = max(-85.0511, min(85.0511, float(lat)))
     rad = math.radians(latitude)
@@ -94,7 +102,9 @@ def monde(lat: float, lon: float, z: int) -> tuple[float, float]:
     return x, y
 
 
-def cadrage(points: list[tuple[float, float]], largeur: int, hauteur: int) -> tuple[int, float, float]:
+def cadrage(
+    points: list[tuple[float, float]], largeur: int, hauteur: int
+) -> tuple[int, float, float]:
     """Choisit le zoom et le centre du monde pour afficher tous les points."""
     if len(points) == 1:
         z = ZOOM_LIEU
@@ -135,6 +145,7 @@ def _pinceau_etiquette(p: QPainter, texte: str, x: float, y: float, couleur: str
 def _est_sombre() -> bool:
     try:
         import theme
+
         return bool(theme.SOMBRE)
     except Exception:
         return False
@@ -182,7 +193,9 @@ def charger_image(
                 (b[0], b[1], destination, "#d93025"),
             ]
         else:
-            lieu = str(spec.get("destination") or spec.get("lieu") or spec.get("titre") or "").strip()
+            lieu = str(
+                spec.get("destination") or spec.get("lieu") or spec.get("titre") or ""
+            ).strip()
             if not lieu:
                 raise ErreurCarte("Lieu introuvable sur OpenStreetMap.")
             position = geocoder(lieu)
@@ -197,7 +210,7 @@ def charger_image(
     z, centre_x, centre_y = cadrage([(pt[0], pt[1]) for pt in points], largeur, hauteur)
     gauche = centre_x - largeur / 2.0
     haut = centre_y - hauteur / 2.0
-    n = 2 ** z
+    n = 2**z
     tx0 = max(0, int(math.floor(gauche / TAILLE_TUILE)))
     ty0 = max(0, int(math.floor(haut / TAILLE_TUILE)))
     tx1 = min(n - 1, int(math.floor((gauche + largeur) / TAILLE_TUILE)))
@@ -215,7 +228,9 @@ def charger_image(
                 try:
                     octets = tuile(z, tx, ty, satellite)
                 except Exception:
-                    raise ErreurCarte("Fond de carte injoignable : vérifiez la connexion.") from None
+                    raise ErreurCarte(
+                        "Fond de carte injoignable : vérifiez la connexion."
+                    ) from None
                 im = QImage()
                 if not im.loadFromData(QByteArray(octets)):
                     raise ErreurCarte("Fond de carte injoignable : vérifiez la connexion.")

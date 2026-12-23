@@ -1,4 +1,5 @@
 """Rapport de support : controle d'installation + journal, a joindre a un ticket."""
+
 from __future__ import annotations
 
 import platform

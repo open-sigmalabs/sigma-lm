@@ -1,4 +1,5 @@
 """Journal, rapport de support et choix du modele."""
+
 import itertools
 import tempfile
 import threading
@@ -66,9 +67,15 @@ class TestJournal(unittest.TestCase):
 
 class TestChoixModele(unittest.TestCase):
     def resoudre(self, choix, **change):
-        etat = dict(action_auto="demander", motif_auto="m", colab_pret=True,
-                    en_ligne_interdit=False, reseau_coupe=False,
-                    cle_presente=True, cle_refusee=False)
+        etat = dict(
+            action_auto="demander",
+            motif_auto="m",
+            colab_pret=True,
+            en_ligne_interdit=False,
+            reseau_coupe=False,
+            cle_presente=True,
+            cle_refusee=False,
+        )
         etat.update(change)
         return choix_modele.resoudre(choix, **etat)
 
@@ -78,10 +85,15 @@ class TestChoixModele(unittest.TestCase):
 
     def test_un_modele_en_ligne_respecte_toujours_les_interdits(self):
         for choix, (interdit, coupe, cle, refus) in itertools.product(
-                ("lite_3.5", "super_3.5", "ultra_3"),
-                itertools.product((False, True), repeat=4)):
-            d = self.resoudre(choix, en_ligne_interdit=interdit, reseau_coupe=coupe,
-                              cle_presente=cle, cle_refusee=refus)
+            ("lite_3.5", "super_3.5", "ultra_3"), itertools.product((False, True), repeat=4)
+        ):
+            d = self.resoudre(
+                choix,
+                en_ligne_interdit=interdit,
+                reseau_coupe=coupe,
+                cle_presente=cle,
+                cle_refusee=refus,
+            )
             autorise = not interdit and not coupe and cle and not refus
             self.assertEqual(d.action, "en_ligne" if autorise else "refus")
 
@@ -99,17 +111,24 @@ class TestExportRapport(unittest.TestCase):
 
         import fenetre_dialogue
         from tests_assistant import _Isole, charger_sigma_module
+
         app = QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as tmp:
             fen, _ = _Isole.fenetre(charger_sigma_module(), tmp)
             dlg = fenetre_dialogue.DialogueReglages(fen)
             cible = Path(tmp) / "rapport.txt"
             try:
-                with mock.patch.object(fenetre_dialogue.QFileDialog, "getSaveFileName",
-                                       return_value=(str(cible), "")), \
-                        mock.patch.object(rapport_support, "composer", return_value="ok"), \
-                        mock.patch.object(fenetre_dialogue.en_fond, "lancer",
-                                          lambda f, fini, _p: fini(f(), None)):
+                with (
+                    mock.patch.object(
+                        fenetre_dialogue.QFileDialog,
+                        "getSaveFileName",
+                        return_value=(str(cible), ""),
+                    ),
+                    mock.patch.object(rapport_support, "composer", return_value="ok"),
+                    mock.patch.object(
+                        fenetre_dialogue.en_fond, "lancer", lambda f, fini, _p: fini(f(), None)
+                    ),
+                ):
                     dlg.btn_rapport.click()
                 self.assertEqual(cible.read_text(encoding="utf-8"), "ok")
             finally:

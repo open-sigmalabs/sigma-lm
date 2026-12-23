@@ -12,6 +12,7 @@ un fichier deja present n'est pas ecrase ; un index de format inconnu est copie 
 d'etre refait. Module sans Qt : les reglages arrivent sous forme d'objets « comme
 QSettings » (allKeys, value, contains, setValue).
 """
+
 from __future__ import annotations
 
 import datetime
@@ -112,8 +113,9 @@ def migrer_index(vault) -> str:
             conn.close()
             return "ok"
         conn.close()
-        copie = vault / ("(.memoire.db.format-inconnu-" +
-                         datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + ")")
+        copie = vault / (
+            "(.memoire.db.format-inconnu-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + ")"
+        )
         shutil.copy2(base, copie)
         return "sauvegarde"
     except Exception:
@@ -157,8 +159,7 @@ def migrer_memoire(vault, journal=None) -> dict:
     if journal:
         try:
             with Path(journal).open("a", encoding="utf-8") as f:
-                f.write(f"{datetime.datetime.now().isoformat(timespec='seconds')} "
-                        f"{resultat}\n")
+                f.write(f"{datetime.datetime.now().isoformat(timespec='seconds')} {resultat}\n")
         except OSError:
             pass
     return resultat

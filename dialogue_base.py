@@ -1,4 +1,5 @@
 """Carte commune des fenetres de dialogue : styles et cadre."""
+
 import icones
 import langue
 import theme
@@ -83,8 +84,7 @@ _CHAMPS = (
     "QCheckBox::indicator:hover { border-color: #3a6fd8; background: #e4ecfb; }"
     "QCheckBox::indicator:focus { border: 2px solid #3a6fd8; }"
     "QCheckBox::indicator:disabled { border-color: #a8adb4; background: #f8f9fb; }"
-    "QCheckBox::indicator:checked { background: #3a6fd8; border-color: #3a6fd8; "
-    + _COCHE + "}"
+    "QCheckBox::indicator:checked { background: #3a6fd8; border-color: #3a6fd8; " + _COCHE + "}"
     "QCheckBox::indicator:checked:hover { background: #2f5fc0; border-color: #2f5fc0; }"
     "QCheckBox::indicator:checked:disabled { background: #a9bfe9; border-color: #a9bfe9; }"
 )
@@ -98,11 +98,12 @@ _STYLE_ACCUEIL = c(
     "QLabel#titre { font-size: 22px; font-weight: 600; }"
     "QLabel#sous_titre { color: #686b6e; font-size: 13px; }"
     "QLabel#etape { color: #686b6e; font-size: 12px; }"
-    + _CHAMPS + _BOUTONS +
-    "QLineEdit { border-radius: 16px; padding: 9px 14px; }"
-    "QPushButton[choix=\"true\"] { text-align: left; border-radius: 16px; padding: 11px 16px; "
+    + _CHAMPS
+    + _BOUTONS
+    + "QLineEdit { border-radius: 16px; padding: 9px 14px; }"
+    'QPushButton[choix="true"] { text-align: left; border-radius: 16px; padding: 11px 16px; '
     "font-weight: 400; }"
-    "QPushButton[choix=\"true\"]:checked { background: #e4ecfb; color: #1f4fb4; "
+    'QPushButton[choix="true"]:checked { background: #e4ecfb; color: #1f4fb4; '
     "border: 1px solid #3a6fd8; font-weight: 600; }"
     "QProgressBar { background: #e3e6ea; border: none; border-radius: 5px; "
     "min-height: 10px; max-height: 10px; }"
@@ -205,16 +206,16 @@ _STYLE_COLAB = _STYLE_REGLAGES + c(
     "QFrame#carte QLabel { background: transparent; }"
     "QLabel#numero { background: #f0f2f5; color: #444746; border-radius: 13px; "
     "font-size: 13px; font-weight: 600; }"
-    "QLabel#numero[etat=\"actif\"] { background: #3a6fd8; color: #ffffff; }"
-    "QLabel#numero[etat=\"fait\"] { background: #e6f4ea; color: #146c2e; }"
+    'QLabel#numero[etat="actif"] { background: #3a6fd8; color: #ffffff; }'
+    'QLabel#numero[etat="fait"] { background: #e6f4ea; color: #146c2e; }'
     "QLabel#carte_titre { font-size: 15px; font-weight: 600; }"
     "QLabel#aide { color: #686b6e; font-size: 12px; }"
     "QLabel#pastille { color: #444746; background: #f0f2f5; border-radius: 12px; "
     "padding: 5px 12px; font-size: 12px; font-weight: 600; }"
-    "QLabel#pastille[etat=\"actif\"] { color: #1f4fb4; background: #e4ecfb; }"
-    "QLabel#pastille[etat=\"fait\"] { color: #146c2e; background: #e6f4ea; }"
-    "QLabel#pastille[etat=\"erreur\"] { color: #b3261e; background: #fce8e6; }"
-    "QLabel#statut[etat=\"erreur\"] { color: #b3261e; }"
+    'QLabel#pastille[etat="actif"] { color: #1f4fb4; background: #e4ecfb; }'
+    'QLabel#pastille[etat="fait"] { color: #146c2e; background: #e6f4ea; }'
+    'QLabel#pastille[etat="erreur"] { color: #b3261e; background: #fce8e6; }'
+    'QLabel#statut[etat="erreur"] { color: #b3261e; }'
     "QProgressBar { min-height: 8px; max-height: 8px; border-radius: 4px; }"
     "QProgressBar::chunk { border-radius: 4px; }"
     "QPlainTextEdit#journal { font-family: Consolas, monospace; font-size: 11px; "
@@ -228,8 +229,7 @@ class _DialogueCarte(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._glisse = None
-        self.setWindowFlags(
-            Qt.FramelessWindowHint | Qt.Dialog | Qt.WindowStaysOnTopHint)
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog | Qt.WindowStaysOnTopHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
 
     def showEvent(self, e):

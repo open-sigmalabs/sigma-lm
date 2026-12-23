@@ -14,6 +14,7 @@ Les bibliotheques qui ne passent pas par `socket` de Python (comme la recherche 
 
 Module sans Qt : importable partout.
 """
+
 from __future__ import annotations
 
 import ipaddress
@@ -70,7 +71,7 @@ def verifier(cible: str = "") -> None:
 def _hote_adresse(adresse):
     if isinstance(adresse, tuple) and adresse:
         return adresse[0]
-    return None   # socket Unix (chemin) : local par nature
+    return None  # socket Unix (chemin) : local par nature
 
 
 def couper() -> None:
@@ -78,7 +79,7 @@ def couper() -> None:
     global _coupe, _installe
     with _verrou:
         _coupe = True
-        os.environ[VARIABLE] = "1"   # les processus enfants heritent de la coupure
+        os.environ[VARIABLE] = "1"  # les processus enfants heritent de la coupure
         if _installe:
             return
         _installe = True

@@ -3,6 +3,7 @@
 Charges par tests_assistant.py : `python -m unittest tests_assistant` les lance tous
 (donc la CI aussi).
 """
+
 from __future__ import annotations
 
 import base64
@@ -25,16 +26,25 @@ _ICI = Path(__file__).resolve().parent
 
 def _sous_processus(theme_choisi, code, corps):
     """Execute `corps` dans un Qt tout neuf avec SIGMA_THEME ; renvoie la sortie standard."""
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=tempfile.mkdtemp(),
-               SIGMA_THEME=theme_choisi)
-    script = ("import sys, tempfile; sys.path.insert(0, %r)\n"
-              "from PySide6.QtWidgets import QApplication\n"
-              "app = QApplication([])\n"
-              "import tests_assistant as T, langue, theme, fenetre_dialogue as FD\n"
-              "m = T.charger_sigma_module(); m.charger_police(app); langue.choisir(%r)\n"
-              % (str(_ICI), code)) + corps
-    proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
-                          timeout=120, env=env, cwd=str(_ICI))
+    env = dict(
+        os.environ, QT_QPA_PLATFORM="offscreen", HOME=tempfile.mkdtemp(), SIGMA_THEME=theme_choisi
+    )
+    script = (
+        "import sys, tempfile; sys.path.insert(0, %r)\n"
+        "from PySide6.QtWidgets import QApplication\n"
+        "app = QApplication([])\n"
+        "import tests_assistant as T, langue, theme, fenetre_dialogue as FD\n"
+        "m = T.charger_sigma_module(); m.charger_police(app); langue.choisir(%r)\n"
+        % (str(_ICI), code)
+    ) + corps
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=env,
+        cwd=str(_ICI),
+    )
     if proc.returncode != 0:
         raise AssertionError(proc.stderr[-500:])
     return proc.stdout
@@ -47,6 +57,7 @@ class TestFinitionsDesign(unittest.TestCase):
     def setUpClass(cls):
         from PySide6.QtWidgets import QApplication
         from tests_assistant import charger_sigma_module
+
         cls.app = QApplication.instance() or QApplication([])
         cls.sigma_mod = charger_sigma_module()
 
@@ -57,21 +68,39 @@ class TestFinitionsDesign(unittest.TestCase):
         import demarrage
         import interface
         import fenetre_dialogue  # noqa: F401
+
         self.assertEqual(interface.POLICE, "Segoe UI")
         self.assertEqual(demarrage.POLICE, "Segoe UI")
-        for fichier in ("interface.py", "demarrage.py", "fenetre_dialogue.py",
-                        "fenetre_menu.py", "fenetre_reglages.py", "sigma.pyw",
-                        "design.py", "palette.py", "dialogue_base.py", "dialogue_accueil.py",
-                        "dialogue_colab.py", "dialogue_statut.py", "barre_disposition.py", "barre_peinture.py", "barre_voix.py", "barre_envoi.py", "barre_reponse.py"):
+        for fichier in (
+            "interface.py",
+            "demarrage.py",
+            "fenetre_dialogue.py",
+            "fenetre_menu.py",
+            "fenetre_reglages.py",
+            "sigma.pyw",
+            "design.py",
+            "palette.py",
+            "dialogue_base.py",
+            "dialogue_accueil.py",
+            "dialogue_colab.py",
+            "dialogue_statut.py",
+            "barre_disposition.py",
+            "barre_peinture.py",
+            "barre_voix.py",
+            "barre_envoi.py",
+            "barre_reponse.py",
+        ):
             self.assertNotIn("Google Sans", (_ICI / fichier).read_text(encoding="utf-8"), fichier)
         self.assertNotIn("GoogleSans", (_ICI / "build_exe.ps1").read_text(encoding="utf-8"))
         self.assertFalse((_ICI / "fonts").exists())
 
     def test_case_a_cocher_dessinee_dans_les_deux_themes(self):
         import theme
+
         for choisi, (r, v, b, fichier) in (
-                ("clair", (58, 111, 216, "coche_ffffff.png")),
-                ("sombre", (66, 133, 244, "coche_131314.png"))):
+            ("clair", (58, 111, 216, "coche_ffffff.png")),
+            ("sombre", (66, 133, 244, "coche_131314.png")),
+        ):
             corps = (
                 "from PySide6.QtWidgets import QDialog, QVBoxLayout, QCheckBox\n"
                 "d = QDialog(); d.setStyleSheet(FD._STYLE); l = QVBoxLayout(d)\n"
@@ -92,6 +121,7 @@ class TestFinitionsDesign(unittest.TestCase):
     def test_ordre_de_tabulation_des_reglages(self):
         import fenetre_dialogue as fd
         from tests_assistant import _Isole
+
         with tempfile.TemporaryDirectory() as tmp:
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
             dlg = fd.DialogueReglages(fen)
@@ -99,7 +129,7 @@ class TestFinitionsDesign(unittest.TestCase):
                 dlg.show()
                 self.app.processEvents()
                 suivant = dlg.barre_laterale.nextInFocusChain()
-                for _ in range(6):   # le QListWidget a un widget interne avant la page
+                for _ in range(6):  # le QListWidget a un widget interne avant la page
                     if dlg.onglets.isAncestorOf(suivant):
                         break
                     suivant = suivant.nextInFocusChain()
@@ -107,8 +137,9 @@ class TestFinitionsDesign(unittest.TestCase):
                 # chaque page a un titre et une description
                 for i in range(dlg.onglets.count()):
                     page = dlg.onglets.widget(i)
-                    titres = [w for w in page.findChildren(fd.QLabel)
-                              if w.objectName() == "page_titre"]
+                    titres = [
+                        w for w in page.findChildren(fd.QLabel) if w.objectName() == "page_titre"
+                    ]
                     self.assertEqual(len(titres), 1, i)
                     self.assertTrue(titres[0].text().strip())
             finally:
@@ -118,6 +149,7 @@ class TestFinitionsDesign(unittest.TestCase):
     def test_titres_des_pages_traduits(self):
         import fenetre_dialogue as fd
         from tests_assistant import _Isole
+
         with tempfile.TemporaryDirectory() as tmp:
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
             dlg = fd.DialogueReglages(fen)
@@ -129,8 +161,9 @@ class TestFinitionsDesign(unittest.TestCase):
                 langue.traduire_interface(dlg)
                 self.assertEqual(dlg.onglets.tabText(5), "Voice")
                 page = dlg.onglets.widget(5)
-                titres = [w.text() for w in page.findChildren(fd.QLabel)
-                          if w.objectName() == "page_titre"]
+                titres = [
+                    w.text() for w in page.findChildren(fd.QLabel) if w.objectName() == "page_titre"
+                ]
                 self.assertEqual(titres, ["Voice"])
             finally:
                 dlg.close()
@@ -140,14 +173,17 @@ class TestFinitionsDesign(unittest.TestCase):
         import fenetre_dialogue as fd
         from tests_assistant import _Isole
         from config import VERSION
+
         with tempfile.TemporaryDirectory() as tmp:
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
             dlg = fd.DialogueReglages(fen)
             try:
                 self.assertEqual(dlg.btn_statut.text(), "Quota && statut NVIDIA…")
                 textes = [w.text() for w in dlg.findChildren(fd.QLabel)]
-                self.assertTrue(any(t.startswith(f"Version {VERSION}") and "dossier :" in t
-                                    for t in textes), textes)
+                self.assertTrue(
+                    any(t.startswith(f"Version {VERSION}") and "dossier :" in t for t in textes),
+                    textes,
+                )
                 langue.choisir("en")
                 self.assertEqual(langue.t("Quota && statut NVIDIA…"), "NVIDIA quota and status…")
                 self.assertEqual(langue.t("— dossier :"), "— folder:")
@@ -187,6 +223,7 @@ def _son(secondes, niveau=3000):
     """Audio int16 mono 16 kHz : un carre d'amplitude `niveau` (0 = silence)."""
     from array import array
     import voix
+
     n = int(secondes * voix.FREQUENCE)
     return array("h", [niveau if (i // 40) % 2 else -niveau for i in range(n)]).tobytes()
 
@@ -195,10 +232,12 @@ class TestVoixDictee(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from PySide6.QtWidgets import QApplication
+
         cls.app = QApplication.instance() or QApplication([])
 
     def _dictee(self, textes, source=None):
         import voix
+
         textes = list(textes)
 
         def transcrire(_donnees, _langue="fr"):
@@ -222,7 +261,7 @@ class TestVoixDictee(unittest.TestCase):
         self.assertFalse(d.ecoute)
         self.assertEqual(source.arrets, 1)
         self.assertEqual(erreurs, [])
-        d.arreter()             # second arret : sans effet
+        d.arreter()  # second arret : sans effet
         self.assertEqual(source.arrets, 1)
 
     def test_erreur_micro_message_clair(self):
@@ -235,16 +274,17 @@ class TestVoixDictee(unittest.TestCase):
     def test_texte_incremental_provisoire_puis_confirme(self):
         d, _source, recu, _erreurs = self._dictee(["bonjour", "bonjour à tous"])
         self.assertTrue(d.demarrer())
-        d.traiter(_son(1.0))              # 1 s : texte provisoire
+        d.traiter(_son(1.0))  # 1 s : texte provisoire
         self.assertEqual(recu[-1], "bonjour")
-        d.traiter(_son(1.0))              # 2 s : texte provisoire mis a jour
+        d.traiter(_son(1.0))  # 2 s : texte provisoire mis a jour
         self.assertEqual(recu[-1], "bonjour à tous")
-        d.traiter(_son(1.0, niveau=0))    # silence : le segment est confirme
+        d.traiter(_son(1.0, niveau=0))  # silence : le segment est confirme
         self.assertEqual(recu[-1], "bonjour à tous")
         d.arreter()
 
     def test_disponibilite_sans_dependance(self):
         import voix
+
         with mock.patch("voix.importlib.util.find_spec", return_value=None):
             ok, message = voix.disponibilite()
         self.assertFalse(ok)
@@ -284,10 +324,12 @@ class TestVoixDictee(unittest.TestCase):
                 self.termine += 1
 
         proc = _Proces()
-        with mock.patch.object(voix, "lecture_disponible", return_value=(True, "")), \
-                mock.patch.object(voix, "_voix_clonee_pret", return_value=False), \
-                mock.patch.object(voix, "_piper_pret", return_value=False), \
-                mock.patch.object(voix.subprocess, "Popen", return_value=proc):
+        with (
+            mock.patch.object(voix, "lecture_disponible", return_value=(True, "")),
+            mock.patch.object(voix, "_voix_clonee_pret", return_value=False),
+            mock.patch.object(voix, "_piper_pret", return_value=False),
+            mock.patch.object(voix.subprocess, "Popen", return_value=proc),
+        ):
             self.assertTrue(voix.lire("bonjour"))
             self.assertTrue(voix.lecture_en_cours())
             voix.arreter_lecture()
@@ -304,6 +346,7 @@ class TestVoixDansLaBarre(unittest.TestCase):
     def setUpClass(cls):
         from PySide6.QtWidgets import QApplication
         from tests_assistant import charger_sigma_module
+
         cls.app = QApplication.instance() or QApplication([])
         cls.sigma_mod = charger_sigma_module()
 
@@ -313,10 +356,12 @@ class TestVoixDansLaBarre(unittest.TestCase):
     def _fen(self, tmp, valeurs=None, textes=("bonjour",)):
         import voix
         from tests_assistant import _Isole
+
         fen, _ini = _Isole.fenetre(self.sigma_mod, tmp, valeurs)
         fen.appels = []
-        fen._demarrer_execution = (
-            lambda msgs, c, h, utiliser_cloud=False: fen.appels.append((utiliser_cloud, msgs)))
+        fen._demarrer_execution = lambda msgs, c, h, utiliser_cloud=False: fen.appels.append(
+            (utiliser_cloud, msgs)
+        )
         source = _SourceFactice()
         file_textes = list(textes)
 
@@ -402,8 +447,10 @@ class TestVoixDansLaBarre(unittest.TestCase):
             fen, source = self._fen(tmp)
             try:
                 fen.show()
-                with mock.patch("socket.create_connection", side_effect=AssertionError("réseau")), \
-                        mock.patch("urllib.request.urlopen", side_effect=AssertionError("réseau")):
+                with (
+                    mock.patch("socket.create_connection", side_effect=AssertionError("réseau")),
+                    mock.patch("urllib.request.urlopen", side_effect=AssertionError("réseau")),
+                ):
                     fen.basculer_dictee()
                     source.appareil.pret = _son(1.0)
                     fen.voix.traiter(source.appareil.readAll())
@@ -419,11 +466,13 @@ class TestVoixDansLaBarre(unittest.TestCase):
                 fen.ouvert = True
                 fen.placer()
                 appels = []
-                with mock.patch("packs.voix_installe", return_value=True), \
-                        mock.patch("voix.lecture_disponible", return_value=(True, "")), \
-                        mock.patch("voix.lire", side_effect=lambda t: appels.append(t) or True), \
-                        mock.patch("voix.arreter_lecture"), \
-                        mock.patch("voix.lecture_en_cours", return_value=False):
+                with (
+                    mock.patch("packs.voix_installe", return_value=True),
+                    mock.patch("voix.lecture_disponible", return_value=(True, "")),
+                    mock.patch("voix.lire", side_effect=lambda t: appels.append(t) or True),
+                    mock.patch("voix.arreter_lecture"),
+                    mock.patch("voix.lecture_en_cours", return_value=False),
+                ):
                     fen.basculer_lecture()
                     self.assertTrue(fen.lecture_active)
                     self.assertEqual(appels, ["Bonjour"])
@@ -441,7 +490,9 @@ class TestVoixDansLaBarre(unittest.TestCase):
                 fen.recu = "Bonjour"
                 fen.ouvert = True
                 appels_pack = []
-                fen.lancer_pack = lambda nom, suite=None, modele="gemma-3-1b-it": appels_pack.append(nom)
+                fen.lancer_pack = lambda nom, suite=None, modele="gemma-3-1b-it": (
+                    appels_pack.append(nom)
+                )
                 with mock.patch("packs.voix_installe", return_value=False):
                     fen.basculer_lecture()
                 self.assertEqual(appels_pack, ["voix"])
@@ -457,13 +508,18 @@ class TestVoixDansLaBarre(unittest.TestCase):
     def test_mode_hors_ligne_et_packs(self):
         import packs
         from tests_assistant import _Isole
+
         with tempfile.TemporaryDirectory() as tmp:
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
             try:
                 appels = []
-                fen.lancer_pack = lambda nom, suite=None, modele="gemma-3-1b-it": appels.append((nom, modele))
-                with mock.patch("packs.hors_ligne_installe", return_value=False), \
-                        mock.patch("packs.voix_installe", return_value=False):
+                fen.lancer_pack = lambda nom, suite=None, modele="gemma-3-1b-it": appels.append(
+                    (nom, modele)
+                )
+                with (
+                    mock.patch("packs.hors_ligne_installe", return_value=False),
+                    mock.patch("packs.voix_installe", return_value=False),
+                ):
                     self.assertFalse(packs.est_installe("hors_ligne", tmp))
                     self.assertFalse(packs.est_installe("confidentialite", tmp))
                     self.assertFalse(packs.est_installe("voix", tmp))
@@ -474,13 +530,23 @@ class TestVoixDansLaBarre(unittest.TestCase):
                     self.assertTrue(self.sigma_mod.MODE_HORS_LIGNE)
                     fen.activer_hors_ligne(False)
                     self.assertFalse(self.sigma_mod.MODE_HORS_LIGNE)
-                    with mock.patch.object(self.sigma_mod.colab_sigma, "actif", return_value=True), \
-                            mock.patch.object(self.sigma_mod.colab_sigma, "demander",
-                                              side_effect=AssertionError("Colab appelé hors-ligne")), \
-                            mock.patch.object(self.sigma_mod.urllib.request, "urlopen",
-                                              side_effect=AssertionError("réseau")):
+                    with (
+                        mock.patch.object(self.sigma_mod.colab_sigma, "actif", return_value=True),
+                        mock.patch.object(
+                            self.sigma_mod.colab_sigma,
+                            "demander",
+                            side_effect=AssertionError("Colab appelé hors-ligne"),
+                        ),
+                        mock.patch.object(
+                            self.sigma_mod.urllib.request,
+                            "urlopen",
+                            side_effect=AssertionError("réseau"),
+                        ),
+                    ):
                         self.sigma_mod._maj_mode_hors_ligne(True)
-                        flux = self.sigma_mod.demander([], __import__("threading").Event(), "m", 0.4)
+                        flux = self.sigma_mod.demander(
+                            [], __import__("threading").Event(), "m", 0.4
+                        )
                         with self.assertRaises(AssertionError):
                             next(flux)
                         self.sigma_mod._maj_mode_hors_ligne(False)
@@ -490,6 +556,7 @@ class TestVoixDansLaBarre(unittest.TestCase):
     def test_page_voix_des_reglages(self):
         import fenetre_dialogue as fd
         from tests_assistant import _Isole
+
         with tempfile.TemporaryDirectory() as tmp:
             fen, _ini = _Isole.fenetre(self.sigma_mod, tmp)
             dlg = fd.DialogueReglages(fen)
@@ -511,7 +578,8 @@ def _empreinte_dossier(dossier):
     return sorted(
         (p.relative_to(dossier).as_posix(), p.read_bytes() if p.is_file() else None)
         for p in dossier.rglob("*")
-        if not any(part in (".sauvegarde", ".maj_staging") for part in p.parts))
+        if not any(part in (".sauvegarde", ".maj_staging") for part in p.parts)
+    )
 
 
 class TestPacks(unittest.TestCase):
@@ -520,6 +588,7 @@ class TestPacks(unittest.TestCase):
     def test_archives_et_telechargements_surs(self):
         import hashlib
         import packs
+
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             contenu = b"contenu de test" * 100
@@ -530,8 +599,12 @@ class TestPacks(unittest.TestCase):
             reponse.read.side_effect = [contenu, b""]
             vus = []
             with mock.patch("urllib.request.urlopen", return_value=reponse):
-                chemin = packs._telecharger("https://exemple.invalid/f", base / "f", sha,
-                                            progres=lambda r, t: vus.append((r, t)))
+                chemin = packs._telecharger(
+                    "https://exemple.invalid/f",
+                    base / "f",
+                    sha,
+                    progres=lambda r, t: vus.append((r, t)),
+                )
             self.assertEqual(chemin.read_bytes(), contenu)
             self.assertEqual(vus[-1], (len(contenu), len(contenu)))
             with self.assertRaises(ValueError):
@@ -554,12 +627,16 @@ class TestPacks(unittest.TestCase):
 
     def test_pack_hors_ligne_installe_llama_et_modele(self):
         import packs
+
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             with zipfile.ZipFile(base / "llama.zip", "w") as z:
                 z.writestr("llama-server.exe", "exe")
             appels = []
-            def faux_telecharger(url, destination, sha256="", progres=None, arret=None, timeout=120):
+
+            def faux_telecharger(
+                url, destination, sha256="", progres=None, arret=None, timeout=120
+            ):
                 appels.append(url)
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 if destination.suffix == ".zip":
@@ -569,26 +646,32 @@ class TestPacks(unittest.TestCase):
                 if progres:
                     progres(10, 10)
                 return destination
+
             def faux_modele(modele, dossier_modeles=None, progres=None, arret=None):
                 cible = Path(dossier_modeles) / modele.fichier
                 cible.write_bytes(b"GGUF")
                 if progres:
                     progres(10, 10)
                 return cible
-            with mock.patch.object(packs, "_telecharger", side_effect=faux_telecharger), \
-                    mock.patch.object(packs.modeles_locaux, "telecharger", side_effect=faux_modele):
+
+            with (
+                mock.patch.object(packs, "_telecharger", side_effect=faux_telecharger),
+                mock.patch.object(packs.modeles_locaux, "telecharger", side_effect=faux_modele),
+            ):
                 ok = packs.installer_hors_ligne(dossier=base, journal=lambda _m: None)
             self.assertTrue(ok)
             self.assertTrue((base / "llama" / "llama-server.exe").is_file())
             self.assertTrue((base / "modeles" / "gemma-3-1b-it-Q4_K_M.gguf").is_file())
-            self.assertEqual(packs.modeles_locaux.lire_choix(base / "modeles"),
-                             "gemma-3-1b-it-Q4_K_M.gguf")
+            self.assertEqual(
+                packs.modeles_locaux.lire_choix(base / "modeles"), "gemma-3-1b-it-Q4_K_M.gguf"
+            )
             self.assertTrue(any("llama-b13523" in u for u in appels))
             self.assertTrue(packs.hors_ligne_installe(base))
 
     def test_pack_voix_extrait_les_roues_et_verifie_etat(self):
         import hashlib
         import packs
+
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             roue = base / "fausse.whl"
@@ -596,31 +679,41 @@ class TestPacks(unittest.TestCase):
                 z.writestr("faster_whisper/__init__.py", "# ok")
                 z.writestr("piper_tts/__init__.py", "# ok")
             sha = hashlib.sha256(roue.read_bytes()).hexdigest()
-            def faux_telecharger(url, destination, sha256="", progres=None, arret=None, timeout=120):
+
+            def faux_telecharger(
+                url, destination, sha256="", progres=None, arret=None, timeout=120
+            ):
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 destination.write_bytes(roue.read_bytes())
                 if progres:
                     progres(5, 5)
                 return destination
+
             def faux_whisper(destination=None, journal=print, progres=None, arret=None):
                 dossier = Path(destination) if destination else base / "w"
                 dossier.mkdir(parents=True, exist_ok=True)
                 (dossier / "model.bin").write_bytes(b"w")
                 (dossier / "config.json").write_bytes(b"{}")
                 return True
+
             def faux_piper(destination=None, journal=print, progres=None, arret=None):
                 dossier = Path(destination) if destination else base / "p"
                 dossier.mkdir(parents=True, exist_ok=True)
                 (dossier / "fr_FR-siwis-medium.onnx").write_bytes(b"p")
                 (dossier / "fr_FR-siwis-medium.onnx.json").write_bytes(b"{}")
                 return True
-            with mock.patch.object(packs, "ROUES_VOIX", (("fausse.whl", "https://x", sha),)), \
-                    mock.patch.object(packs, "_telecharger", side_effect=faux_telecharger), \
-                    mock.patch.object(packs._installer_voix, "installer", side_effect=faux_whisper), \
-                    mock.patch.object(packs._installer_voix, "installer_piper", side_effect=faux_piper):
+
+            with (
+                mock.patch.object(packs, "ROUES_VOIX", (("fausse.whl", "https://x", sha),)),
+                mock.patch.object(packs, "_telecharger", side_effect=faux_telecharger),
+                mock.patch.object(packs._installer_voix, "installer", side_effect=faux_whisper),
+                mock.patch.object(packs._installer_voix, "installer_piper", side_effect=faux_piper),
+            ):
                 ok = packs.installer_voix(dossier=base, journal=lambda _m: None)
             self.assertTrue(ok)
-            self.assertTrue((base / "modeles" / "voix_py" / "faster_whisper" / "__init__.py").is_file())
+            self.assertTrue(
+                (base / "modeles" / "voix_py" / "faster_whisper" / "__init__.py").is_file()
+            )
             self.assertTrue((base / "modeles" / "voix_py" / "piper_tts" / "__init__.py").is_file())
             self.assertTrue(packs.voix_installe(base))
 
@@ -630,6 +723,7 @@ class TestAttaquesMiseAJour(unittest.TestCase):
 
     def setUp(self):
         import mise_a_jour
+
         self.mj = mise_a_jour
         self.tmp = Path(tempfile.mkdtemp())
         self.prog = self.tmp / "bin"
@@ -645,7 +739,7 @@ class TestAttaquesMiseAJour(unittest.TestCase):
                 z.writestr(nom, contenu)
             for nom, cible in symlinks:
                 info = zipfile.ZipInfo(nom)
-                info.external_attr = (0o120777 << 16)
+                info.external_attr = 0o120777 << 16
                 z.writestr(info, cible)
         return tampon.getvalue()
 
@@ -661,51 +755,72 @@ class TestAttaquesMiseAJour(unittest.TestCase):
         self.assertFalse((self.tmp / "evil.txt").exists())
         self._refuse(self._zip({"sigma.pyw": "# neuf", "/absolu.txt": "x"}), "absolu")
         self._refuse(self._zip({"sigma.pyw": "# neuf", "C:/evil.txt": "x"}), "absolu")
-        self._refuse(self._zip({"sigma.pyw": "# neuf"}, symlinks=[("lien", "/etc/passwd")]),
-                     "lien symbolique")
+        self._refuse(
+            self._zip({"sigma.pyw": "# neuf"}, symlinks=[("lien", "/etc/passwd")]),
+            "lien symbolique",
+        )
 
     def test_sigma_pyw_absent_refuse(self):
         self._refuse(self._zip({"config.py": "VERSION = '9.9.9'\n"}), "sigma.pyw")
 
     def test_fichiers_proteges_et_trop_gros_ignores(self):
         (self.prog / ".env").write_text("CLE=secret", encoding="utf-8")
-        for dossier, nom in (("skills", "skill.md"), ("modele_pii", "modele.onnx"),
-                             ("modeles", "modele.gguf"), ("llama", "llama-server.exe"),
-                             ("Memoire", "note.md")):
+        for dossier, nom in (
+            ("skills", "skill.md"),
+            ("modele_pii", "modele.onnx"),
+            ("modeles", "modele.gguf"),
+            ("llama", "llama-server.exe"),
+            ("Memoire", "note.md"),
+        ):
             (self.prog / dossier).mkdir()
             (self.prog / dossier / nom).write_text("local", encoding="utf-8")
         (self.prog / "gros.py").write_bytes(b"x" * (self.mj.LIMITE_FICHIER + 1))
         (self.prog / "binaire.exe").write_bytes(b"MZ")
         avant = {k: v for k, v in _empreinte_dossier(self.prog)}
-        octets = self._zip({
-            "sigma.pyw": "# neuf",
-            ".env": "CLE=vole",
-            "cle.pem": "cle",
-            "Memoire/note.md": "ecrase",
-            "skills/skill.md": "ecrase",
-            "modele_pii/modele.onnx": "ecrase",
-            "modeles/modele.gguf": "ecrase",
-            "llama/llama-server.exe": "ecrase",
-            "gros.py": b"x" * (self.mj.LIMITE_FICHIER + 1),
-            "binaire.exe": "MZ",
-            "nouveau.py": "x",
-        })
-        resultat = self.mj.appliquer(octets, self.prog, self.prog / ".sauvegarde" / "20260101-000000")
-        self.assertEqual(resultat["fichiers"], 2)   # sigma.pyw et nouveau.py seulement
+        octets = self._zip(
+            {
+                "sigma.pyw": "# neuf",
+                ".env": "CLE=vole",
+                "cle.pem": "cle",
+                "Memoire/note.md": "ecrase",
+                "skills/skill.md": "ecrase",
+                "modele_pii/modele.onnx": "ecrase",
+                "modeles/modele.gguf": "ecrase",
+                "llama/llama-server.exe": "ecrase",
+                "gros.py": b"x" * (self.mj.LIMITE_FICHIER + 1),
+                "binaire.exe": "MZ",
+                "nouveau.py": "x",
+            }
+        )
+        resultat = self.mj.appliquer(
+            octets, self.prog, self.prog / ".sauvegarde" / "20260101-000000"
+        )
+        self.assertEqual(resultat["fichiers"], 2)  # sigma.pyw et nouveau.py seulement
         apres = dict(_empreinte_dossier(self.prog))
         self.assertEqual(apres["sigma.pyw"], b"# neuf")
-        for cle in (".env", "Memoire/note.md", "skills/skill.md", "modele_pii/modele.onnx",
-                    "modeles/modele.gguf", "llama/llama-server.exe", "gros.py",
-                    "binaire.exe"):
+        for cle in (
+            ".env",
+            "Memoire/note.md",
+            "skills/skill.md",
+            "modele_pii/modele.onnx",
+            "modeles/modele.gguf",
+            "llama/llama-server.exe",
+            "gros.py",
+            "binaire.exe",
+        ):
             self.assertEqual(apres[cle], avant[cle], cle)
         self.assertNotIn("cle.pem", apres)
 
     def test_signature_absente_mauvaise_et_valide(self):
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
         privee = Ed25519PrivateKey.generate()
-        pub = base64.b64encode(privee.public_key().public_bytes(
-            serialization.Encoding.Raw, serialization.PublicFormat.Raw)).decode()
+        pub = base64.b64encode(
+            privee.public_key().public_bytes(
+                serialization.Encoding.Raw, serialization.PublicFormat.Raw
+            )
+        ).decode()
         octets = b"archive"
         sig = base64.b64encode(privee.sign(octets)).decode()
         self.mj.verifier_signature(octets, sig, cle=pub)
@@ -719,12 +834,14 @@ class TestAttaquesMiseAJour(unittest.TestCase):
             self.mj.installer({"zip": "https://github.com/a/b"}, self.prog, appel)
         appel.assert_not_called()
         with self.assertRaises(self.mj.ErreurMiseAJour):
-            self.mj.installer({"zip": "https://github.com/a/b", "sha256": "0" * 64},
-                              self.prog, appel)
+            self.mj.installer(
+                {"zip": "https://github.com/a/b", "sha256": "0" * 64}, self.prog, appel
+            )
         appel.assert_not_called()
 
     def test_sha256(self):
         import hashlib
+
         octets = b"archive"
         self.mj.verifier_empreinte(octets, hashlib.sha256(octets).hexdigest())
         with self.assertRaises(self.mj.ErreurMiseAJour):
@@ -734,6 +851,7 @@ class TestAttaquesMiseAJour(unittest.TestCase):
 
     def test_redirection_hors_github_refusee(self):
         import urllib.request
+
         self.assertTrue(self.mj.hote_autorise("https://github.com/a/b"))
         self.assertTrue(self.mj.hote_autorise("https://codeload.github.com/a/b"))
         self.assertFalse(self.mj.hote_autorise("http://github.com/a/b"))
@@ -741,7 +859,8 @@ class TestAttaquesMiseAJour(unittest.TestCase):
         req = urllib.request.Request("https://github.com/seed")
         with self.assertRaises(self.mj.ErreurMiseAJour):
             self.mj._Redirection().redirect_request(
-                req, None, 302, "Found", {}, "https://evil.example/x")
+                req, None, 302, "Found", {}, "https://evil.example/x"
+            )
         with self.assertRaises(self.mj.ErreurMiseAJour):
             self.mj.telecharger("https://evil.example/x")
 
@@ -771,14 +890,18 @@ class TestAttaquesMiseAJour(unittest.TestCase):
 class TestAttaquesFiltreEtPolitiques(unittest.TestCase):
     def test_contournements_supplementaires_restent_locaux(self):
         import filtre_sensible
-        for texte in ("ma carte 4970\u2009 1234\u2009 5678\u2009 9012",
-                      "ma carte 4970\u00a0 1234 5678 9012",
-                      "ma carte 4970\u30001234\u2009 5678 9012",
-                      "ma carte 4970  1234  5678  9012"):
+
+        for texte in (
+            "ma carte 4970\u2009 1234\u2009 5678\u2009 9012",
+            "ma carte 4970\u00a0 1234 5678 9012",
+            "ma carte 4970\u30001234\u2009 5678 9012",
+            "ma carte 4970  1234  5678  9012",
+        ):
             self.assertTrue(filtre_sensible.detecter(texte)[0], repr(texte))
 
     def test_mcp_sans_accord_ou_outil_non_autorise(self):
         import mcp
+
         with self.assertRaises(mcp.ErreurMcp) as ctx:
             mcp.appeler_outil("serveur", "outil")
         self.assertIn("accord", str(ctx.exception))
@@ -790,8 +913,15 @@ class TestAttaquesFiltreEtPolitiques(unittest.TestCase):
     def test_politique_entreprise(self):
         import entreprise
         import en_ligne
-        e = entreprise.valider({"version": 1, "en_ligne": False, "mode": "standard",
-                                "mcp": {"outils": ["s/outil"], "hotes": ["mcp.example"]}})
+
+        e = entreprise.valider(
+            {
+                "version": 1,
+                "en_ligne": False,
+                "mode": "standard",
+                "mcp": {"outils": ["s/outil"], "hotes": ["mcp.example"]},
+            }
+        )
         self.assertEqual(e.etat, "ok")
         ok, raison = e.mcp_autorise("s", "autre")
         self.assertFalse(ok)
@@ -799,14 +929,20 @@ class TestAttaquesFiltreEtPolitiques(unittest.TestCase):
         ok, raison = e.mcp_autorise("s", "outil", hote="evil.example")
         self.assertFalse(ok)
         self.assertTrue(e.mcp_autorise("s", "outil", hote="mcp.example")[0])
-        voie, _raison = en_ligne.decider("Explique la relativité générale en détail " * 4,
-                                         mode="toujours", entreprise_interdit=True)
+        voie, _raison = en_ligne.decider(
+            "Explique la relativité générale en détail " * 4,
+            mode="toujours",
+            entreprise_interdit=True,
+        )
         self.assertEqual(voie, "local")
-        self.assertIn("entreprise", entreprise.valider({"version": 1, "mode": "inconnu"}).message.lower())
+        self.assertIn(
+            "entreprise", entreprise.valider({"version": 1, "mode": "inconnu"}).message.lower()
+        )
 
     def test_sans_reseau_coupe_le_reseau_externe(self):
         import reseau
         import urllib.request
+
         reseau.couper()
         try:
             with self.assertRaises(reseau.ErreurReseauCoupe):
@@ -823,6 +959,7 @@ class TestDesignMaquettes(unittest.TestCase):
     def setUpClass(cls):
         from PySide6.QtWidgets import QApplication
         from tests_assistant import charger_sigma_module
+
         cls.app = QApplication.instance() or QApplication([])
         cls.sigma_mod = charger_sigma_module()
 
@@ -831,19 +968,40 @@ class TestDesignMaquettes(unittest.TestCase):
 
     def _fen(self, tmp, valeurs=None):
         from tests_assistant import _Isole
+
         return _Isole.fenetre(self.sigma_mod, tmp, valeurs)[0]
 
     def test_panneau_menu_reprend_les_actions_du_menu(self):
         import modes
         from PySide6.QtWidgets import QPushButton
         from fenetre_menu import PanneauMenu
+
         attendus = {
-            "fr": ["Nouvelle discussion", "Exporter", "Aide ?", "Accueil guidé",
-                   "Joindre une image ou un document", "Créer une image", "Capturer l'écran",
-                   "Réglages…", "Quitter", "Quota", "Modèle local", "Recherche web"],
-            "en": ["New chat", "Export", "Help?", "Guided welcome",
-                   "Attach an image or document", "Create an image", "Capture the screen",
-                   "Settings…", "Quit"],
+            "fr": [
+                "Nouvelle discussion",
+                "Exporter",
+                "Aide ?",
+                "Accueil guidé",
+                "Joindre une image ou un document",
+                "Créer une image",
+                "Capturer l'écran",
+                "Réglages…",
+                "Quitter",
+                "Quota",
+                "Modèle local",
+                "Recherche web",
+            ],
+            "en": [
+                "New chat",
+                "Export",
+                "Help?",
+                "Guided welcome",
+                "Attach an image or document",
+                "Create an image",
+                "Capture the screen",
+                "Settings…",
+                "Quit",
+            ],
         }
         for code in ("fr", "en"):
             with tempfile.TemporaryDirectory() as tmp:
@@ -875,15 +1033,16 @@ class TestDesignMaquettes(unittest.TestCase):
             self.assertNotIn("Relancer les tests de démarrage", texte, fichier)
             self.assertNotIn("Diagnostics de démarrage", texte, fichier)
             self.assertNotIn("Mots privés", texte, fichier)
-        for nom, attendu in (("fenetre_reglages.py", "def regler_demarrage"),
-                             ("fenetre_reglages.py", "def afficher_diagnostics"),
-                             ("fenetre_reglages.py", "def configurer_mots_prives"),
-                             ("fenetre_dialogue.py", "btn_diag"),
-                             ("fenetre_dialogue.py", "case_demarrage"),
-                             ("fenetre_dialogue.py", "champ_mots"),
-                             ("sigma.pyw", "mots_prives")):
-            self.assertNotIn(attendu, (_ICI / nom).read_text(encoding="utf-8"),
-                             (nom, attendu))
+        for nom, attendu in (
+            ("fenetre_reglages.py", "def regler_demarrage"),
+            ("fenetre_reglages.py", "def afficher_diagnostics"),
+            ("fenetre_reglages.py", "def configurer_mots_prives"),
+            ("fenetre_dialogue.py", "btn_diag"),
+            ("fenetre_dialogue.py", "case_demarrage"),
+            ("fenetre_dialogue.py", "champ_mots"),
+            ("sigma.pyw", "mots_prives"),
+        ):
+            self.assertNotIn(attendu, (_ICI / nom).read_text(encoding="utf-8"), (nom, attendu))
         langue.choisir("fr")
         with tempfile.TemporaryDirectory() as tmp:
             fen = self._fen(tmp)
@@ -903,12 +1062,16 @@ class TestDesignMaquettes(unittest.TestCase):
         import routeur_nim
         import time
         from widgets_ui import Jauge
+
         with tempfile.TemporaryDirectory() as tmp:
             fen = self._fen(tmp)
             try:
                 fen.quota_nim.reserver_appel()
-                with mock.patch.object(routeur_nim, "tester_disponibilite_nim",
-                                       return_value=(True, "API NVIDIA joignable et clé validée")):
+                with mock.patch.object(
+                    routeur_nim,
+                    "tester_disponibilite_nim",
+                    return_value=(True, "API NVIDIA joignable et clé validée"),
+                ):
                     d = fd.DialogueStatut(fen)
                     d.show()
                     limite = time.time() + 3
@@ -931,6 +1094,7 @@ class TestDesignMaquettes(unittest.TestCase):
 
     def test_interrupteur_se_bascule(self):
         from widgets_ui import Interrupteur
+
         i = Interrupteur()
         recu = []
         i.toggled.connect(recu.append)
@@ -947,6 +1111,7 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
     def setUpClass(cls):
         from PySide6.QtWidgets import QApplication
         from tests_assistant import charger_sigma_module
+
         cls.app = QApplication.instance() or QApplication([])
         cls.sigma_mod = charger_sigma_module()
 
@@ -958,10 +1123,12 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
 
     def _fen(self, tmp):
         from tests_assistant import _Isole
+
         return _Isole.fenetre(self.sigma_mod, tmp)[0]
 
     def _image_png(self, tmp):
         from PySide6.QtGui import QColor, QImage
+
         image = QImage(8, 8, QImage.Format_RGB32)
         image.fill(QColor("blue"))
         chemin = Path(tmp) / "source.png"
@@ -970,8 +1137,8 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
 
     def test_module_image_web(self):
         import image_web
-        url = image_web.adresse("un chat bleu sur un toit", largeur=512, hauteur=768,
-                                graine=7)
+
+        url = image_web.adresse("un chat bleu sur un toit", largeur=512, hauteur=768, graine=7)
         self.assertTrue(url.startswith(image_web.SERVICE))
         self.assertIn("un%20chat%20bleu%20sur%20un%20toit", url)
         self.assertIn("width=512", url)
@@ -1010,8 +1177,8 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
         threading.Thread(target=serveur.serve_forever, daemon=True).start()
         try:
             with mock.patch.object(
-                    image_web, "SERVICE",
-                    f"http://127.0.0.1:{serveur.server_port}/prompt/"):
+                image_web, "SERVICE", f"http://127.0.0.1:{serveur.server_port}/prompt/"
+            ):
                 octets, mime = image_web.generer("un chat", graine=1)
                 self.assertEqual(mime, "image/jpeg")
                 self.assertTrue(octets.startswith(b"\xff\xd8"))
@@ -1099,8 +1266,9 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
                 txt = Path(tmp) / "note.txt"
                 txt.write_text("bonjour", encoding="utf-8")
                 fen.champ.clear()
-                with mock.patch.object(self.sigma_mod.QFileDialog, "getOpenFileName",
-                                       return_value=(str(txt), "")):
+                with mock.patch.object(
+                    self.sigma_mod.QFileDialog, "getOpenFileName", return_value=(str(txt), "")
+                ):
                     self.assertTrue(fen.importer_fichier())
                 self.assertIsNotNone(fen.document)
                 fen.envoyer()
@@ -1110,14 +1278,18 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
 
     def test_flux_image_affiche_dans_la_reponse(self):
         import image_web
+
         with tempfile.TemporaryDirectory() as tmp:
             fen = self._fen(tmp)
             try:
                 octets = self._image_png(tmp)
                 dossier = Path(tmp) / "Images"
-                with mock.patch.object(image_web, "generer",
-                                       return_value=(octets, "image/png")) as gen, \
-                        mock.patch.object(image_web, "DOSSIER_DEFAUT", dossier):
+                with (
+                    mock.patch.object(
+                        image_web, "generer", return_value=(octets, "image/png")
+                    ) as gen,
+                    mock.patch.object(image_web, "DOSSIER_DEFAUT", dossier),
+                ):
                     fen._lancer_image("un chat bleu")
                     limite = time.time() + 5
                     while fen.busy and time.time() < limite:
@@ -1137,14 +1309,18 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
 
     def test_image_erreur_et_donnees_personnelles(self):
         import image_web
+
         with tempfile.TemporaryDirectory() as tmp:
             fen = self._fen(tmp)
             vus = []
             vrai = fen.afficher
             fen.afficher = lambda message, *a, **k: (vus.append(message), vrai(message, *a, **k))
             try:
-                with mock.patch.object(image_web, "generer",
-                                       side_effect=RuntimeError("HTTP Error 429: Too Many Requests")):
+                with mock.patch.object(
+                    image_web,
+                    "generer",
+                    side_effect=RuntimeError("HTTP Error 429: Too Many Requests"),
+                ):
                     fen._lancer_image("un chat")
                     limite = time.time() + 5
                     while fen.busy and time.time() < limite:
@@ -1164,6 +1340,7 @@ class TestBoutonsEtImageWeb(unittest.TestCase):
 
     def test_bloc_image_dans_le_markdown(self):
         import markdown_vue
+
         with tempfile.TemporaryDirectory() as tmp:
             chemin = Path(tmp) / "image.png"
             chemin.write_bytes(self._image_png(tmp))
@@ -1185,10 +1362,13 @@ class TestColab(unittest.TestCase):
     def test_url_connexion_google(self):
         import urllib.parse
         import colab_sigma
+
         self.addCleanup(colab_sigma.arreter_attente_oauth)
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-test"}):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-test"}),
+        ):
             params = urllib.parse.parse_qs(urllib.parse.urlparse(colab_sigma.url_connexion()).query)
             self.assertEqual(params["redirect_uri"][0], colab_sigma.REDIRECTION_DISTANTE)
             self.assertEqual(params["token_usage"][0], "remote")
@@ -1202,31 +1382,41 @@ class TestColab(unittest.TestCase):
     def test_echange_code_et_nouvel_essai(self):
         import urllib.parse
         import colab_sigma
+
         self.addCleanup(colab_sigma.arreter_attente_oauth)
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-test"}), \
-                mock.patch.object(colab_sigma.securite, "proteger", lambda s: "enc:" + s):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-test"}),
+            mock.patch.object(colab_sigma.securite, "proteger", lambda s: "enc:" + s),
+        ):
             params = urllib.parse.parse_qs(urllib.parse.urlparse(colab_sigma.url_connexion()).query)
-            with mock.patch.object(colab_sigma, "_poster_formulaire",
-                                   side_effect=colab_sigma.ColabErreur("code faux")):
+            with mock.patch.object(
+                colab_sigma, "_poster_formulaire", side_effect=colab_sigma.ColabErreur("code faux")
+            ):
                 with self.assertRaises(colab_sigma.ColabErreur):
                     colab_sigma.terminer_connexion("faux")
             vus = []
+
             def faux(url_token, champs, timeout=30):
                 vus.append(champs)
                 return {"refresh_token": "jeton-test"}
+
             with mock.patch.object(colab_sigma, "_poster_formulaire", side_effect=faux):
                 colab_sigma.terminer_connexion("bon")
             self.assertEqual(vus[0]["redirect_uri"], colab_sigma.REDIRECTION_DISTANTE)
-            self.assertEqual(colab_sigma.defi_pkce(vus[0]["code_verifier"]),
-                             params["code_challenge"][0])
+            self.assertEqual(
+                colab_sigma.defi_pkce(vus[0]["code_verifier"]), params["code_challenge"][0]
+            )
 
     def test_port_fixe_du_client_personnel(self):
         import colab_sigma
+
         self.addCleanup(colab_sigma.arreter_attente_oauth)
-        with mock.patch.object(colab_sigma, "client_personnel", return_value=True), \
-                mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-test"}):
+        with (
+            mock.patch.object(colab_sigma, "client_personnel", return_value=True),
+            mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-test"}),
+        ):
             for _ in range(2):
                 colab_sigma.url_connexion()
                 self.assertEqual(colab_sigma._etat_oauth["redirect"], "http://127.0.0.1:8765")
@@ -1234,15 +1424,23 @@ class TestColab(unittest.TestCase):
 
     def test_etat_et_jeton_protege(self):
         import colab_sigma
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-test"}), \
-                mock.patch.object(colab_sigma.securite, "proteger",
-                                  lambda s: "enc:" + base64.b64encode(s.encode()).decode()), \
-                mock.patch.object(colab_sigma.securite, "reveler",
-                                  lambda v: base64.b64decode(v[4:]).decode()), \
-                mock.patch.object(colab_sigma, "_poster_formulaire",
-                                  return_value={"refresh_token": "secret-jeton"}):
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-test"}),
+            mock.patch.object(
+                colab_sigma.securite,
+                "proteger",
+                lambda s: "enc:" + base64.b64encode(s.encode()).decode(),
+            ),
+            mock.patch.object(
+                colab_sigma.securite, "reveler", lambda v: base64.b64decode(v[4:]).decode()
+            ),
+            mock.patch.object(
+                colab_sigma, "_poster_formulaire", return_value={"refresh_token": "secret-jeton"}
+            ),
+        ):
             self.assertFalse(colab_sigma.connecte())
             colab_sigma.url_connexion()
             colab_sigma.terminer_connexion("code-test")
@@ -1258,11 +1456,14 @@ class TestColab(unittest.TestCase):
     def test_client_oauth_personnel(self):
         import urllib.parse
         import colab_sigma
+
         self.addCleanup(colab_sigma.arreter_attente_oauth)
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.object(colab_sigma.securite, "proteger", lambda s: "enc:" + s), \
-                mock.patch.object(colab_sigma.securite, "reveler", lambda s: s[4:]):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.object(colab_sigma.securite, "proteger", lambda s: "enc:" + s),
+            mock.patch.object(colab_sigma.securite, "reveler", lambda s: s[4:]),
+        ):
             self.assertFalse(colab_sigma.client_personnel())
             with self.assertRaises(colab_sigma.ColabErreur):
                 colab_sigma.definir_client_oauth("abc", "")
@@ -1274,9 +1475,11 @@ class TestColab(unittest.TestCase):
             params = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
             self.assertEqual(params["client_id"][0], "123-perso.apps.googleusercontent.com")
             vus = []
+
             def faux(url_token, champs, timeout=30):
                 vus.append(champs)
                 return {"refresh_token": "jeton-perso", "access_token": "a", "expires_in": 3600}
+
             with mock.patch.object(colab_sigma, "_poster_formulaire", side_effect=faux):
                 colab_sigma.terminer_connexion("code-perso")
                 colab_sigma.deconnecter()
@@ -1294,21 +1497,32 @@ class TestColab(unittest.TestCase):
 
     def test_secret_client_defaut_absent_puis_coffre(self):
         import colab_sigma
+
         self.addCleanup(colab_sigma.arreter_attente_oauth)
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": ""}), \
-                mock.patch.object(colab_sigma.securite, "proteger",
-                                  lambda s: "enc:" + base64.b64encode(s.encode()).decode()), \
-                mock.patch.object(colab_sigma.securite, "reveler",
-                                  lambda s: base64.b64decode(s[4:]).decode()):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": ""}),
+            mock.patch.object(
+                colab_sigma.securite,
+                "proteger",
+                lambda s: "enc:" + base64.b64encode(s.encode()).decode(),
+            ),
+            mock.patch.object(
+                colab_sigma.securite, "reveler", lambda s: base64.b64decode(s[4:]).decode()
+            ),
+        ):
             # Secret absent : erreur claire, rien n'est ecrit en clair.
             self.assertFalse(colab_sigma.client_personnel())
             with self.assertRaises(colab_sigma.ColabErreur) as err:
                 colab_sigma.url_connexion()
             self.assertIn("SIGMA_COLAB_CLIENT_SECRET", str(err.exception))
-            self.assertNotIn("d-FL95", colab_sigma.chemin_etat().read_text(encoding="utf-8")
-                             if colab_sigma.chemin_etat().exists() else "")
+            self.assertNotIn(
+                "d-FL95",
+                colab_sigma.chemin_etat().read_text(encoding="utf-8")
+                if colab_sigma.chemin_etat().exists()
+                else "",
+            )
             colab_sigma.definir_secret_client_defaut("secret-coffre")
             self.assertEqual(colab_sigma._client_oauth(), (colab_sigma.CLIENT_ID, "secret-coffre"))
             self.assertNotIn("secret-coffre", colab_sigma.chemin_etat().read_text(encoding="utf-8"))
@@ -1324,6 +1538,7 @@ class TestColab(unittest.TestCase):
         from PySide6.QtWidgets import QApplication
         from tests_assistant import charger_sigma_module, _Isole
         import fenetre_dialogue as fd
+
         app = QApplication.instance() or QApplication([])
         m = charger_sigma_module()
         with tempfile.TemporaryDirectory() as tmp:
@@ -1334,10 +1549,12 @@ class TestColab(unittest.TestCase):
                 dlg.champ_code.setEnabled(True)
                 vu = []
                 dlg._valider_code = lambda: vu.append(dlg.champ_code.text())
-                with mock.patch.object(m.colab_sigma, "connecte", return_value=True), \
-                        mock.patch.object(m.colab_sigma, "erreur_oauth", return_value=""), \
-                        mock.patch.object(m.colab_sigma, "code_oauth", return_value="4/code-local"), \
-                        mock.patch.object(m.colab_sigma, "effacer_code_oauth") as effacer:
+                with (
+                    mock.patch.object(m.colab_sigma, "connecte", return_value=True),
+                    mock.patch.object(m.colab_sigma, "erreur_oauth", return_value=""),
+                    mock.patch.object(m.colab_sigma, "code_oauth", return_value="4/code-local"),
+                    mock.patch.object(m.colab_sigma, "effacer_code_oauth") as effacer,
+                ):
                     dlg._lire_file()
                 self.assertEqual(vu, ["4/code-local"])
                 self.assertFalse(dlg._attente_code)
@@ -1348,40 +1565,71 @@ class TestColab(unittest.TestCase):
 
     def test_choisir_spec_t4_gratuit(self):
         import colab_sigma
+
         specs = [
-            {"eligible": True, "key": {"variant": "VARIANT_GPU", "accelerator": "A100", "shape": "SHAPE_STANDARD"}},
-            {"eligible": True, "key": {"variant": "VARIANT_GPU", "accelerator": "T4", "shape": "SHAPE_STANDARD"}},
+            {
+                "eligible": True,
+                "key": {"variant": "VARIANT_GPU", "accelerator": "A100", "shape": "SHAPE_STANDARD"},
+            },
+            {
+                "eligible": True,
+                "key": {"variant": "VARIANT_GPU", "accelerator": "T4", "shape": "SHAPE_STANDARD"},
+            },
         ]
         self.assertEqual(colab_sigma.choisir_spec(specs)["accelerator"], "T4")
         with self.assertRaises(colab_sigma.ColabErreur):
-            colab_sigma.choisir_spec([{"eligible": False, "key": {"variant": "VARIANT_GPU", "accelerator": "T4", "shape": "SHAPE_STANDARD"}}])
+            colab_sigma.choisir_spec(
+                [
+                    {
+                        "eligible": False,
+                        "key": {
+                            "variant": "VARIANT_GPU",
+                            "accelerator": "T4",
+                            "shape": "SHAPE_STANDARD",
+                        },
+                    }
+                ]
+            )
 
     def test_outil_mcp_et_erreur(self):
         import colab_sigma
-        with mock.patch.object(colab_sigma, "_requete_mcp",
-                               return_value={"structuredContent": {"name": "runtimes/sigma"}}):
+
+        with mock.patch.object(
+            colab_sigma,
+            "_requete_mcp",
+            return_value={"structuredContent": {"name": "runtimes/sigma"}},
+        ):
             self.assertEqual(colab_sigma.appel_outil("create_session")["name"], "runtimes/sigma")
-        with mock.patch.object(colab_sigma, "_requete_mcp",
-                               return_value={"isError": True, "content": [{"type": "text", "text": "refus"}]}):
+        with mock.patch.object(
+            colab_sigma,
+            "_requete_mcp",
+            return_value={"isError": True, "content": [{"type": "text", "text": "refus"}]},
+        ):
             with self.assertRaises(colab_sigma.ColabErreur):
                 colab_sigma.appel_outil("execute_code")
 
     def test_requete_mcp_reessaie_apres_429(self):
         import urllib.error
         import colab_sigma
+
         echec = urllib.error.HTTPError(
-            colab_sigma.MCP_URL, 429, "Too Many", {"Retry-After": "1"}, None)
+            colab_sigma.MCP_URL, 429, "Too Many", {"Retry-After": "1"}, None
+        )
         reponse = mock.MagicMock()
         reponse.__enter__.return_value = reponse
         reponse.read.return_value = b'{"jsonrpc":"2.0","id":1,"result":{"ok":true}}'
         appels = []
+
         def faux_urlopen(*a, **k):
             appels.append(1)
             if len(appels) == 1:
                 raise echec
             return reponse
-        with mock.patch.object(colab_sigma.urllib.request, "urlopen", side_effect=faux_urlopen), \
-                mock.patch.object(colab_sigma.time, "sleep") as dormir:
+
+        with (
+            mock.patch.object(colab_sigma.urllib.request, "urlopen", side_effect=faux_urlopen),
+            mock.patch.object(colab_sigma.time, "sleep") as dormir,
+        ):
             resultat = colab_sigma._requete_mcp("tools/list", authentifie=False)
         self.assertEqual(resultat, {"ok": True})
         self.assertEqual(len(appels), 2)
@@ -1389,12 +1637,14 @@ class TestColab(unittest.TestCase):
 
     def test_lire_reponse_sse(self):
         import colab_sigma
+
         sse = 'event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n\n'
         self.assertEqual(colab_sigma._lire_reponse_http(sse)["result"], {"ok": True})
         self.assertEqual(colab_sigma._lire_reponse_http('{"result": {"a": 1}}')["result"], {"a": 1})
 
     def test_script_demarrage_sur_et_securise(self):
         import colab_sigma
+
         script = colab_sigma._script_demarrage("gemma-4-26b-a4b")
         self.assertIn("llama-b13627-bin-ubuntu-cuda-12.8-x64.tar.gz", script)
         self.assertIn("gemma-4-26B-A4B-it-UD-IQ3_XXS.gguf", script)
@@ -1408,8 +1658,11 @@ class TestColab(unittest.TestCase):
 
     def test_cache_google_drive(self):
         import colab_sigma
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)):
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+        ):
             self.assertFalse(colab_sigma.cache_drive_actif())
             colab_sigma.definir_cache_drive(False)
             self.assertFalse(colab_sigma.cache_drive_actif())
@@ -1424,37 +1677,53 @@ class TestColab(unittest.TestCase):
         self.assertIn("uploadType=resumable", upload)
         self.assertNotIn("appDataFolder", upload)
         self.assertIn("gemma-4-26B-A4B-it-UD-IQ3_XXS.gguf", upload)
-        sauvegarde = colab_sigma._script_demarrage(
-            "gemma-4-26b-a4b", "JETON", "", sauvegarder=True)
+        sauvegarde = colab_sigma._script_demarrage("gemma-4-26b-a4b", "JETON", "", sauvegarder=True)
         self.assertIn("huggingface.co", sauvegarde)
         self.assertIn("drive_upload.py", sauvegarde)
 
     def test_demarrage_complet_malgre_drive_en_panne(self):
         import colab_sigma
+
         outils, codes = [], []
+
         def outil(nom, arguments=None, timeout=60):
             outils.append(nom)
             if nom == "get_runtime":
                 raise colab_sigma.ColabErreur("Requested entity was not found.")
             if nom == "list_runtime_specs":
-                return {"runtimeSpecs": [{"eligible": True, "key": {
-                    "variant": "VARIANT_GPU", "accelerator": "T4", "shape": "SHAPE_STANDARD"}}]}
+                return {
+                    "runtimeSpecs": [
+                        {
+                            "eligible": True,
+                            "key": {
+                                "variant": "VARIANT_GPU",
+                                "accelerator": "T4",
+                                "shape": "SHAPE_STANDARD",
+                            },
+                        }
+                    ]
+                }
             if nom == "create_session":
                 return {"name": "runtimes/sigma/sessions/" + arguments["sessionId"]}
             return {}
+
         def executer(code, timeout=200):
             compile(code, "colab", "exec")
             codes.append(code)
             if "OCTETS" in code:
                 return {"stdout": "READY\n"}
             return {"stdout": colab_sigma.MODELE_SERVI}
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.object(colab_sigma, "connecte", return_value=True), \
-                mock.patch.object(colab_sigma, "appel_outil", side_effect=outil), \
-                mock.patch.object(colab_sigma, "executer", side_effect=executer), \
-                mock.patch.object(colab_sigma, "activer_api_colab",
-                                  side_effect=colab_sigma.ColabErreur("403")):
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.object(colab_sigma, "connecte", return_value=True),
+            mock.patch.object(colab_sigma, "appel_outil", side_effect=outil),
+            mock.patch.object(colab_sigma, "executer", side_effect=executer),
+            mock.patch.object(
+                colab_sigma, "activer_api_colab", side_effect=colab_sigma.ColabErreur("403")
+            ),
+        ):
             colab_sigma.definir_projet("p")
             colab_sigma.definir_cache_drive(True)
             colab_sigma.demarrer()
@@ -1465,10 +1734,17 @@ class TestColab(unittest.TestCase):
         import io
         import urllib.error
         import colab_sigma
+
         refus = urllib.error.HTTPError(
-            colab_sigma.MCP_URL, 403, "Forbidden", {}, io.BytesIO(
+            colab_sigma.MCP_URL,
+            403,
+            "Forbidden",
+            {},
+            io.BytesIO(
                 b'{"result":{"content":[{"text":"Caller does not have required permission to use '
-                b'project x. Grant the caller the roles/serviceusage.serviceUsageConsumer role"}]}}'))
+                b'project x. Grant the caller the roles/serviceusage.serviceUsageConsumer role"}]}}'
+            ),
+        )
         with mock.patch.object(colab_sigma.urllib.request, "urlopen", side_effect=refus):
             with self.assertRaises(colab_sigma.ProjetRefuse):
                 colab_sigma._requete_mcp("tools/call", authentifie=False)
@@ -1481,58 +1757,74 @@ class TestColab(unittest.TestCase):
         def configurer(progression=None):
             colab_sigma.definir_projet("neuf")
 
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.object(colab_sigma, "appel_outil", side_effect=outil), \
-                mock.patch.object(colab_sigma, "configurer_automatiquement",
-                                  side_effect=configurer), \
-                mock.patch.object(colab_sigma.time, "sleep"):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.object(colab_sigma, "appel_outil", side_effect=outil),
+            mock.patch.object(colab_sigma, "configurer_automatiquement", side_effect=configurer),
+            mock.patch.object(colab_sigma.time, "sleep"),
+        ):
             colab_sigma.definir_projet("ancien")
             colab_sigma._verifier_projet(lambda _t: None, lambda: None)
             self.assertEqual(colab_sigma.projet_id(), "neuf")
 
     def test_historique_borne_et_progression(self):
         import colab_sigma
+
         messages = [{"role": "system", "content": "s"}]
         for i in range(20):
-            messages += [{"role": "user", "content": "q" * 2000},
-                         {"role": "assistant", "content": "r" * 2000}]
+            messages += [
+                {"role": "user", "content": "q" * 2000},
+                {"role": "assistant", "content": "r" * 2000},
+            ]
         messages.append({"role": "user", "content": "derniere"})
         courts = colab_sigma._ajuster_contexte(messages, 8192)
         self.assertLess(sum(len(m["content"]) for m in courts), 21000)
         self.assertEqual([m["role"] for m in courts[:2]], ["system", "user"])
         self.assertEqual(courts[-1]["content"], "derniere")
-        self.assertIn("(50 %)", colab_sigma.texte_telechargement("EN_COURS\nOCTETS:5700000000", 11.4))
+        self.assertIn(
+            "(50 %)", colab_sigma.texte_telechargement("EN_COURS\nOCTETS:5700000000", 11.4)
+        )
 
     def test_drive_trouver_modele(self):
         import colab_sigma
+
         fichier = colab_sigma.MODELES["gemma-4-26b-a4b"]["fichier"]
-        with mock.patch.object(colab_sigma, "_google_requete",
-                               return_value=({"files": [{"id": "abc", "name": fichier}]}, {})):
+        with mock.patch.object(
+            colab_sigma,
+            "_google_requete",
+            return_value=({"files": [{"id": "abc", "name": fichier}]}, {}),
+        ):
             self.assertEqual(colab_sigma.drive_trouver_modele("gemma-4-26b-a4b"), "abc")
-        with mock.patch.object(colab_sigma, "_google_requete",
-                               return_value=({"files": []}, {})):
+        with mock.patch.object(colab_sigma, "_google_requete", return_value=({"files": []}, {})):
             self.assertEqual(colab_sigma.drive_trouver_modele("gemma-4-26b-a4b"), "")
 
     def test_configuration_automatique(self):
         import colab_sigma
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.object(colab_sigma, "connecte", return_value=True), \
-                mock.patch.object(colab_sigma, "creer_projet_colab",
-                                  return_value="sigma-colab-1234") as creer, \
-                mock.patch.object(colab_sigma, "activer_api_colab") as activer:
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.object(colab_sigma, "connecte", return_value=True),
+            mock.patch.object(
+                colab_sigma, "creer_projet_colab", return_value="sigma-colab-1234"
+            ) as creer,
+            mock.patch.object(colab_sigma, "activer_api_colab") as activer,
+        ):
             self.assertEqual(colab_sigma.configurer_automatiquement(), "sigma-colab-1234")
             creer.assert_called_once()
             activer.assert_called_with("sigma-colab-1234", None)
             self.assertEqual(colab_sigma.projet_id(), "sigma-colab-1234")
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.object(colab_sigma, "connecte", return_value=True), \
-                mock.patch.object(colab_sigma, "creer_projet_colab",
-                                  side_effect=colab_sigma.ColabErreur("refus")), \
-                mock.patch.object(colab_sigma, "projets_existants", return_value=["mon-projet"]), \
-                mock.patch.object(colab_sigma, "activer_api_colab") as activer:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.object(colab_sigma, "connecte", return_value=True),
+            mock.patch.object(
+                colab_sigma, "creer_projet_colab", side_effect=colab_sigma.ColabErreur("refus")
+            ),
+            mock.patch.object(colab_sigma, "projets_existants", return_value=["mon-projet"]),
+            mock.patch.object(colab_sigma, "activer_api_colab") as activer,
+        ):
             self.assertEqual(colab_sigma.configurer_automatiquement(), "mon-projet")
             activer.assert_called_with("mon-projet", None)
             self.assertEqual(colab_sigma.projet_id(), "mon-projet")
@@ -1541,18 +1833,31 @@ class TestColab(unittest.TestCase):
         import threading
         from tests_assistant import charger_sigma_module
         import en_ligne
+
         m = charger_sigma_module()
-        with mock.patch.object(m.colab_sigma, "actif", return_value=True), \
-                mock.patch.object(m.colab_sigma, "demander",
-                                  side_effect=m.colab_sigma.ColabErreur("session arrêtée")), \
-                mock.patch.object(m.routeur_nim, "demander_nim",
-                                  side_effect=AssertionError("NVIDIA ne doit pas être appelé")) as nim:
-            flux = m.demander([{"role": "user", "content": "mon email jean@example.com"}],
-                              threading.Event(), "modele", 0.4)
+        with (
+            mock.patch.object(m.colab_sigma, "actif", return_value=True),
+            mock.patch.object(
+                m.colab_sigma, "demander", side_effect=m.colab_sigma.ColabErreur("session arrêtée")
+            ),
+            mock.patch.object(
+                m.routeur_nim,
+                "demander_nim",
+                side_effect=AssertionError("NVIDIA ne doit pas être appelé"),
+            ) as nim,
+        ):
+            flux = m.demander(
+                [{"role": "user", "content": "mon email jean@example.com"}],
+                threading.Event(),
+                "modele",
+                0.4,
+            )
             with self.assertRaises(m.colab_sigma.ColabErreur):
                 next(flux)
             nim.assert_not_called()
-        action, motif = en_ligne.decider("mon email jean@example.com", mode="auto", cle=True, pseudo=False)
+        action, motif = en_ligne.decider(
+            "mon email jean@example.com", mode="auto", cle=True, pseudo=False
+        )
         self.assertEqual(action, "local")
         self.assertIn("Données personnelles", motif)
 
@@ -1560,23 +1865,33 @@ class TestColab(unittest.TestCase):
         import threading
         from PySide6.QtWidgets import QApplication
         from tests_assistant import charger_sigma_module, _Isole
+
         app = QApplication.instance() or QApplication([])
         m = charger_sigma_module()
         with tempfile.TemporaryDirectory() as tmp:
             fen, _ = _Isole.fenetre(m, tmp)
-            contenu = ("Explique la photosynthèse en détail, avec deux exemples simples. "
-                       "Mon email est jean@example.com.")
+            contenu = (
+                "Explique la photosynthèse en détail, avec deux exemples simples. "
+                "Mon email est jean@example.com."
+            )
             fen.demande = ("systeme", contenu, True)
-            fen._locaux = [{"role": "system", "content": "systeme"},
-                           {"role": "user", "content": contenu}]
+            fen._locaux = [
+                {"role": "system", "content": "systeme"},
+                {"role": "user", "content": contenu},
+            ]
             fen._messages = list(fen._locaux)
             fen._cloud_utilise = False
             fen._image_utilisee = False
             fen.recu = ""
             fen.mode_en_ligne = "auto"
-            with mock.patch.object(m.routeur_nim, "demander_nim",
-                                   side_effect=AssertionError("NVIDIA appelé sans accord")) as nim, \
-                    mock.patch.object(fen, "demarrer_en_ligne", create=True):
+            with (
+                mock.patch.object(
+                    m.routeur_nim,
+                    "demander_nim",
+                    side_effect=AssertionError("NVIDIA appelé sans accord"),
+                ) as nim,
+                mock.patch.object(fen, "demarrer_en_ligne", create=True),
+            ):
                 fen.fini(erreur=m.colab_sigma.ColabErreur("session arrêtée"))
                 for _ in range(5):
                     app.processEvents()
@@ -1587,27 +1902,41 @@ class TestColab(unittest.TestCase):
 
     def test_demander_passe_par_mcp_colab(self):
         import colab_sigma
+
         sortie = {"stdout": 'SIGMA_REPONSE:{"content": "Bonjour depuis Colab."}'}
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.object(colab_sigma, "connecte", return_value=True), \
-                mock.patch.object(colab_sigma, "session_prete", return_value=True), \
-                mock.patch.object(colab_sigma, "executer", return_value=sortie) as executer:
-            texte = "".join(colab_sigma.demander([
-                {"role": "system", "content": "Tu es Sigma."},
-                {"role": "user", "content": "Bonjour"}], None, 0.4))
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.object(colab_sigma, "connecte", return_value=True),
+            mock.patch.object(colab_sigma, "session_prete", return_value=True),
+            mock.patch.object(colab_sigma, "executer", return_value=sortie) as executer,
+        ):
+            texte = "".join(
+                colab_sigma.demander(
+                    [
+                        {"role": "system", "content": "Tu es Sigma."},
+                        {"role": "user", "content": "Bonjour"},
+                    ],
+                    None,
+                    0.4,
+                )
+            )
             self.assertEqual(texte, "Bonjour depuis Colab.")
             self.assertEqual(executer.call_count, 1)
-            self.assertIn(f"127.0.0.1:{colab_sigma.PORT_LLAMA}/v1/chat/completions",
-                          executer.call_args[0][0])
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.object(colab_sigma, "session_prete", return_value=False):
+            self.assertIn(
+                f"127.0.0.1:{colab_sigma.PORT_LLAMA}/v1/chat/completions", executer.call_args[0][0]
+            )
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.object(colab_sigma, "session_prete", return_value=False),
+        ):
             with self.assertRaises(colab_sigma.ColabErreur):
                 list(colab_sigma.demander([{"role": "user", "content": "x"}]))
 
     def test_demander_colab_flux_par_morceaux(self):
         import colab_sigma
+
         appels = []
 
         def faux(code, timeout=200):
@@ -1616,17 +1945,22 @@ class TestColab(unittest.TestCase):
                 return {"stdout": "SIGMA_DEMARRE"}
             if len(appels) == 2:
                 return {"stdout": 'SIGMA_FLUX:{"texte": "Bonjour", "fini": false, "erreur": ""}'}
-            return {"stdout": 'SIGMA_FLUX:{"texte": "Bonjour depuis Colab.", '
-                                   '"fini": true, "erreur": ""}'}
+            return {
+                "stdout": 'SIGMA_FLUX:{"texte": "Bonjour depuis Colab.", '
+                '"fini": true, "erreur": ""}'
+            }
 
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
-                mock.patch.object(colab_sigma, "connecte", return_value=True), \
-                mock.patch.object(colab_sigma, "session_prete", return_value=True), \
-                mock.patch.object(colab_sigma, "executer", side_effect=faux), \
-                mock.patch.object(colab_sigma.time, "sleep"):
-            morceaux = list(colab_sigma.demander([
-                {"role": "user", "content": "Bonjour"}], None, 0.4))
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.object(colab_sigma, "connecte", return_value=True),
+            mock.patch.object(colab_sigma, "session_prete", return_value=True),
+            mock.patch.object(colab_sigma, "executer", side_effect=faux),
+            mock.patch.object(colab_sigma.time, "sleep"),
+        ):
+            morceaux = list(
+                colab_sigma.demander([{"role": "user", "content": "Bonjour"}], None, 0.4)
+            )
             self.assertEqual("".join(morceaux), "Bonjour depuis Colab.")
             self.assertEqual(len(morceaux), 2)
             self.assertEqual(len(appels), 3)
@@ -1636,6 +1970,7 @@ class TestColab(unittest.TestCase):
 
     def test_erreur_modele_lisible(self):
         import colab_sigma
+
         with self.assertRaises(colab_sigma.ColabErreur):
             colab_sigma._extraire_reponse({"stdout": 'SIGMA_ERREUR:{"erreur": "serveur absent"}'})
         with self.assertRaises(colab_sigma.ColabErreur):
@@ -1646,6 +1981,7 @@ class TestGardeCI(unittest.TestCase):
     def test_tout_compile_et_tests_v005_charges(self):
         import pathlib
         import py_compile
+
         for p in list(_ICI.glob("*.py")) + [_ICI / "sigma.pyw"]:
             py_compile.compile(str(p), doraise=True)
         texte = (_ICI / "tests_assistant.py").read_text(encoding="utf-8")
@@ -1653,8 +1989,11 @@ class TestGardeCI(unittest.TestCase):
 
     def test_version_et_documents_a_jour(self):
         import config
+
         self.assertEqual(config.VERSION, "0.0.5")
-        self.assertIn("v0.0.5", (_ICI / "assets" / "badges" / "version.svg").read_text(encoding="utf-8"))
+        self.assertIn(
+            "v0.0.5", (_ICI / "assets" / "badges" / "version.svg").read_text(encoding="utf-8")
+        )
         self.assertIn("Sigma-Setup-0.0.5.exe", (_ICI / "README.md").read_text(encoding="utf-8"))
         self.assertIn("## [0.0.5]", (_ICI / "CHANGELOG.md").read_text(encoding="utf-8"))
         self.assertIn("0.0.5", (_ICI / "ROADMAP.md").read_text(encoding="utf-8"))
@@ -1668,9 +2007,15 @@ class TestGardeCI(unittest.TestCase):
 
     def test_installateur_leger_github(self):
         source = (_ICI / "installateur.cs").read_text(encoding="utf-8")
-        for attendu in ("releases/latest/download/Sigma.exe", "Téléchargement en cours...",
-                        "Téléchargement terminé", "Téléchargement impossible",
-                        "Programs", "Sigma.lnk", "WScript.Shell"):
+        for attendu in (
+            "releases/latest/download/Sigma.exe",
+            "Téléchargement en cours...",
+            "Téléchargement terminé",
+            "Téléchargement impossible",
+            "Programs",
+            "Sigma.lnk",
+            "WScript.Shell",
+        ):
             self.assertIn(attendu, source)
         script = (_ICI / "build_setup.ps1").read_text(encoding="utf-8")
         self.assertIn("csc.exe", script)
@@ -1684,7 +2029,12 @@ class TestGardeCI(unittest.TestCase):
         self.assertFalse((_ICI / "assets" / "installateur.html").exists())
 
     def test_captures_v005_presentes(self):
-        for nom in ("bar-v005-1.png", "answer-v005-1.png", "settings-v005-1.png", "shortcuts-v005-1.png"):
+        for nom in (
+            "bar-v005-1.png",
+            "answer-v005-1.png",
+            "settings-v005-1.png",
+            "shortcuts-v005-1.png",
+        ):
             chemin = _ICI / "screenshots" / nom
             self.assertTrue(chemin.exists(), nom)
             self.assertGreater(chemin.stat().st_size, 1000, nom)

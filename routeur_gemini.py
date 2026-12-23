@@ -1,6 +1,7 @@
 """Routage intelligent local vs Gemini, detection de complexite, suivi de quota
 et resolution de cible pour les actions rapides.
 """
+
 from __future__ import annotations
 
 import json
@@ -382,6 +383,7 @@ def lire_cle_gemini(cle_reglage: str = "", dossier_env: Path | None = None) -> s
         if val:
             return val
     from chemins import DOSSIER_APP
+
     env_path = (dossier_env or DOSSIER_APP) / ".env"
     if env_path.exists():
         try:
@@ -399,9 +401,7 @@ def lire_cle_gemini(cle_reglage: str = "", dossier_env: Path | None = None) -> s
     return ""
 
 
-def tester_disponibilite_gemini(
-    cle_api: str, timeout: float = 4.0
-) -> tuple[bool, str]:
+def tester_disponibilite_gemini(cle_api: str, timeout: float = 4.0) -> tuple[bool, str]:
     """Teste legerement l'acces a l'API Gemini sans consommer de generation."""
     cle = (cle_api or "").strip()
     if not cle:
@@ -505,7 +505,7 @@ def demander_gemini(
 @dataclass(frozen=True)
 class CibleTexte:
     texte: str
-    source: str          # "selection", "presse_papiers", "champ", "assistant", "utilisateur"
+    source: str  # "selection", "presse_papiers", "champ", "assistant", "utilisateur"
     libelle_source: str
 
 
@@ -541,7 +541,11 @@ def resoudre_cible_texte(
     if historique:
         for msg in reversed(historique):
             if msg.get("role") == role_cible and (msg.get("content") or "").strip():
-                lib = "dernier message utilisateur" if role_cible == "user" else "dernière réponse de l'assistant"
+                lib = (
+                    "dernier message utilisateur"
+                    if role_cible == "user"
+                    else "dernière réponse de l'assistant"
+                )
                 return CibleTexte(msg["content"].strip(), role_cible, lib)
 
     # Dernier filet : presse-papiers non vide meme s'il est plus ancien
@@ -581,25 +585,57 @@ def verifier_integrite_quota(chemin: Path | None = None) -> tuple[bool, str]:
 # ---------------------------------------------------------------------------
 # Mots entiers (apres normalisation) qui montrent une demande trop lourde pour le petit modele.
 _MOTIFS_REDACTION = (
-    "redige", "redaction", "dissertation", "plan detaille", "plan de memoire",
-    "etude de cas", "cahier des charges", "bibliographie", "rapport complet",
+    "redige",
+    "redaction",
+    "dissertation",
+    "plan detaille",
+    "plan de memoire",
+    "etude de cas",
+    "cahier des charges",
+    "bibliographie",
+    "rapport complet",
 )
 _MOTIFS_RAISONNEMENT = (
-    "demontre", "demonstration", "justifie rigoureusement", "argumente", "these",
-    "compare", "comparaison", "difference entre", "avantages et inconvenients",
+    "demontre",
+    "demonstration",
+    "justifie rigoureusement",
+    "argumente",
+    "these",
+    "compare",
+    "comparaison",
+    "difference entre",
+    "avantages et inconvenients",
     "explique en detail",
 )
 _MOTIFS_CODE_LOURD = (
-    "code", "python", "javascript", "html", "algorithme", "debug", "refactor",
-    "refactorise", "corrige mon code", "optimise ce code",
+    "code",
+    "python",
+    "javascript",
+    "html",
+    "algorithme",
+    "debug",
+    "refactor",
+    "refactorise",
+    "corrige mon code",
+    "optimise ce code",
 )
 _MOTIFS_HORS_PORTEE = _MOTIFS_REDACTION + _MOTIFS_RAISONNEMENT + _MOTIFS_CODE_LOURD
 
 _MARQUES_FAIBLESSE = (
-    "je ne sais pas", "je ne peux pas", "je ne suis pas capable", "je ne comprends pas",
-    "en tant que modele", "je n ai pas acces", "je ne dispose pas", "je ne connais pas",
-    "desole", "impossible de repondre", "reponse vide", "je ne suis pas sur",
-    "je ne peux pas repondre", "hors de ma portee",
+    "je ne sais pas",
+    "je ne peux pas",
+    "je ne suis pas capable",
+    "je ne comprends pas",
+    "en tant que modele",
+    "je n ai pas acces",
+    "je ne dispose pas",
+    "je ne connais pas",
+    "desole",
+    "impossible de repondre",
+    "reponse vide",
+    "je ne suis pas sur",
+    "je ne peux pas repondre",
+    "hors de ma portee",
 )
 
 
@@ -613,7 +649,10 @@ def capacite_locale_insuffisante(question: str) -> tuple[bool, str]:
         return False, ""
     q = _sans_accents(contenu.lower())
     # donnees en temps reel : Gemini sans web inventerait, on reste en local/web
-    if re.search(r"\b(meteo|temps qu.il fait|actualite|news|prix|cours de bourse|score|match|horaire|demain|aujourd.hui|ce soir)\b", q):
+    if re.search(
+        r"\b(meteo|temps qu.il fait|actualite|news|prix|cours de bourse|score|match|horaire|demain|aujourd.hui|ce soir)\b",
+        q,
+    ):
         return False, ""
     mots = contenu.split()
     raisons: list[str] = []

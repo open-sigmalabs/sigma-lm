@@ -1,4 +1,5 @@
 """Geometrie de la barre : tailles, positions, visibilite et transitions."""
+
 import langue
 import transitions
 from PySide6.QtCore import (
@@ -44,8 +45,8 @@ class Disposition:
         n = min(LIGNES_MAX, self.champ.lignes())
         h = H_BARRE + (n - 1) * ligne
         self.champ.setVerticalScrollBarPolicy(
-            Qt.ScrollBarAsNeeded if self.champ.lignes() > LIGNES_MAX
-            else Qt.ScrollBarAlwaysOff)
+            Qt.ScrollBarAsNeeded if self.champ.lignes() > LIGNES_MAX else Qt.ScrollBarAlwaysOff
+        )
         self.h_barre = h
         self.placer()
 
@@ -74,13 +75,28 @@ class Disposition:
         """Pendant la dictee, la barre laisse place a l'ecran d'ecoute."""
         h = H_ECOUTE + 2 * MARGE
         self.setFixedSize(LARGEUR + 2 * MARGE, h)
-        ecran = (QApplication.screenAt(self.geometry().center())
-                 or QApplication.primaryScreen()).availableGeometry()
+        ecran = (
+            QApplication.screenAt(self.geometry().center()) or QApplication.primaryScreen()
+        ).availableGeometry()
         self.move(self.px_x, max(ecran.top(), self.bas - h))
-        for w in (self.champ, self.b_choix, self.b_micro, self.b_envoi,
-                  self.b_fermer, self.reponse, self.b_copier, self.b_nouveau, self.b_refaire,
-                  self.b_etapes, self.b_lire, self.b_confirmer, self.b_annuler, self.b_voir,
-                  self.p_document, self.p_skill):
+        for w in (
+            self.champ,
+            self.b_choix,
+            self.b_micro,
+            self.b_envoi,
+            self.b_fermer,
+            self.reponse,
+            self.b_copier,
+            self.b_nouveau,
+            self.b_refaire,
+            self.b_etapes,
+            self.b_lire,
+            self.b_confirmer,
+            self.b_annuler,
+            self.b_voir,
+            self.p_document,
+            self.p_skill,
+        ):
             w.hide()
         milieu = MARGE + LARGEUR // 2
         bas = MARGE + H_ECOUTE
@@ -93,9 +109,26 @@ class Disposition:
 
     def _transitions(self):
         """Fait apparaitre en fondu ce qui vient de devenir visible."""
-        noms = ("champ", "reponse", "b_choix", "b_micro", "b_envoi", "b_fermer", "b_copier",
-                "b_nouveau", "b_refaire", "b_etapes", "b_lire", "b_confirmer", "b_annuler",
-                "b_voir", "p_document", "p_skill", "b_pause", "b_fin")
+        noms = (
+            "champ",
+            "reponse",
+            "b_choix",
+            "b_micro",
+            "b_envoi",
+            "b_fermer",
+            "b_copier",
+            "b_nouveau",
+            "b_refaire",
+            "b_etapes",
+            "b_lire",
+            "b_confirmer",
+            "b_annuler",
+            "b_voir",
+            "p_document",
+            "p_skill",
+            "b_pause",
+            "b_fin",
+        )
         visibles = {n for n in noms if not getattr(self, n).isHidden()}
         nouveaux = visibles - self._visibles
         self._visibles = visibles
@@ -104,9 +137,11 @@ class Disposition:
         for nom in nouveaux:
             transitions.apparaitre(getattr(self, nom))
         if nouveaux & {"reponse", "b_pause"}:
+
             def appliquer(v):
                 self._apparition = v
                 self.update()
+
             appliquer(0.0)
             transitions.animer(self, appliquer, duree=220)
 
@@ -120,14 +155,14 @@ class Disposition:
             for w in (self.champ, self.b_choix, self.b_envoi, self.b_fermer):
                 w.show()
         larg = LARGEUR + 2 * MARGE
-        ecran = (QApplication.screenAt(self.geometry().center())
-                 or QApplication.primaryScreen()).availableGeometry()
+        ecran = (
+            QApplication.screenAt(self.geometry().center()) or QApplication.primaryScreen()
+        ).availableGeometry()
         h = self.h_barre + 2 * MARGE
         if self.ouvert:
             if self._image_en_cours:
                 self.h_reponse = H_IMAGE
-            self.h_reponse = min(
-                self.h_reponse, ecran.height() - self.h_barre - ECART - 2 * MARGE)
+            self.h_reponse = min(self.h_reponse, ecran.height() - self.h_barre - ECART - 2 * MARGE)
             h += self.h_reponse + ECART
         pastilles = self._pastilles()
         if pastilles:
@@ -135,30 +170,37 @@ class Disposition:
         self.setFixedSize(larg, h)
         self.move(self.px_x, max(ecran.top(), self.bas - h))
 
-        yb = h - MARGE - self.h_barre     # haut de la barre
-        bas = yb + self.h_barre           # les boutons restent en bas
+        yb = h - MARGE - self.h_barre  # haut de la barre
+        bas = yb + self.h_barre  # les boutons restent en bas
         interdit = self.en_ligne_interdit()
         choix_sigma = modele_sigma_valide(getattr(self, "modele_sigma", "auto"))
         if choix_sigma != "auto" and not interdit:
             texte_choix = libelle_modele_sigma(choix_sigma)
         else:
-            texte_choix = ("Local" if interdit or self.mode_en_ligne == "jamais"
-                           else "Demander" if self.mode_en_ligne == "demander" else "Auto")
+            texte_choix = (
+                "Local"
+                if interdit or self.mode_en_ligne == "jamais"
+                else "Demander"
+                if self.mode_en_ligne == "demander"
+                else "Auto"
+            )
         police_choix = QFont(POLICE)
         police_choix.setPixelSize(13)
         extra = max(0, QFontMetrics(police_choix).horizontalAdvance(texte_choix) + 50 - 102)
         ligne = self.champ.fontMetrics().lineSpacing()
         haut_champ = self.h_barre - H_BARRE + ligne + 6
         self.champ.setGeometry(
-            MARGE + 72, yb + (self.h_barre - haut_champ) // 2,
-            LARGEUR - 330 - extra, haut_champ)
+            MARGE + 72, yb + (self.h_barre - haut_champ) // 2, LARGEUR - 330 - extra, haut_champ
+        )
         self.b_choix.setText(texte_choix)
         self.b_choix.setGeometry(MARGE + LARGEUR - 254 - extra, bas - 54, 102 + extra, 36)
         self.b_micro.setGeometry(MARGE + LARGEUR - 148, bas - 56, 40, 40)
         self.b_micro.setVisible(bool(self.dictee_active))
         x = MARGE + 14
-        for bouton, texte in ((self.p_document, self._texte_pastille_document()),
-                              (self.p_skill, self._texte_pastille_skill())):
+        for bouton, texte in (
+            (self.p_document, self._texte_pastille_document()),
+            (self.p_skill, self._texte_pastille_skill()),
+        ):
             bouton.setVisible(bool(texte))
             if texte:
                 police = QFont(POLICE)
@@ -177,19 +219,25 @@ class Disposition:
         self.b_copier.setVisible(self.ouvert and not en_confirm)
         self.b_nouveau.setVisible(self.ouvert and not en_confirm)
         self.b_refaire.setVisible(
-            self.ouvert and not en_confirm and not self.busy and self.demande is not None)
+            self.ouvert and not en_confirm and not self.busy and self.demande is not None
+        )
         self.b_confirmer.setVisible(en_confirm)
         self.b_annuler.setVisible(en_confirm)
         self.b_voir.setVisible(
-            en_confirm and self.demande_en_attente.get("type") not in ("app_fermeture", "maj", "mcp"))
+            en_confirm
+            and self.demande_en_attente.get("type") not in ("app_fermeture", "maj", "mcp")
+        )
         self.b_etapes.setVisible(
-            self.ouvert and not en_confirm and not self.busy and bool(self._detail))
+            self.ouvert and not en_confirm and not self.busy and bool(self._detail)
+        )
         self.b_lire.setVisible(
-            self.ouvert and not en_confirm and bool(self.recu)
-            and (not self.busy or self.lecture_active))
+            self.ouvert
+            and not en_confirm
+            and bool(self.recu)
+            and (not self.busy or self.lecture_active)
+        )
         if self.ouvert:
-            self.reponse.setGeometry(
-                MARGE + 28, MARGE + 22, LARGEUR - 46, self.h_reponse - 86)
+            self.reponse.setGeometry(MARGE + 28, MARGE + 22, LARGEUR - 46, self.h_reponse - 86)
             yf = MARGE + self.h_reponse - 52
             if en_confirm:
                 if self.demande_en_attente.get("type") == "app_fermeture":
@@ -212,8 +260,11 @@ class Disposition:
                     self.b_annuler.setText("Mode standard")
                     self.b_confirmer.setGeometry(MARGE + 16, yf, 176, 36)
                     self.b_annuler.setGeometry(MARGE + 192, yf, 152, 36)
-                    self.b_voir.setText("Masquer l'envoi" if self.demande_en_attente.get("deplie")
-                                        else "Voir l'envoi")
+                    self.b_voir.setText(
+                        "Masquer l'envoi"
+                        if self.demande_en_attente.get("deplie")
+                        else "Voir l'envoi"
+                    )
                     self.b_voir.setGeometry(MARGE + 352, yf, 170, 36)
             else:
                 self.b_etapes.setText("Réduire" if self._detail_ouvert else "Étapes")
@@ -223,9 +274,10 @@ class Disposition:
                 police_action.setWeight(QFont.DemiBold)
                 mesures = QFontMetrics(police_action)
                 x = MARGE + 14
-                boutons = [(b, mesures.horizontalAdvance(b.text()) + 44)
-                           for b in (self.b_copier, self.b_nouveau, self.b_refaire,
-                                     self.b_etapes)]
+                boutons = [
+                    (b, mesures.horizontalAdvance(b.text()) + 44)
+                    for b in (self.b_copier, self.b_nouveau, self.b_refaire, self.b_etapes)
+                ]
                 dispo = MARGE + LARGEUR - 52 - x
                 total = sum(large for _, large in boutons) + 4 * (len(boutons) - 1)
                 echelle = min(1.0, dispo / total) if total > dispo and total > 0 else 1.0
@@ -246,12 +298,17 @@ class Disposition:
             actif, aide = True, "Arrêter (Échap)"
         else:
             # rien d'ecrit et rien de joint : Envoyer reste gris, meme si un mode est bleu
-            actif = (bool(self.champ.text().strip()) or self.document is not None
-                     or self.image is not None)
+            actif = (
+                bool(self.champ.text().strip())
+                or self.document is not None
+                or self.image is not None
+            )
             self.b_envoi.icone = "envoyer"
             self.b_envoi.couleurs = (
-                (BLEU, c("#2f5fc0"), c("#ffffff"), c("#ffffff")) if actif
-                else (GRIS, GRIS, c("#a8adb4"), c("#a8adb4")))
+                (BLEU, c("#2f5fc0"), c("#ffffff"), c("#ffffff"))
+                if actif
+                else (GRIS, GRIS, c("#a8adb4"), c("#a8adb4"))
+            )
             aide = "Envoyer (Entrée)"
         self.b_envoi.setEnabled(actif)
         self.b_envoi.setToolTip(aide)

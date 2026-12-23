@@ -3,6 +3,7 @@
 Style Google : carte arrondie, barre a quatre couleurs, reflet qui defile,
 spinner a quatre couleurs et pourcentage. Utilisee dans l'accueil guide.
 """
+
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
@@ -155,16 +156,25 @@ class BarreGoogle(QWidget):
         # Pourcentage, a droite.
         pourcentage = int(round(100.0 * self._affiche / max(1, self._max - self._min)))
         pourcentage = max(0, min(100, pourcentage))
-        couleur_pct = ("#34a853" if self._termine else
-                       "#ea4335" if self._erreur else
-                       "#8ab4f8" if theme.SOMBRE else "#1a73e8")
+        couleur_pct = (
+            "#34a853"
+            if self._termine
+            else "#ea4335"
+            if self._erreur
+            else "#8ab4f8"
+            if theme.SOMBRE
+            else "#1a73e8"
+        )
         police_pct = QFont(self.font())
         police_pct.setPixelSize(22)
         police_pct.setBold(True)
         p.setFont(police_pct)
         p.setPen(QColor(couleur_pct))
-        p.drawText(QRectF(0.0, 10.0, largeur - marge, 30.0),
-                   int(Qt.AlignRight | Qt.AlignVCenter), f"{pourcentage} %")
+        p.drawText(
+            QRectF(0.0, 10.0, largeur - marge, 30.0),
+            int(Qt.AlignRight | Qt.AlignVCenter),
+            f"{pourcentage} %",
+        )
 
         # Legende, a cote du spinner.
         if self._legende:
@@ -175,8 +185,9 @@ class BarreGoogle(QWidget):
             p.setPen(QColor(encre))
             place = max(0.0, largeur - marge - 28.0 - 78.0)
             texte = p.fontMetrics().elidedText(self._legende, Qt.ElideRight, int(place))
-            p.drawText(QRectF(marge + 28.0, 12.0, place, 26.0),
-                       int(Qt.AlignLeft | Qt.AlignVCenter), texte)
+            p.drawText(
+                QRectF(marge + 28.0, 12.0, place, 26.0), int(Qt.AlignLeft | Qt.AlignVCenter), texte
+            )
 
         # Barre : piste arrondie puis remplissage.
         barre = QRectF(marge, hauteur - 22.0, largeur - 2.0 * marge, 8.0)
@@ -204,8 +215,9 @@ class BarreGoogle(QWidget):
                 degrade.setColorAt(0.35, QColor(COULEURS_GOOGLE[1]))
                 degrade.setColorAt(0.68, QColor(COULEURS_GOOGLE[2]))
                 degrade.setColorAt(1.0, QColor(COULEURS_GOOGLE[3]))
-            p.fillRect(QRectF(barre.left(), barre.top(),
-                              barre.width() * part, barre.height()), degrade)
+            p.fillRect(
+                QRectF(barre.left(), barre.top(), barre.width() * part, barre.height()), degrade
+            )
             # Reflet lumineux qui defile pendant le telechargement.
             if self._actif:
                 largeur_reflet = max(36.0, barre.width() * 0.16)

@@ -1,4 +1,5 @@
 """Ce qui partira chez NVIDIA, montre tel quel avant le clic."""
+
 from __future__ import annotations
 
 ROLES = {"system": "Consigne", "user": "Toi", "assistant": "Sigma"}
@@ -22,8 +23,13 @@ def rediger(envoi: list[dict], ecartes: int = 0) -> str:
                     octets = len(partie.get("image_url", {}).get("url", "")) * 3 // 4
                     parties.append(f"[image jointe, environ {max(1, octets // 1024)} Ko]")
             contenu = "\n".join(parties)
-        lignes += [f"**{ROLES.get(message.get('role'), message.get('role'))}**", _bloc(str(contenu))]
+        lignes += [
+            f"**{ROLES.get(message.get('role'), message.get('role'))}**",
+            _bloc(str(contenu)),
+        ]
     if ecartes:
-        lignes.append(f"*{ecartes} message(s) contenant des données personnelles ou des notes "
-                      "restent sur ta machine.*")
+        lignes.append(
+            f"*{ecartes} message(s) contenant des données personnelles ou des notes "
+            "restent sur ta machine.*"
+        )
     return "\n\n".join(lignes)

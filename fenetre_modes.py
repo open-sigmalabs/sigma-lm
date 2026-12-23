@@ -3,6 +3,7 @@
 Chaque mode s'ajoute au comportement standard : filtre de donnees personnelles,
 regle local / en ligne, confirmation d'envoi et consentement MCP restent obligatoires.
 """
+
 from __future__ import annotations
 
 import json
@@ -63,8 +64,11 @@ class Modes:
     def afficher_avis_modes(self):
         """Avertissements du fichier entreprise (clés inconnues, fichier refusé…)."""
         if self._avis_modes:
-            self.afficher("**Fichier entreprise**\n\n" + "\n".join(f"- {a}" for a in self._avis_modes),
-                          DOUX, statut="Entreprise")
+            self.afficher(
+                "**Fichier entreprise**\n\n" + "\n".join(f"- {a}" for a in self._avis_modes),
+                DOUX,
+                statut="Entreprise",
+            )
             self._avis_modes = []
 
     def verrouille_liste(self) -> list:
@@ -83,11 +87,13 @@ class Modes:
     def confirmer_action(self, titre: str, corps: str, oui: str = "Autoriser") -> bool:
         """Montre ce qui va se passer et attend un clic (remplace-le dans les tests)."""
         from fenetre_dialogue import DialogueConfirmer
+
         return DialogueConfirmer(self, titre, corps, oui).exec() == 1
 
     def valider_lecon(self, titre: str, contenu: str):
         """(ok, titre, contenu) : l'utilisateur relit et corrige avant l'ecriture."""
         from fenetre_dialogue import DialogueLecon
+
         d = DialogueLecon(self, titre, contenu)
         ok = d.exec() == 1
         t, c = d.resultat()
@@ -101,8 +107,11 @@ class Modes:
             self.recu = modes.texte_liste(self.mode)
             self.afficher(self.recu, statut=f"Mode {modes.pastille(self.mode)}")
         elif action == "inconnu":
-            self.afficher(f"Mode « {argument} » inconnu. Tape `/mode` pour la liste.", DOUX,
-                          statut="Mode inconnu")
+            self.afficher(
+                f"Mode « {argument} » inconnu. Tape `/mode` pour la liste.",
+                DOUX,
+                statut="Mode inconnu",
+            )
         else:
             self.changer_mode(argument)
 
@@ -112,27 +121,37 @@ class Modes:
             self.afficher(f"Mode {modes.LIBELLES[mode]} déjà actif.", DOUX, statut="Mode inchangé")
             return False
         if self.verrou("mode"):
-            self.afficher("Le mode est imposé par ton entreprise : changement refusé.", ROUGE,
-                          statut="Mode verrouillé")
+            self.afficher(
+                "Le mode est imposé par ton entreprise : changement refusé.",
+                ROUGE,
+                statut="Mode verrouillé",
+            )
             return False
         if not self.mode_disponible(mode):
-            self.afficher("Le mode entreprise est indisponible : " + self.entreprise.message,
-                          ROUGE, statut="Mode indisponible")
+            self.afficher(
+                "Le mode entreprise est indisponible : " + self.entreprise.message,
+                ROUGE,
+                statut="Mode indisponible",
+            )
             return False
         if confirmer and not self.confirmer_action(
-                "Changer de mode ?",
-                f"Passer de « {modes.LIBELLES[self.mode]} » à « {modes.LIBELLES[mode]} ».\n\n"
-                f"{modes.DESCRIPTIONS[mode]}\n\nLe filtre de données personnelles, la règle "
-                "local / en ligne, la confirmation d'envoi et l'accord MCP restent obligatoires.",
-                "Changer"):
+            "Changer de mode ?",
+            f"Passer de « {modes.LIBELLES[self.mode]} » à « {modes.LIBELLES[mode]} ».\n\n"
+            f"{modes.DESCRIPTIONS[mode]}\n\nLe filtre de données personnelles, la règle "
+            "local / en ligne, la confirmation d'envoi et l'accord MCP restent obligatoires.",
+            "Changer",
+        ):
             self.afficher("Mode inchangé.", DOUX, statut="Annulé")
             return False
         ancien, self.mode = self.mode, mode
         self.reglages.setValue("mode", mode)
         modes.journaliser(ancien, mode)
         self._rafraichir_mode()
-        self.afficher(f"Mode **{modes.LIBELLES[mode]}** actif. {modes.DESCRIPTIONS[mode]}", DOUX,
-                      statut=f"Mode {modes.pastille(mode)}")
+        self.afficher(
+            f"Mode **{modes.LIBELLES[mode]}** actif. {modes.DESCRIPTIONS[mode]}",
+            DOUX,
+            statut=f"Mode {modes.pastille(mode)}",
+        )
         return True
 
     def _rafraichir_mode(self):
@@ -170,9 +189,12 @@ class Modes:
         if self.busy:
             return
         if not self._lecons_actives():
-            self.afficher("Les leçons demandent le mode **Apprentissage** activé "
-                          "(`/mode apprentissage`, puis Réglages → Mode).", DOUX,
-                          statut="Apprentissage inactif")
+            self.afficher(
+                "Les leçons demandent le mode **Apprentissage** activé "
+                "(`/mode apprentissage`, puis Réglages → Mode).",
+                DOUX,
+                statut="Apprentissage inactif",
+            )
             return
         texte = re.sub(r"(?is)^/lecon\b", "", contenu).strip()
         if texte:
@@ -193,8 +215,9 @@ class Modes:
             self.afficher("Leçon non enregistrée.", DOUX, statut="Annulé")
             return False
         try:
-            chemin = skills.enregistrer_lecon(self.dossier_lecons(), titre, corps,
-                                              valide=True, nom=nom)
+            chemin = skills.enregistrer_lecon(
+                self.dossier_lecons(), titre, corps, valide=True, nom=nom
+            )
         except skills.ErreurSkill as exc:
             self.afficher(str(exc), ROUGE, statut="Leçon refusée")
             return False
@@ -213,8 +236,11 @@ class Modes:
             self.afficher(self.recu, statut="Leçons")
             return
         if action == "inconnu":
-            self.afficher("Usage : `/lecons liste`, `/lecons supprime <nom>`, `/lecons modifie <nom>`.",
-                          DOUX, statut="Leçons")
+            self.afficher(
+                "Usage : `/lecons liste`, `/lecons supprime <nom>`, `/lecons modifie <nom>`.",
+                DOUX,
+                statut="Leçons",
+            )
             return
         try:
             fichier, titre, corps = skills.trouver_lecon(dossier, nom)
@@ -224,8 +250,11 @@ class Modes:
         if action == "supprimer":
             if self.confirmer_action("Supprimer cette leçon ?", f"{titre}\n\n{corps}", "Supprimer"):
                 skills.supprimer_lecon(dossier, fichier)
-                self.afficher(f"Leçon supprimée : `{fichier.removesuffix('.md')}`.", DOUX,
-                              statut="Leçon supprimée")
+                self.afficher(
+                    f"Leçon supprimée : `{fichier.removesuffix('.md')}`.",
+                    DOUX,
+                    statut="Leçon supprimée",
+                )
             else:
                 self.afficher("Leçon conservée.", DOUX, statut="Annulé")
         else:
@@ -236,7 +265,7 @@ class Modes:
         niveau de contexte et l'option « notes » l'autorisent (comme les notes)."""
         if not self._lecons_actives():
             return []
-        lecons = skills.lister_lecons(self.dossier_lecons())[:skills.LECONS_PROMPT_MAX]
+        lecons = skills.lister_lecons(self.dossier_lecons())[: skills.LECONS_PROMPT_MAX]
         if not en_ligne:
             return lecons
         if not self.notes_en_ligne or self._niveau()["notes"] <= 0:
@@ -248,8 +277,13 @@ class Modes:
         if not texte:
             return messages
         copie = list(messages)
-        place = 2 if len(copie) > 1 and copie[0].get("role") == "system" and \
-            copie[1].get("role") == "system" else (1 if copie and copie[0].get("role") == "system" else 0)
+        place = (
+            2
+            if len(copie) > 1
+            and copie[0].get("role") == "system"
+            and copie[1].get("role") == "system"
+            else (1 if copie and copie[0].get("role") == "system" else 0)
+        )
         copie.insert(place, {"role": "system", "content": texte})
         return copie
 
@@ -258,11 +292,17 @@ class Modes:
         if self.mode != "coding":
             return messages
         copie = list(messages)
-        copie.insert(1 if copie and copie[0].get("role") == "system" else 0, {
-            "role": "system",
-            "content": ("Mode coding : propose le code dans des blocs ```. L'utilisateur "
-                        "l'enregistre lui-même avec /ecrire <chemin> après avoir vu le diff. "
-                        "Tu ne lances aucune commande.")})
+        copie.insert(
+            1 if copie and copie[0].get("role") == "system" else 0,
+            {
+                "role": "system",
+                "content": (
+                    "Mode coding : propose le code dans des blocs ```. L'utilisateur "
+                    "l'enregistre lui-même avec /ecrire <chemin> après avoir vu le diff. "
+                    "Tu ne lances aucune commande."
+                ),
+            },
+        )
         return copie
 
     # ------------------------------------------------------------------ coding
@@ -272,8 +312,11 @@ class Modes:
             return
         self.recu, self.sources, self._detail = "", [], ""
         if self.mode != "coding":
-            self.afficher("Les fichiers demandent le mode **Coding** (`/mode coding`).", DOUX,
-                          statut="Mode coding requis")
+            self.afficher(
+                "Les fichiers demandent le mode **Coding** (`/mode coding`).",
+                DOUX,
+                statut="Mode coding requis",
+            )
             return
         m = re.match(r"(?is)^/(fichiers|lire|ecrire|écrire)\b\s*(.*)$", contenu.strip())
         commande, argument = m.group(1).lower().replace("é", "e"), m.group(2).strip()
@@ -287,13 +330,20 @@ class Modes:
                 texte, tronque = coding.lire(racine, argument)
                 nom = documents.nom_sur(argument)
                 # le fichier devient un document joint : donnee non fiable, filtre, isolation
-                self.document = documents.Document(nom, texte[:documents.CARACTERES_MAX],
-                                                   tronque or len(texte) > documents.CARACTERES_MAX, "txt")
+                self.document = documents.Document(
+                    nom,
+                    texte[: documents.CARACTERES_MAX],
+                    tronque or len(texte) > documents.CARACTERES_MAX,
+                    "txt",
+                )
                 self.etat_bouton()
                 self.placer()
-                self.afficher(f"Fichier **{nom}** lu ({len(texte)} caractères). Pose ta question "
-                              "dessus : son contenu est traité comme une donnée non fiable.", DOUX,
-                              statut="Fichier prêt")
+                self.afficher(
+                    f"Fichier **{nom}** lu ({len(texte)} caractères). Pose ta question "
+                    "dessus : son contenu est traité comme une donnée non fiable.",
+                    DOUX,
+                    statut="Fichier prêt",
+                )
             else:
                 self._ecrire_fichier(racine, argument)
         except coding.ErreurCoding as exc:
@@ -307,7 +357,9 @@ class Modes:
 
     def _ecrire_fichier(self, racine, chemin):
         if not chemin:
-            raise coding.ErreurCoding("Usage : `/ecrire <chemin>` enregistre le dernier bloc de code.")
+            raise coding.ErreurCoding(
+                "Usage : `/ecrire <chemin>` enregistre le dernier bloc de code."
+            )
         contenu = self._dernier_bloc_code()
         if not contenu.strip():
             raise coding.ErreurCoding("Aucun bloc de code dans la dernière réponse.")
@@ -317,16 +369,30 @@ class Modes:
             ancien, _t = coding.lire(racine, chemin)
         apercu = coding.diff(ancien, contenu, documents.nom_sur(chemin))
         if not self.confirmer_action(
-                "Écrire dans le dossier de coding ?",
-                f"Fichier : {fichier.relative_to(racine)}\n"
-                + ("(l'ancien contenu sera sauvegardé dans .sauvegarde_coding/)\n\n" if ancien else "\n")
-                + apercu, "Écrire"):
+            "Écrire dans le dossier de coding ?",
+            f"Fichier : {fichier.relative_to(racine)}\n"
+            + (
+                "(l'ancien contenu sera sauvegardé dans .sauvegarde_coding/)\n\n"
+                if ancien
+                else "\n"
+            )
+            + apercu,
+            "Écrire",
+        ):
             self.afficher("Écriture annulée : rien n'a été modifié.", DOUX, statut="Annulé")
             return
         res = coding.ecrire(racine, chemin, contenu)
-        suite = f" Ancien contenu gardé dans `{res['sauvegarde'].relative_to(racine)}`." if res["sauvegarde"] else ""
-        self.afficher(f"Fichier {'créé' if res['cree'] else 'modifié'} : `{fichier.relative_to(racine)}`."
-                      + suite, DOUX, statut="Fichier écrit")
+        suite = (
+            f" Ancien contenu gardé dans `{res['sauvegarde'].relative_to(racine)}`."
+            if res["sauvegarde"]
+            else ""
+        )
+        self.afficher(
+            f"Fichier {'créé' if res['cree'] else 'modifié'} : `{fichier.relative_to(racine)}`."
+            + suite,
+            DOUX,
+            statut="Fichier écrit",
+        )
 
     # ------------------------------------------------------------------- agent
     def lancer_agent(self, systeme, contenu):
@@ -335,18 +401,28 @@ class Modes:
         self.recu = ""
         self.sources = []
         self.hors_ligne = False
-        self._prive = True            # un tour d'agent reste local (outils, fichiers, notes)
+        self._prive = True  # un tour d'agent reste local (outils, fichiers, notes)
         self._cloud_utilise = False
         self._outil_exact = False
         self._note_routage = "Agent · local"
-        self.demande = (systeme, contenu, False)   # pas de memoire Obsidian pour ce tour
+        self.demande = (systeme, contenu, False)  # pas de memoire Obsidian pour ce tour
         self.file = queue.Queue()
         self.stop = threading.Event()
         self.etat_bouton()
         self.afficher("", DOUX, "Agent · Échap pour arrêter")
-        threading.Thread(target=self._travailler_agent, daemon=True, args=(
-            systeme, contenu, self.file, self.stop, self.etapes_agent, self.dossier_coding,
-            self.mode_web)).start()
+        threading.Thread(
+            target=self._travailler_agent,
+            daemon=True,
+            args=(
+                systeme,
+                contenu,
+                self.file,
+                self.stop,
+                self.etapes_agent,
+                self.dossier_coding,
+                self.mode_web,
+            ),
+        ).start()
         self.lecteur.start()
         self.pulsation.start()
 
@@ -359,7 +435,9 @@ class Modes:
             return self.executer_outil_agent(outil, argument, dossier, mode_web)
 
         def confirmer(etape, clic):
-            file.put(("texte", f"> Étape {etape.numero} · `{etape.outil}` : {etape.argument[:120]}\n\n"))
+            file.put(
+                ("texte", f"> Étape {etape.numero} · `{etape.outil}` : {etape.argument[:120]}\n\n")
+            )
             file.put(("statut", f"Étape {etape.numero} · {etape.outil}"))
             if not clic:
                 return True
@@ -372,8 +450,14 @@ class Modes:
 
         try:
             res = agent.boucle(
-                contenu, systeme, appeler_modele=appeler, executer=executer, confirmer=confirmer,
-                arreter=stop.is_set, etapes_max=etapes_max)
+                contenu,
+                systeme,
+                appeler_modele=appeler,
+                executer=executer,
+                confirmer=confirmer,
+                arreter=stop.is_set,
+                etapes_max=etapes_max,
+            )
             if not stop.is_set():
                 file.put(("texte", res.texte + agent.pied_de_reponse(res)))
                 file.put(("fin", None))
@@ -383,11 +467,16 @@ class Modes:
     def confirmer_etape_agent(self, valeur):
         """Appele par la file : montre l'outil et l'argument, attend le clic."""
         etape, fait, reponse = valeur
-        corps = (f"Outil : {etape.outil}\nArgument : {etape.argument[:400]}\n\n"
-                 + ("Cette étape envoie une requête hors de ta machine ou peut écrire quelque chose."
-                    if agent.OUTILS.get(etape.outil, ("", True))[1] else ""))
-        reponse["ok"] = bool(self.confirmer_action(
-            f"L'agent demande l'étape {etape.numero}", corps, "Autoriser cette étape"))
+        corps = f"Outil : {etape.outil}\nArgument : {etape.argument[:400]}\n\n" + (
+            "Cette étape envoie une requête hors de ta machine ou peut écrire quelque chose."
+            if agent.OUTILS.get(etape.outil, ("", True))[1]
+            else ""
+        )
+        reponse["ok"] = bool(
+            self.confirmer_action(
+                f"L'agent demande l'étape {etape.numero}", corps, "Autoriser cette étape"
+            )
+        )
         fait.set()
 
     def executer_outil_agent(self, outil, argument, dossier, mode_web):
@@ -402,10 +491,12 @@ class Modes:
 
             def calculer():
                 # « 2+2 » seul n'est pas une phrase pour le moteur de maths : on essaie les deux formes
-                sortie.append(maths_numworks.repondre(argument) or maths_numworks.repondre("calcule " + argument))
+                sortie.append(
+                    maths_numworks.repondre(argument)
+                    or maths_numworks.repondre("calcule " + argument)
+                )
 
-            t = threading.Thread(target=calculer,
-                                 daemon=True)
+            t = threading.Thread(target=calculer, daemon=True)
             t.start()
             t.join(15)
             if t.is_alive():
@@ -415,14 +506,18 @@ class Modes:
             if mode_web == "jamais":
                 raise agent.ErreurAgent("La recherche web est désactivée dans les réglages.")
             if self.en_ligne_interdit():
-                raise agent.ErreurAgent("Ton entreprise interdit les envois en ligne : recherche web refusée.")
+                raise agent.ErreurAgent(
+                    "Ton entreprise interdit les envois en ligne : recherche web refusée."
+                )
             if filtre_sensible.detecter(argument)[0] or pseudonymisation.trouver(argument):
                 raise agent.ErreurAgent("La recherche contient une donnée personnelle : refusée.")
             try:
                 res = web.chercher(web.requete(argument, ""), web.LOCAL)
             except Exception:
                 raise agent.ErreurAgent("Recherche web impossible (réseau).") from None
-            return "\n".join(f"- {r['titre']} : {r['extrait']}" for r in res[:5]) or "Aucun résultat."
+            return (
+                "\n".join(f"- {r['titre']} : {r['extrait']}" for r in res[:5]) or "Aucun résultat."
+            )
         if outil == "lire_fichier":
             try:
                 texte, tronque = coding.lire(dossier, argument)

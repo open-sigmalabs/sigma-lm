@@ -5,6 +5,7 @@ enregistrer les echanges pour ameliorer ses produits, y compris ses modeles.
 Rien de personnel ne doit y passer : l'application le rappelle avant chaque
 envoi, et les notes de memoire ne partent jamais.
 """
+
 from __future__ import annotations
 
 import json
@@ -34,8 +35,13 @@ MODELES = {
 }
 VARIABLE_MODELE_PROFOND = "SIGMA_MODELE_550B"
 MODELE_DEFAUT = MODELES["generaliste"]
-NOMS_COURTS = {"generaliste": "Nemotron Super", "code": "Kimi K3.1", "rapide": "Nemotron Lite",
-               "vision": "Nemotron VL", "profond": "Nemotron Ultra 550B"}  # barre de statut, etroite
+NOMS_COURTS = {
+    "generaliste": "Nemotron Super",
+    "code": "Kimi K3.1",
+    "rapide": "Nemotron Lite",
+    "vision": "Nemotron VL",
+    "profond": "Nemotron Ultra 550B",
+}  # barre de statut, etroite
 RPM_DEFAUT = 40
 # L'acces d'essai NVIDIA n'a plus de credits ni de duree limitee : seul le debit
 # de 40 requetes par minute compte. On garde un compteur journalier informatif.
@@ -111,8 +117,7 @@ def chemin_quota_defaut() -> Path:
 def texte_quota(etat) -> str:
     """Resume lisible : le debit par minute, sans plafond journalier."""
     if getattr(etat, "rpd_limite", 0) >= 10**8:
-        return (f"{etat.rpm_restant}/{etat.rpm_limite} cette minute · "
-                "plafond journalier illimité")
+        return f"{etat.rpm_restant}/{etat.rpm_limite} cette minute · plafond journalier illimité"
     return etat.texte_resume()
 
 
@@ -134,6 +139,7 @@ def lire_cle_nim(cle_reglage: str = "", dossier_env: Path | None = None) -> str:
         if val:
             return val
     from chemins import DOSSIER_APP
+
     env_path = (dossier_env or DOSSIER_APP) / ".env"
     if env_path.exists():
         try:
@@ -208,8 +214,8 @@ def _a_image(messages: list[dict]) -> bool:
     for message in messages:
         contenu = message.get("content")
         if isinstance(contenu, list) and any(
-                isinstance(bloc, dict) and bloc.get("type") == "image_url"
-                for bloc in contenu):
+            isinstance(bloc, dict) and bloc.get("type") == "image_url" for bloc in contenu
+        ):
             return True
     return False
 
@@ -251,7 +257,8 @@ def demander_nim(
             {"role": m.get("role", "user"), "content": m.get("content", "")}
             for m in messages
             if m.get("content")
-        ] or [{"role": "user", "content": "Bonjour"}],
+        ]
+        or [{"role": "user", "content": "Bonjour"}],
         "stream": True,
         **reglages,
     }

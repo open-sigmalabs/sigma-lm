@@ -7,6 +7,7 @@ Un outil n'est appele qu'apres l'accord explicite de l'utilisateur
 (`consentement=True`). Chaque appel est note dans `mcp_journal.jsonl` (fichier
 local, ignore par git), sans jeton ni en-tete d'authentification.
 """
+
 from __future__ import annotations
 
 import datetime
@@ -116,8 +117,9 @@ def lire_config(chemin: Path | None = None) -> dict[str, dict]:
         if not isinstance(cfg, dict) or not cfg.get("actif", True):
             continue
         outils = cfg.get("outils")
-        if outils is not None and (not isinstance(outils, list)
-                                   or not all(isinstance(x, str) for x in outils)):
+        if outils is not None and (
+            not isinstance(outils, list) or not all(isinstance(x, str) for x in outils)
+        ):
             continue
         url = cfg.get("url")
         commande = cfg.get("commande")
@@ -125,16 +127,21 @@ def lire_config(chemin: Path | None = None) -> dict[str, dict]:
             if not isinstance(url, str) or not url.strip() or commande is not None:
                 continue
             jeton_env = cfg.get("jeton_env") or ""
-            if not isinstance(jeton_env, str) or (jeton_env and not _NOM_VARIABLE.fullmatch(jeton_env)):
+            if not isinstance(jeton_env, str) or (
+                jeton_env and not _NOM_VARIABLE.fullmatch(jeton_env)
+            ):
                 continue
             entetes_env = cfg.get("entetes_env") or {}
             if not isinstance(entetes_env, dict):
                 continue
             propres_entetes = {}
             for cle, variable in entetes_env.items():
-                if (not isinstance(cle, str) or not _NOM_ENTETE.fullmatch(cle)
-                        or not isinstance(variable, str)
-                        or not _NOM_VARIABLE.fullmatch(variable)):
+                if (
+                    not isinstance(cle, str)
+                    or not _NOM_ENTETE.fullmatch(cle)
+                    or not isinstance(variable, str)
+                    or not _NOM_VARIABLE.fullmatch(variable)
+                ):
                     propres_entetes = None
                     break
                 propres_entetes[cle] = variable
@@ -194,9 +201,15 @@ class _Session:
         try:
             self.proc = subprocess.Popen(
                 [commande, *self.cfg["arguments"]],
-                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
-                errors="replace", bufsize=1, env=env, cwd=str(DOSSIER),
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                bufsize=1,
+                env=env,
+                cwd=str(DOSSIER),
                 creationflags=flags,
             )
         except OSError as exc:
@@ -255,15 +268,20 @@ class _Session:
                 continue
             if data.get("error"):
                 erreur = data["error"]
-                raise ErreurMcp(erreur.get("message", str(erreur))
-                                if isinstance(erreur, dict) else str(erreur))
+                raise ErreurMcp(
+                    erreur.get("message", str(erreur)) if isinstance(erreur, dict) else str(erreur)
+                )
             return data.get("result") or {}
 
     def initialiser(self) -> dict:
-        res = self.demander("initialize", {
-            "protocolVersion": "2024-11-05", "capabilities": {},
-            "clientInfo": {"name": "Sigma", "version": VERSION},
-        })
+        res = self.demander(
+            "initialize",
+            {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {"name": "Sigma", "version": VERSION},
+            },
+        )
         self.notifier("notifications/initialized")
         return res
 
@@ -278,8 +296,9 @@ class _Session:
         for outil in outils:
             if not isinstance(outil, dict) or not isinstance(outil.get("name"), str):
                 continue
-            propres.append({"nom": outil["name"],
-                            "description": str(outil.get("description") or "")[:500]})
+            propres.append(
+                {"nom": outil["name"], "description": str(outil.get("description") or "")[:500]}
+            )
         return propres
 
     def appeler(self, outil: str, arguments: dict) -> dict:
@@ -377,8 +396,7 @@ class _HttpSession(_Session):
 
     def _poster(self, message: dict, attendre: bool = True) -> bytes:
         corps = json.dumps(message, ensure_ascii=False).encode("utf-8")
-        req = urllib.request.Request(
-            self.url, data=corps, headers=self._entetes(), method="POST")
+        req = urllib.request.Request(self.url, data=corps, headers=self._entetes(), method="POST")
         try:
             with _ouvrir_http(req, self.delai, self.hotes) as reponse:
                 self._garder_session(reponse)
@@ -399,9 +417,11 @@ class _HttpSession(_Session):
                 raise ErreurMcp("certificat TLS invalide : serveur MCP distant refusé") from None
             if isinstance(raison, ssl.SSLError):
                 raise ErreurMcp("certificat TLS invalide : serveur MCP distant refusé") from None
-            if (isinstance(raison, (TimeoutError, socket.timeout))
-                    or "timed out" in str(raison).lower()
-                    or "timeout" in str(raison).lower()):
+            if (
+                isinstance(raison, (TimeoutError, socket.timeout))
+                or "timed out" in str(raison).lower()
+                or "timeout" in str(raison).lower()
+            ):
                 raise ErreurMcp("délai dépassé") from None
             raise ErreurMcp(f"serveur MCP distant injoignable : {raison}") from None
         except ssl.SSLCertVerificationError:
@@ -471,8 +491,9 @@ class _HttpSession(_Session):
             raise ErreurMcp("réponse MCP illisible")
         if data.get("error"):
             erreur = data["error"]
-            raise ErreurMcp(erreur.get("message", str(erreur))
-                            if isinstance(erreur, dict) else str(erreur))
+            raise ErreurMcp(
+                erreur.get("message", str(erreur)) if isinstance(erreur, dict) else str(erreur)
+            )
         resultat = data.get("result") or {}
         if not isinstance(resultat, dict):
             raise ErreurMcp("réponse MCP illisible")
@@ -485,8 +506,7 @@ def _ouvrir_session(cfg: dict, delai: float = DELAI):
     return _Session(cfg, delai)
 
 
-def lister_outils(nom: str, serveurs: dict | None = None,
-                  delai: float = DELAI) -> list[dict]:
+def lister_outils(nom: str, serveurs: dict | None = None, delai: float = DELAI) -> list[dict]:
     cfg = _serveur(nom, serveurs)
     with _ouvrir_session(cfg, delai) as session:
         return session.outils()
@@ -497,11 +517,13 @@ def lister_tous(serveurs: dict | None = None, delai: float = DELAI) -> dict[str,
     resultat: dict[str, dict] = {}
     for nom, cfg in tous.items():
         try:
-            resultat[nom] = {"outils": lister_outils(nom, tous, delai),
-                             "erreur": "", "distant": est_distant(cfg)}
+            resultat[nom] = {
+                "outils": lister_outils(nom, tous, delai),
+                "erreur": "",
+                "distant": est_distant(cfg),
+            }
         except ErreurMcp as exc:
-            resultat[nom] = {"outils": [], "erreur": str(exc),
-                             "distant": est_distant(cfg)}
+            resultat[nom] = {"outils": [], "erreur": str(exc), "distant": est_distant(cfg)}
     return resultat
 
 
@@ -514,9 +536,15 @@ def journaliser(entree: dict, chemin: Path | None = None) -> None:
         pass
 
 
-def appeler_outil(nom: str, outil: str, arguments: dict | None = None,
-                  serveurs: dict | None = None, consentement: bool = False,
-                  chemin_journal: Path | None = None, delai: float = DELAI) -> dict:
+def appeler_outil(
+    nom: str,
+    outil: str,
+    arguments: dict | None = None,
+    serveurs: dict | None = None,
+    consentement: bool = False,
+    chemin_journal: Path | None = None,
+    delai: float = DELAI,
+) -> dict:
     """Appelle un outil MCP. Refuse sans accord explicite de l'utilisateur."""
     if consentement is not True:
         raise ErreurMcp("accord de l'utilisateur requis")
@@ -530,7 +558,10 @@ def appeler_outil(nom: str, outil: str, arguments: dict | None = None,
     distant = est_distant(cfg)
     entree = {
         "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-        "serveur": nom, "outil": outil, "arguments": arguments, "accord": True,
+        "serveur": nom,
+        "outil": outil,
+        "arguments": arguments,
+        "accord": True,
         "transport": "https" if distant else "stdio",
     }
     if distant:

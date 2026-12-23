@@ -1,4 +1,5 @@
 """Reponse de maths courte d'abord, detail a la demande."""
+
 from __future__ import annotations
 
 import re

@@ -10,6 +10,7 @@ Le jeton OAuth est range chiffre (DPAPI/ML-KEM comme la cle NVIDIA) dans
 `.colab.json` a cote de Sigma. Le mode ne marche pas hors ligne, et la
 session gratuite reste soumise aux limites Google (quota, duree, veille).
 """
+
 from __future__ import annotations
 
 import base64
@@ -46,7 +47,8 @@ VARIABLE_SECRET = "SIGMA_COLAB_CLIENT_SECRET"
 CLE_COFFRE_SECRET = "secret_client_defaut"
 MANQUE_SECRET = (
     "Secret client Google absent. Définis la variable d'environnement "
-    f"{VARIABLE_SECRET} ou enregistre ton propre client OAuth dans Réglages → Colab.")
+    f"{VARIABLE_SECRET} ou enregistre ton propre client OAuth dans Réglages → Colab."
+)
 SCOPE_COLAB = "https://www.googleapis.com/auth/colaboratory"
 SCOPE_CLOUD = "https://www.googleapis.com/auth/cloud-platform"
 SCOPE_DRIVE = "https://www.googleapis.com/auth/drive.file"
@@ -88,8 +90,10 @@ MODELES = {
         "nom": "Gemma 4 26B A4B · UD-IQ3_XXS (11,4 Go)",
         "note": "recommandé pour le T4 gratuit (15 Go de VRAM)",
         "fichier": "gemma-4-26B-A4B-it-UD-IQ3_XXS.gguf",
-        "url": ("https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/main/"
-                "gemma-4-26B-A4B-it-UD-IQ3_XXS.gguf"),
+        "url": (
+            "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/main/"
+            "gemma-4-26B-A4B-it-UD-IQ3_XXS.gguf"
+        ),
         "go": 11.4,
         "contexte": 8192,
     },
@@ -97,8 +101,10 @@ MODELES = {
         "nom": "Gemma 4 26B A4B · UD-IQ4_XS (13,6 Go)",
         "note": "meilleure qualité, mais très serré sur le T4 (risque de manque de mémoire)",
         "fichier": "gemma-4-26B-A4B-it-UD-IQ4_XS.gguf",
-        "url": ("https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/main/"
-                "gemma-4-26B-A4B-it-UD-IQ4_XS.gguf"),
+        "url": (
+            "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/main/"
+            "gemma-4-26B-A4B-it-UD-IQ4_XS.gguf"
+        ),
         "go": 13.6,
         "contexte": 4096,
     },
@@ -239,8 +245,9 @@ def definir_client_oauth(client_id: str, client_secret: str) -> None:
     if "apps.googleusercontent.com" not in identifiant:
         raise ColabErreur("L'identifiant client Google se termine par .apps.googleusercontent.com.")
     protege = securite.proteger(secret)
-    _modifier(client_id=identifiant, client_secret=protege,
-              refresh_token=None, session=None, pret=False)
+    _modifier(
+        client_id=identifiant, client_secret=protege, refresh_token=None, session=None, pret=False
+    )
     _jeton["valeur"], _jeton["expire"] = "", 0.0
 
 
@@ -317,8 +324,10 @@ class _RetourOAuth(http.server.BaseHTTPRequestHandler):
                     _etat_oauth["erreur"] = ""
                 elif erreur:
                     _etat_oauth["erreur"] = (
-                        erreur if erreur != "access_denied"
-                        else "Autorisation refusee dans le navigateur.")
+                        erreur
+                        if erreur != "access_denied"
+                        else "Autorisation refusee dans le navigateur."
+                    )
             elif recu:
                 code = "__state_invalide__"
         if code == "__state_invalide__":
@@ -333,8 +342,10 @@ class _RetourOAuth(http.server.BaseHTTPRequestHandler):
         else:
             texte = "En attente de l'accord Google..."
             statut = 400
-        corps = ("<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\">"
-                 f"<title>Sigma</title><p>{texte}</p></html>").encode("utf-8")
+        corps = (
+            '<!doctype html><html lang="fr"><meta charset="utf-8">'
+            f"<title>Sigma</title><p>{texte}</p></html>"
+        ).encode("utf-8")
         self.send_response(statut)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(corps)))
@@ -361,11 +372,13 @@ def _demarrer_serveur_oauth() -> str:
             except OSError:
                 raise ColabErreur(
                     f"Le port {PORT_OAUTH} est déjà utilisé : ferme l'autre fenêtre de Sigma "
-                    "(ou le programme qui l'occupe), puis réessaie.") from None
+                    "(ou le programme qui l'occupe), puis réessaie."
+                ) from None
             _etat_oauth["serveur"] = serveur
             _etat_oauth["redirect"] = REDIRECTION_LOCALE
             fil = threading.Thread(
-                target=serveur.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True)
+                target=serveur.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True
+            )
             fil.start()
             _etat_oauth["thread"] = fil
         _etat_oauth["code"] = ""
@@ -447,9 +460,10 @@ def url_connexion() -> str:
 def _poster_formulaire(url: str, champs: dict, timeout: float = 30) -> dict:
     donnees = urllib.parse.urlencode(champs).encode("utf-8")
     requete = urllib.request.Request(
-        url, data=donnees,
-        headers={"Content-Type": "application/x-www-form-urlencoded",
-                 "User-Agent": "Sigma/0.0.5"})
+        url,
+        data=donnees,
+        headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Sigma/0.0.5"},
+    )
     try:
         with urllib.request.urlopen(requete, timeout=timeout) as reponse:
             return json.loads(reponse.read().decode("utf-8", "replace"))
@@ -488,8 +502,7 @@ def terminer_connexion(code: str) -> None:
         raise ColabErreur("Google n'a pas renvoyé de jeton. Réessaie la connexion.")
     protege = securite.proteger(jeton)
     scopes_accordes = str(reponse.get("scope", "") or "").strip()
-    _modifier(refresh_token=protege, session=None, pret=False,
-              scopes=scopes_accordes or None)
+    _modifier(refresh_token=protege, session=None, pret=False, scopes=scopes_accordes or None)
     _jeton["valeur"], _jeton["expire"] = "", 0.0
 
 
@@ -512,12 +525,15 @@ def _rafraichir() -> str:
     if not jeton:
         raise ColabErreur("Connexion Google requise (Réglages → Colab).")
     client_id, client_secret = _client_oauth()
-    reponse = _poster_formulaire(OAUTH_TOKEN, {
-        "client_id": client_id,
-        "client_secret": client_secret,
-        "refresh_token": jeton,
-        "grant_type": "refresh_token",
-    })
+    reponse = _poster_formulaire(
+        OAUTH_TOKEN,
+        {
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "refresh_token": jeton,
+            "grant_type": "refresh_token",
+        },
+    )
     acces = str(reponse.get("access_token", "") or "")
     if not acces:
         raise ColabErreur("Connexion Google expirée : reconnecte-toi dans Réglages → Colab.")
@@ -535,9 +551,14 @@ def jeton_acces() -> str:
 
 
 # ----------------------------------------------------------------- Google Cloud / Drive
-def _google_requete(methode: str, url: str, corps: dict | None = None,
-                    timeout: float = 90, entetes: dict | None = None,
-                    quota: bool = False):
+def _google_requete(
+    methode: str,
+    url: str,
+    corps: dict | None = None,
+    timeout: float = 90,
+    entetes: dict | None = None,
+    quota: bool = False,
+):
     """Appel REST Google authentifie (projet, API, Drive)."""
     entetes_base = {"Authorization": f"Bearer {jeton_acces()}", "User-Agent": "Sigma/0.0.5"}
     if entetes:
@@ -562,11 +583,13 @@ def _google_requete(methode: str, url: str, corps: dict | None = None,
         if exc.code == 403 and ("scope" in bas or "insufficient" in bas or "permission" in bas):
             raise ColabErreur(
                 "Autorisation Google insuffisante : clique sur « Se connecter avec Google » "
-                "pour accepter les autorisations (projet Google Cloud et Drive).") from None
+                "pour accepter les autorisations (projet Google Cloud et Drive)."
+            ) from None
         if exc.code == 403:
             raise ColabErreur(
                 "Google refuse l'accès (403). Vérifie que l'API Colab est activée pour le "
-                "projet Google Cloud, ou reconnecte ton compte.") from None
+                "projet Google Cloud, ou reconnecte ton compte."
+            ) from None
         if exc.code == 404:
             raise ColabErreur("Ressource Google introuvable (404).") from None
         if exc.code == 409:
@@ -596,18 +619,18 @@ def creer_projet_colab(progression=None) -> str:
     if progression:
         progression("Création du projet Google Cloud (gratuit)…")
     donnees, _ = _google_requete(
-        "POST", RESSOURCE_PROJETS,
-        {"name": "Sigma Colab", "projectId": identifiant})
+        "POST", RESSOURCE_PROJETS, {"name": "Sigma Colab", "projectId": identifiant}
+    )
     nom = str(donnees.get("name", "") or "")
     if nom:
-        _attendre_operation(
-            f"https://cloudresourcemanager.googleapis.com/v1/{nom}", timeout=120)
+        _attendre_operation(f"https://cloudresourcemanager.googleapis.com/v1/{nom}", timeout=120)
     return identifiant
 
 
 def projets_existants() -> list[str]:
     donnees, _ = _google_requete(
-        "GET", RESSOURCE_PROJETS + "?filter=lifecycleState:ACTIVE&pageSize=50")
+        "GET", RESSOURCE_PROJETS + "?filter=lifecycleState:ACTIVE&pageSize=50"
+    )
     sortie = []
     for projet in donnees.get("projects", []) or []:
         pid = str(projet.get("projectId", "") or "")
@@ -616,13 +639,15 @@ def projets_existants() -> list[str]:
     return sortie
 
 
-def activer_api_colab(projet: str, progression=None,
-                      service: str = "colaboratory.googleapis.com") -> None:
+def activer_api_colab(
+    projet: str, progression=None, service: str = "colaboratory.googleapis.com"
+) -> None:
     if progression:
         nom_api = "Colab" if service.startswith("colab") else "Drive"
         progression(f"Activation de l'API {nom_api} sur le projet {projet}…")
     donnees, _ = _google_requete(
-        "POST", f"{RESSOURCE_SERVICES}/projects/{projet}/services/{service}:enable", {})
+        "POST", f"{RESSOURCE_SERVICES}/projects/{projet}/services/{service}:enable", {}
+    )
     nom = str(donnees.get("name", "") or "")
     if nom:
         _attendre_operation(f"{RESSOURCE_SERVICES}/{nom}", timeout=120)
@@ -630,6 +655,7 @@ def activer_api_colab(projet: str, progression=None,
 
 def configurer_automatiquement(progression=None) -> str:
     """Cree un projet Google Cloud, active l'API Colab et enregistre son ID."""
+
     def dire(texte):
         if progression:
             progression(texte)
@@ -640,7 +666,8 @@ def configurer_automatiquement(progression=None) -> str:
         raise ColabErreur(
             "La connexion simple ne donne pas accès à Google Cloud. Clique sur "
             "« Se connecter avec Google » puis accepte les autorisations demandées, "
-            "ou crée le projet et l'API Colab à la main avec les liens ci-dessus.")
+            "ou crée le projet et l'API Colab à la main avec les liens ci-dessus."
+        )
     # Ne jamais creer un nouveau projet a chaque clic : Google limite leur nombre.
     projet = projet_id()
     if not projet:
@@ -660,7 +687,8 @@ def configurer_automatiquement(progression=None) -> str:
         if not existants:
             raise ColabErreur(
                 f"{creation} Utilise les liens ci-dessus pour créer le projet et activer "
-                "l'API à la main, puis colle l'ID du projet.") from None
+                "l'API à la main, puis colle l'ID du projet."
+            ) from None
         projet = existants[0]
     try:
         activer_api_colab(projet, progression)
@@ -676,7 +704,8 @@ def configurer_automatiquement(progression=None) -> str:
         else:
             raise ColabErreur(
                 f"Activation automatique de l'API Colab impossible ({exc}). Ouvre le lien "
-                "d'activation, sélectionne le projet, puis clique sur Activer.") from None
+                "d'activation, sélectionne le projet, puis clique sur Activer."
+            ) from None
     definir_projet(projet)
     dire(f"Projet Google Cloud prêt : {projet}")
     return projet
@@ -685,11 +714,13 @@ def configurer_automatiquement(progression=None) -> str:
 def drive_trouver_modele(cle_modele: str) -> str:
     """Cherche le GGUF que Sigma a lui-meme envoye sur le Drive (permission drive.file)."""
     modele = MODELES[cle_modele]
-    requete = urllib.parse.urlencode({
-        "q": f"name = '{modele['fichier']}' and trashed = false",
-        "fields": "files(id,name,size)",
-        "pageSize": "10",
-    })
+    requete = urllib.parse.urlencode(
+        {
+            "q": f"name = '{modele['fichier']}' and trashed = false",
+            "fields": "files(id,name,size)",
+            "pageSize": "10",
+        }
+    )
     donnees, _ = _google_requete("GET", f"{DRIVE_API}?{requete}", timeout=60, quota=True)
     for fichier in donnees.get("files", []) or []:
         if fichier.get("name") == modele["fichier"] and fichier.get("id"):
@@ -724,8 +755,9 @@ def _lire_reponse_http(texte: str) -> dict:
     return dernier
 
 
-def _requete_mcp(methode: str, params: dict | None = None,
-                 timeout: float = 60, authentifie: bool = True) -> dict:
+def _requete_mcp(
+    methode: str, params: dict | None = None, timeout: float = 60, authentifie: bool = True
+) -> dict:
     corps = {"jsonrpc": "2.0", "id": 1, "method": methode}
     if params is not None:
         corps["params"] = params
@@ -741,7 +773,8 @@ def _requete_mcp(methode: str, params: dict | None = None,
         if projet:
             entetes["x-goog-user-project"] = projet
     requete = urllib.request.Request(
-        MCP_URL, data=json.dumps(corps).encode("utf-8"), headers=entetes)
+        MCP_URL, data=json.dumps(corps).encode("utf-8"), headers=entetes
+    )
     for essai in range(5):
         try:
             with urllib.request.urlopen(requete, timeout=timeout) as reponse:
@@ -759,25 +792,32 @@ def _requete_mcp(methode: str, params: dict | None = None,
                 continue
             detail = exc.read().decode("utf-8", "replace")[:400]
             if exc.code == 401:
-                raise ColabErreur("Connexion Google refusée : reconnecte-toi dans Réglages → Colab.") from None
-            if exc.code == 403 and ("serviceusage" in detail.lower()
-                                    or "permission to use project" in detail.lower()):
+                raise ColabErreur(
+                    "Connexion Google refusée : reconnecte-toi dans Réglages → Colab."
+                ) from None
+            if exc.code == 403 and (
+                "serviceusage" in detail.lower() or "permission to use project" in detail.lower()
+            ):
                 raise ProjetRefuse(
                     f"Le compte Google connecté n'a pas le droit d'utiliser le projet "
-                    f"{projet_id()}.") from None
+                    f"{projet_id()}."
+                ) from None
             if exc.code == 403:
                 raise ColabErreur(
                     "Google refuse l'accès (403). Vérifie l'ID de projet Google Cloud et que "
-                    f"l'API Colab est activée pour ce projet. Détail : {detail[:200]}") from None
+                    f"l'API Colab est activée pour ce projet. Détail : {detail[:200]}"
+                ) from None
             if exc.code == 429:
                 raise ColabErreur(
-                    "Google limite temporairement les requêtes Colab. Réessaie dans une minute.") from None
+                    "Google limite temporairement les requêtes Colab. Réessaie dans une minute."
+                ) from None
             raise ColabErreur(f"Erreur Colab (HTTP {exc.code}) : {detail}") from None
         except OSError as exc:
             raise ColabErreur(f"Colab inaccessible (réseau) : {exc}") from None
     else:
         raise ColabErreur(
-            "Google limite temporairement les requêtes Colab. Réessaie dans une minute.")
+            "Google limite temporairement les requêtes Colab. Réessaie dans une minute."
+        )
     if "error" in message and message.get("error"):
         erreur = message["error"]
         texte = erreur.get("message") if isinstance(erreur, dict) else str(erreur)
@@ -796,11 +836,11 @@ def _texte_outil(resultat: dict) -> str:
     return "\n".join(morceaux).strip()
 
 
-def appel_outil(nom: str, arguments: dict | None = None,
-                timeout: float = 60) -> dict | str | list:
+def appel_outil(nom: str, arguments: dict | None = None, timeout: float = 60) -> dict | str | list:
     """Appelle un outil MCP Colab et rend structuredContent (ou le texte)."""
-    resultat = _requete_mcp("tools/call", {"name": nom, "arguments": arguments or {}},
-                            timeout=timeout)
+    resultat = _requete_mcp(
+        "tools/call", {"name": nom, "arguments": arguments or {}}, timeout=timeout
+    )
     if resultat.get("isError"):
         texte = _texte_outil(resultat) or "Erreur Colab inconnue."
         raise ColabErreur(texte[:600])
@@ -833,10 +873,15 @@ def choisir_spec(specs: list) -> dict:
         if spec.get("eligible") and isinstance(cle, dict):
             eligibles.append(cle)
     for cle in eligibles:
-        if (cle.get("variant") == "VARIANT_GPU" and cle.get("accelerator") == "T4"
-                and cle.get("shape") == "SHAPE_STANDARD"):
+        if (
+            cle.get("variant") == "VARIANT_GPU"
+            and cle.get("accelerator") == "T4"
+            and cle.get("shape") == "SHAPE_STANDARD"
+        ):
             return cle
-    raise ColabErreur("Aucun T4 gratuit n'est disponible pour ce compte Google. Réessaie plus tard.")
+    raise ColabErreur(
+        "Aucun T4 gratuit n'est disponible pour ce compte Google. Réessaie plus tard."
+    )
 
 
 def etat_runtime() -> dict | None:
@@ -856,8 +901,8 @@ def _script_upload(jeton: str, cle_modele: str, projet: str = "") -> str:
     jeton_b64 = base64.b64encode(jeton.encode()).decode()
     return f'''import base64, json, os, time, urllib.request
 TOKEN = base64.b64decode("{jeton_b64}").decode()
-NOM = "{modele['fichier']}"
-SRC = "/content/sigma/{modele['fichier']}"
+NOM = "{modele["fichier"]}"
+SRC = "/content/sigma/{modele["fichier"]}"
 taille = os.path.getsize(SRC)
 req = urllib.request.Request(
     "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable",
@@ -891,8 +936,13 @@ print("UPLOADED")
 '''
 
 
-def _script_demarrage(cle_modele: str, jeton: str = "", drive_id: str = "",
-                      sauvegarder: bool = False, projet: str = "") -> str:
+def _script_demarrage(
+    cle_modele: str,
+    jeton: str = "",
+    drive_id: str = "",
+    sauvegarder: bool = False,
+    projet: str = "",
+) -> str:
     modele = MODELES[cle_modele]
     fichier = modele["fichier"]
     depuis_hf = (
@@ -907,11 +957,9 @@ def _script_demarrage(cle_modele: str, jeton: str = "", drive_id: str = "",
             f'if curl -fsSL --retry 3 -H "Authorization: Bearer {jeton}" {entete_projet}-o "$M.part" '
             f'"https://www.googleapis.com/drive/v3/files/{drive_id}?alt=media" >> "$D/setup.log" 2>&1; then\n'
             'mv "$M.part" "$M"\n'
-            'else\n'
+            "else\n"
             'echo "Drive indisponible, telechargement depuis Hugging Face" >> "$D/setup.log"\n'
-            'rm -f "$M.part"\n'
-            + depuis_hf +
-            'fi\n'
+            'rm -f "$M.part"\n' + depuis_hf + "fi\n"
         )
     else:
         obtenir = depuis_hf
@@ -979,17 +1027,22 @@ def executer(code: str, timeout: float = 200) -> dict:
     session = str(donnees.get("session", "") or "")
     if not session:
         raise ColabErreur("Aucune session Colab active : démarre-la dans Réglages → Colab.")
-    resultat = appel_outil("execute_code", {
-        "session": session,
-        "code": code,
-        "executionId": str(uuid.uuid4()),
-    }, timeout=timeout)
+    resultat = appel_outil(
+        "execute_code",
+        {
+            "session": session,
+            "code": code,
+            "executionId": str(uuid.uuid4()),
+        },
+        timeout=timeout,
+    )
     if isinstance(resultat, dict):
         erreur = resultat.get("executionError")
         if isinstance(erreur, dict) and (erreur.get("name") or erreur.get("value")):
             raise ColabErreur(
                 f"Erreur dans la session Colab : {erreur.get('name', '')} "
-                f"{erreur.get('value', '')}".strip())
+                f"{erreur.get('value', '')}".strip()
+            )
         return resultat
     return {"stdout": str(resultat), "result": ""}
 
@@ -1045,7 +1098,9 @@ def _serveur_repond() -> bool:
         "try:\n"
         f"    print(urllib.request.urlopen('http://127.0.0.1:{PORT_LLAMA}/v1/models', timeout=10).read().decode()[:400])\n"
         "except Exception:\n"
-        "    print('ABSENT')\n", timeout=60)
+        "    print('ABSENT')\n",
+        timeout=60,
+    )
     return MODELE_SERVI in str(test.get("stdout", ""))
 
 
@@ -1076,7 +1131,8 @@ def _verifier_projet(dire, verifier_annulation) -> None:
         if remplacement or not scopes_etendus():
             raise ProjetRefuse(
                 f"Projet {ancien} refusé pour ce compte Google. Vérifie que tu es connecté "
-                "avec le bon compte, ou colle un autre ID dans les réglages avancés.")
+                "avec le bon compte, ou colle un autre ID dans les réglages avancés."
+            )
         # Projet cree avec un autre compte : on l'oublie et on en prend un a ce compte.
         dire(f"Le projet {ancien} n'appartient pas à ce compte : préparation d'un autre…")
         definir_projet("")
@@ -1116,17 +1172,22 @@ def _demarrer(progression, session_attendue) -> None:
         verifier_annulation()
         dire("Création de la session Colab gratuite (1 à 3 min)…")
         try:
-            cree = appel_outil("create_runtime", {
-                "runtime": {"runtimeSpec": spec},
-                "runtimeId": RUNTIME_ID,
-                "requestId": str(uuid.uuid4()),
-            }, timeout=580)
+            cree = appel_outil(
+                "create_runtime",
+                {
+                    "runtime": {"runtimeSpec": spec},
+                    "runtimeId": RUNTIME_ID,
+                    "requestId": str(uuid.uuid4()),
+                },
+                timeout=580,
+            )
         except ColabErreur as exc:
             texte = str(exc).lower()
             if "precondition" in texte or "capacity" in texte or "unavailable" in texte:
                 raise ColabErreur(
                     "Aucun GPU T4 gratuit libre chez Google en ce moment. "
-                    "Réessaie dans quelques minutes.") from None
+                    "Réessaie dans quelques minutes."
+                ) from None
             raise
         if not isinstance(cree, dict):
             raise ColabErreur("Création du runtime Colab impossible.")
@@ -1189,10 +1250,17 @@ def _demarrer(progression, session_attendue) -> None:
                 "for nom in ('setup.log', 'llama.log'):\n"
                 "    p = d / nom\n"
                 "    print('--- ' + nom + ' ---')\n"
-                "    print(p.read_text(errors='replace')[-1500:] if p.exists() else '(absent)')\n", timeout=60)
+                "    print(p.read_text(errors='replace')[-1500:] if p.exists() else '(absent)')\n",
+                timeout=60,
+            )
             detail = str(journal.get("stdout", "") or "").strip()[-1500:]
-            raise ColabErreur(f"Échec du démarrage Colab : {etat.splitlines()[0]}\n{detail}".strip())
-        dire(texte_telechargement(etat, modele["go"]) or "Installation de llama.cpp sur la machine Colab…")
+            raise ColabErreur(
+                f"Échec du démarrage Colab : {etat.splitlines()[0]}\n{detail}".strip()
+            )
+        dire(
+            texte_telechargement(etat, modele["go"])
+            or "Installation de llama.cpp sur la machine Colab…"
+        )
         time.sleep(12)
     else:
         raise ColabErreur("La session Colab n'est pas prête après 40 minutes. Réessaie.")
@@ -1247,8 +1315,9 @@ def _ajuster_contexte(messages: list[dict], contexte: int) -> list[dict]:
     systeme = [m for m in messages if m["role"] == "system"]
     autres = [m for m in messages if m["role"] != "system"]
     fixe = sum(len(m["content"]) for m in systeme)
-    while len(autres) > 1 and (fixe + sum(len(m["content"]) for m in autres) > budget
-                               or autres[0]["role"] != "user"):
+    while len(autres) > 1 and (
+        fixe + sum(len(m["content"]) for m in autres) > budget or autres[0]["role"] != "user"
+    ):
         autres.pop(0)
     return systeme + autres
 
@@ -1259,13 +1328,13 @@ def _extraire_reponse(sortie: dict) -> str:
     for ligne in texte.splitlines():
         if ligne.startswith("SIGMA_REPONSE:"):
             try:
-                contenu = json.loads(ligne[len("SIGMA_REPONSE:"):]).get("content", "")
+                contenu = json.loads(ligne[len("SIGMA_REPONSE:") :]).get("content", "")
                 return str(contenu or "").strip()
             except ValueError:
                 return ""
         if ligne.startswith("SIGMA_ERREUR:"):
             try:
-                erreur = json.loads(ligne[len("SIGMA_ERREUR:"):]).get("erreur", "")
+                erreur = json.loads(ligne[len("SIGMA_ERREUR:") :]).get("erreur", "")
             except ValueError:
                 erreur = ""
             raise ColabErreur(f"Le modèle Colab n'a pas répondu : {erreur or 'erreur inconnue'}")
@@ -1310,7 +1379,7 @@ def _code_lancer_flux(ident: str, charge: dict) -> str:
         "D = pathlib.Path('/content/sigma'); D.mkdir(parents=True, exist_ok=True)\n"
         f"T = D / 'reponse_{ident}.txt'; E = D / 'etat_{ident}.json'\n"
         "T.write_text('', encoding='utf-8')\n"
-        "E.write_text('{\"fini\": false, \"erreur\": \"\"}', encoding='utf-8')\n"
+        'E.write_text(\'{"fini": false, "erreur": ""}\', encoding=\'utf-8\')\n'
         f"W = D / 'worker_{ident}.py'\n"
         f"W.write_text({travail!r}, encoding='utf-8')\n"
         "subprocess.Popen([sys.executable, str(W)], stdout=subprocess.DEVNULL, "
@@ -1342,7 +1411,7 @@ def _extraire_flux(sortie: dict) -> dict:
     for ligne in texte.splitlines():
         if ligne.startswith("SIGMA_FLUX:"):
             try:
-                flux = json.loads(ligne[len("SIGMA_FLUX:"):])
+                flux = json.loads(ligne[len("SIGMA_FLUX:") :])
             except ValueError:
                 break
             if isinstance(flux, dict):
@@ -1356,11 +1425,22 @@ def _executer_colab(code: str, timeout: float) -> dict:
         return executer(code, timeout=timeout)
     except ColabErreur as exc:
         texte = str(exc).lower()
-        if any(x in texte for x in ("not found", "not_found", "introuvable", "n'existe",
-                                    "arrêt", "404", "terminated")):
+        if any(
+            x in texte
+            for x in (
+                "not found",
+                "not_found",
+                "introuvable",
+                "n'existe",
+                "arrêt",
+                "404",
+                "terminated",
+            )
+        ):
             _vider_session()
             raise ColabErreur(
-                "La session Colab s'est arrêtée. Relance-la dans Réglages → Colab.") from None
+                "La session Colab s'est arrêtée. Relance-la dans Réglages → Colab."
+            ) from None
         raise
 
 
@@ -1369,7 +1449,8 @@ def demander(messages, stop=None, temperature: float = 0.4):
     if not session_prete():
         raise ColabErreur(
             "Session Colab non démarrée. Ouvre Réglages → Colab et clique sur "
-            "« Démarrer la session Colab ».")
+            "« Démarrer la session Colab »."
+        )
     contexte = MODELES[modele_choisi()]["contexte"]
     charge = {
         "model": MODELE_SERVI,
@@ -1390,8 +1471,7 @@ def demander(messages, stop=None, temperature: float = 0.4):
         except ColabErreur as exc:
             if "connection refused" in str(exc).lower():
                 _vider_session()
-                raise ColabErreur(
-                    "Le modèle s'est arrêté sur Colab. Relance la session.") from None
+                raise ColabErreur("Le modèle s'est arrêté sur Colab. Relance la session.") from None
             raise
         if not contenu:
             raise ColabErreur("Le modèle Colab a renvoyé une réponse vide. Reformule ta demande.")
@@ -1421,8 +1501,7 @@ def demander(messages, stop=None, temperature: float = 0.4):
         if erreur:
             if "connection refused" in erreur.lower():
                 _vider_session()
-                raise ColabErreur(
-                    "Le modèle s'est arrêté sur Colab. Relance la session.")
+                raise ColabErreur("Le modèle s'est arrêté sur Colab. Relance la session.")
             raise ColabErreur(f"Le modèle Colab n'a pas répondu : {erreur}")
         if flux.get("fini"):
             break

@@ -1,4 +1,5 @@
 """Etat du quota et de l'acces en ligne."""
+
 import en_fond
 import langue
 import messages_erreur

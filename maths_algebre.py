@@ -1,4 +1,5 @@
 """Arithmetique, factorisation, calcul algebrique, equations et systemes."""
+
 from __future__ import annotations
 
 import racines
@@ -49,9 +50,17 @@ def _est_mot_cubique(mot: str) -> bool:
     return bool(_MOT_CUBIQUE.fullmatch(_sans_accents(mot).lower()))
 
 
-_ORDRES = {"quatrieme": 4, "cinquieme": 5, "sixieme": 6, "septieme": 7,
-           "huitieme": 8, "neuvieme": 9, "dixieme": 10, "onzieme": 11,
-           "douzieme": 12}
+_ORDRES = {
+    "quatrieme": 4,
+    "cinquieme": 5,
+    "sixieme": 6,
+    "septieme": 7,
+    "huitieme": 8,
+    "neuvieme": 9,
+    "dixieme": 10,
+    "onzieme": 11,
+    "douzieme": 12,
+}
 
 
 def _indice_ordinal(mot: str) -> int | None:
@@ -133,8 +142,7 @@ def _methode_valeur(texte: str) -> str:
     if m:
         n = int(m.group(1))
         return (
-            f"On cherche le nombre dont la puissance {n} vaut la quantité donnée "
-            f"(racine {n}-ième)."
+            f"On cherche le nombre dont la puissance {n} vaut la quantité donnée (racine {n}-ième)."
         )
     if "sqrt" in t:
         return (
@@ -147,8 +155,7 @@ def _methode_valeur(texte: str) -> str:
         return "On utilise la définition du logarithme népérien : $\\ln(e^n) = n$."
     if t.endswith("!"):
         return (
-            "On multiplie tous les entiers de $1$ à $n$ : "
-            "$n! = 1 \\times 2 \\times ... \\times n$."
+            "On multiplie tous les entiers de $1$ à $n$ : $n! = 1 \\times 2 \\times ... \\times n$."
         )
     if t.startswith(("sin", "cos", "tan")):
         return (
@@ -156,10 +163,7 @@ def _methode_valeur(texte: str) -> str:
             "l'angle étant exprimé en radians."
         )
     if "^{1/3}" in t:
-        return (
-            "On cherche le nombre dont le cube vaut la quantité donnée "
-            "(racine cubique)."
-        )
+        return "On cherche le nombre dont le cube vaut la quantité donnée (racine cubique)."
     return "On effectue le calcul exact, sans arrondi intermédiaire."
 
 
@@ -200,11 +204,13 @@ def _calculer_algebre(question: str) -> str | None:
                 "et des racines du polynôme :"
             )
             detail = f"{source} = {_tex(fact)}"
-        return "\n\n".join([
-            f"La factorisation de ${source}$ donne **${_tex(fact)}$**.",
-            methode,
-            _aff(detail),
-        ])
+        return "\n\n".join(
+            [
+                f"La factorisation de ${source}$ donne **${_tex(fact)}$**.",
+                methode,
+                _aff(detail),
+            ]
+        )
 
     m = re.search(r"\bdevelopp\w*\s*:?\s*(.+)$", q_s)
     if m:
@@ -214,11 +220,13 @@ def _calculer_algebre(question: str) -> str | None:
         except Exception:
             return None
         dev = sp.expand(f)
-        return "\n\n".join([
-            f"Le développement de ${source}$ donne **${_tex(dev)}$**.",
-            "On développe avec la distributivité, puis on réduit les termes semblables :",
-            _aff(f"{source} = {_tex(dev)}"),
-        ])
+        return "\n\n".join(
+            [
+                f"Le développement de ${source}$ donne **${_tex(dev)}$**.",
+                "On développe avec la distributivité, puis on réduit les termes semblables :",
+                _aff(f"{source} = {_tex(dev)}"),
+            ]
+        )
 
     m = re.search(
         r"^(?:calcul(?:e|er|ez)?|combien\s+(?:font|fait|vaut)|que\s+vaut|"
@@ -242,26 +250,32 @@ def _calculer_algebre(question: str) -> str | None:
     # « 2+2*3 » : montrer le calcul demande, pas seulement son resultat
     if re.fullmatch(r"[\d\s.,+\-*/^()×÷]+", brut) and re.search(r"\d\s*[+\-*/^×÷]", brut):
         pose = re.sub(r"\s*(?:\*|×)\s*", r" \\times ", brut.strip())
-        return "\n\n".join([
-            f"${pose}$ = **${exacte}$**",
-            "On applique les priorités : parenthèses, puissances, "
-            "multiplications et divisions, puis additions et soustractions.",
-        ])
+        return "\n\n".join(
+            [
+                f"${pose}$ = **${exacte}$**",
+                "On applique les priorités : parenthèses, puissances, "
+                "multiplications et divisions, puis additions et soustractions.",
+            ]
+        )
     if exacte == texte:
         try:
             arrondi = _fmt_num(float(sp.N(valeur, 15)), 6)
         except Exception:
             arrondi = None
         if arrondi:
-            return "\n\n".join([
-                f"La valeur de ${texte}$ vaut **environ {arrondi}** (valeur exacte conservée).",
-                _methode_valeur(texte),
-            ])
-    return "\n\n".join([
-        f"La valeur de ${texte}$ est **${exacte}$**.",
-        _methode_valeur(texte),
-        _aff(f"{texte} = {exacte}"),
-    ])
+            return "\n\n".join(
+                [
+                    f"La valeur de ${texte}$ vaut **environ {arrondi}** (valeur exacte conservée).",
+                    _methode_valeur(texte),
+                ]
+            )
+    return "\n\n".join(
+        [
+            f"La valeur de ${texte}$ est **${exacte}$**.",
+            _methode_valeur(texte),
+            _aff(f"{texte} = {exacte}"),
+        ]
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -275,7 +289,12 @@ def _resoudre_equation(question: str) -> str | None:
         return None
     if not (
         re.search(r"\b(resou[ds]?|resoudre|equation|systeme|racines?)\b", q_s)
-        or ("=" in q and not re.search(r"\b(derivee|integrale|primitive|limite|suite|f\s*\(\s*x\s*\)|etud)", q_s))
+        or (
+            "=" in q
+            and not re.search(
+                r"\b(derivee|integrale|primitive|limite|suite|f\s*\(\s*x\s*\)|etud)", q_s
+            )
+        )
     ):
         return None
     if re.search(r"\bu[_(\s]*0|u_?\{?n\+1\}?|u\(n\+1\)", q_s):
@@ -286,9 +305,15 @@ def _resoudre_equation(question: str) -> str | None:
         "",
         q,
     ).strip(" ?.")
-    nettoye = re.sub(r"(?i)^(?:l['’]?[eé]quation|le\s+syst[eè]me|syst[eè]me|de|pour)\s+", "", nettoye).strip()
+    nettoye = re.sub(
+        r"(?i)^(?:l['’]?[eé]quation|le\s+syst[eè]me|syst[eè]me|de|pour)\s+", "", nettoye
+    ).strip()
     # Systeme d'equations (separees par ; ou , ou retours a la ligne)
-    brut_eqs = [p.strip() for p in re.split(r"[;\n]|(?<=[^0-9]),\s*(?=[^0-9])", nettoye.strip("{}[]")) if "=" in p]
+    brut_eqs = [
+        p.strip()
+        for p in re.split(r"[;\n]|(?<=[^0-9]),\s*(?=[^0-9])", nettoye.strip("{}[]"))
+        if "=" in p
+    ]
     if len(brut_eqs) >= 2:
         eqs = []
         syms = set()
@@ -303,11 +328,14 @@ def _resoudre_equation(question: str) -> str | None:
         sols = sp.solve(eqs, vars_triees, dict=True)
         lignes = []
         if not sols:
-            lignes.append("Ce système d'équations **n'admet aucune solution** : les équations sont incompatibles.")
+            lignes.append(
+                "Ce système d'équations **n'admet aucune solution** : les équations sont incompatibles."
+            )
         else:
             for sol in sols:
                 paire = " et ".join(
-                    f"**${v} = {_tex(val)}$**" for v, val in sorted(sol.items(), key=lambda kv: kv[0].name)
+                    f"**${v} = {_tex(val)}$**"
+                    for v, val in sorted(sol.items(), key=lambda kv: kv[0].name)
                 )
                 lignes.append(f"Le système admet pour solution {paire}.")
         lignes.append("")
@@ -331,7 +359,9 @@ def _resoudre_equation(question: str) -> str | None:
                 try:
                     px, py = float(sp.N(sols[0][_SYM_X])), float(sp.N(sols[0][_SYM_Y]))
                     if math.isfinite(px) and math.isfinite(py):
-                        pts.append({"x": px, "y": py, "label": f"({_fmt_num(px, 2)}; {_fmt_num(py, 2)})"})
+                        pts.append(
+                            {"x": px, "y": py, "label": f"({_fmt_num(px, 2)}; {_fmt_num(py, 2)})"}
+                        )
                 except Exception:
                     pass
             if courbes:
@@ -428,7 +458,9 @@ def _resoudre_equation(question: str) -> str | None:
                         f"\\frac{{{_tex(num2)}}}{{{_tex(deux_a)}}} = {_tex(x2)}$"
                     )
                     lignes.append("")
-                    lignes.append(f"Sous forme factorisée, cela s'écrit ${_tex_factorise(diff)} = 0$.")
+                    lignes.append(
+                        f"Sous forme factorisée, cela s'écrit ${_tex_factorise(diff)} = 0$."
+                    )
                     lignes.append("")
                     lignes.insert(0, "")
                     lignes.insert(
@@ -442,7 +474,9 @@ def _resoudre_equation(question: str) -> str | None:
                     lignes.append("Comme $\\Delta = 0$, la racine est double :")
                     lignes.append(_aff(f"{var}_0 = \\frac{{-b}}{{2a}} = {_tex(x0)}"))
                     lignes.append("")
-                    lignes.append(f"Sous forme factorisée, cela s'écrit ${_tex_factorise(diff)} = 0$.")
+                    lignes.append(
+                        f"Sous forme factorisée, cela s'écrit ${_tex_factorise(diff)} = 0$."
+                    )
                     lignes.insert(0, "")
                     lignes.insert(
                         0,
@@ -600,9 +634,8 @@ def _calculer_arithmetique(question: str) -> str | None:
 
     liste_txt = ", ".join(f"**{n}**" for n in nombres[:-1]) + f" et **{nombres[-1]}**"
 
-    if ("pgcd" in q or "plus grand commun diviseur" in q
-            or "plus grand diviseur commun" in q):
-        if not 2 <= len(nombres) <= 8 or max(nombres) > 10 ** 15:
+    if "pgcd" in q or "plus grand commun diviseur" in q or "plus grand diviseur commun" in q:
+        if not 2 <= len(nombres) <= 8 or max(nombres) > 10**15:
             return None
         d = nombres[0]
         etapes = []
@@ -610,20 +643,23 @@ def _calculer_arithmetique(question: str) -> str | None:
             if d and n:
                 etapes.append(_euclide(d, n))
             d = _pgcd(d, n)
-        return (f"Le PGCD de {liste_txt} est **{d}**.\n\n"
-                f"Algorithme d'Euclide : {' ; puis '.join(etapes)}.")
+        return (
+            f"Le PGCD de {liste_txt} est **{d}**.\n\n"
+            f"Algorithme d'Euclide : {' ; puis '.join(etapes)}."
+        )
 
-    if ("ppcm" in q or "plus petit commun multiple" in q
-            or "plus petit multiple commun" in q):
-        if not 2 <= len(nombres) <= 8 or min(nombres) <= 0 or max(nombres) > 10 ** 12:
+    if "ppcm" in q or "plus petit commun multiple" in q or "plus petit multiple commun" in q:
+        if not 2 <= len(nombres) <= 8 or min(nombres) <= 0 or max(nombres) > 10**12:
             return None
         m, etapes = nombres[0], []
         for n in nombres[1:]:
             d = _pgcd(m, n)
             etapes.append(f"{m} × {n} / {d} = {m * n // d}")
             m = m * n // d
-        return (f"Le PPCM de {liste_txt} est **{m}**.\n\n"
-                f"On utilise PPCM(a, b) = a × b / PGCD(a, b) : {' ; puis '.join(etapes)}.")
+        return (
+            f"Le PPCM de {liste_txt} est **{m}**.\n\n"
+            f"On utilise PPCM(a, b) = a × b / PGCD(a, b) : {' ; puis '.join(etapes)}."
+        )
 
     combien = re.search(r"\b(\d+)\s+premiers\s+nombres\s+premiers\b", q)
     if combien:
@@ -635,58 +671,72 @@ def _calculer_arithmetique(question: str) -> str | None:
             if _est_premier(n):
                 liste.append(n)
             n += 1
-        return (f"Les **{k}** premiers nombres premiers sont :\n\n"
-                + ", ".join(str(p) for p in liste) + ".")
+        return (
+            f"Les **{k}** premiers nombres premiers sont :\n\n"
+            + ", ".join(str(p) for p in liste)
+            + "."
+        )
 
     if re.search(r"\bnombres?\s+premiers?\b", q) and re.search(r"jusqu", q):
         limite = nombres[0]
         if not 2 <= limite <= 2000:
             return None
         liste = [n for n in range(2, limite + 1) if _est_premier(n)]
-        return (f"Il y a **{len(liste)}** nombres premiers jusqu'à **{limite}** :\n\n"
-                + ", ".join(str(p) for p in liste) + ".")
+        return (
+            f"Il y a **{len(liste)}** nombres premiers jusqu'à **{limite}** :\n\n"
+            + ", ".join(str(p) for p in liste)
+            + "."
+        )
 
     # « 17 est-il premier ? », pas « Premier ministre en 2020 » ni « le 1er homme »
     primalite = re.search(
         r"(?<![\d,.])(\d+)\s+(?:est(?:[- ](?:il|elle))?\s+)?(?:bien\s+)?(?:un\s+)?"
-        r"(?:nombre\s+)?premier\b(?!\s+ministre)", q)
+        r"(?:nombre\s+)?premier\b(?!\s+ministre)",
+        q,
+    )
     if primalite:
         n = int(primalite.group(1))
-        if n > 10 ** 12:
+        if n > 10**12:
             return None
         if n < 2:
-            return (f"**{n}** n'est pas premier : par convention, 1 n'est pas "
-                    "premier et aucun nombre plus petit ne l'est.")
+            return (
+                f"**{n}** n'est pas premier : par convention, 1 n'est pas "
+                "premier et aucun nombre plus petit ne l'est."
+            )
         if _est_premier(n):
-            return (f"**{n}** est un nombre premier : ses seuls diviseurs sont "
-                    "1 et lui-même.")
-        return (f"**{n}** n'est pas premier : {n} = "
-                f"{_facteurs_texte(_decomposer(n))}.")
+            return f"**{n}** est un nombre premier : ses seuls diviseurs sont 1 et lui-même."
+        return f"**{n}** n'est pas premier : {n} = {_facteurs_texte(_decomposer(n))}."
 
     facteurs = re.search(
-        r"\b(?:factoris|decompos)\w*\s+(?:le\s+nombre\s+|l'entier\s+)?(\d+)\s*(?:$|[?.!]|en\b)", q)
+        r"\b(?:factoris|decompos)\w*\s+(?:le\s+nombre\s+|l'entier\s+)?(\d+)\s*(?:$|[?.!]|en\b)", q
+    )
     if facteurs or ("facteurs premiers" in q and len(nombres) == 1):
         n = int(facteurs.group(1)) if facteurs else nombres[0]
-        if not 2 <= n <= 10 ** 12:
+        if not 2 <= n <= 10**12:
             return None
-        return (f"**{n}** = {_facteurs_texte(_decomposer(n))}.\n\n"
-                "On divise par les nombres premiers successifs jusqu'à obtenir 1.")
+        return (
+            f"**{n}** = {_facteurs_texte(_decomposer(n))}.\n\n"
+            "On divise par les nombres premiers successifs jusqu'à obtenir 1."
+        )
 
     diviseurs = re.search(r"\bdiviseurs\s+(?:de\s+|du\s+nombre\s+)(\d+)\b", q)
     if diviseurs:
         n = int(diviseurs.group(1))
-        if not 1 <= n <= 10 ** 9:
+        if not 1 <= n <= 10**9:
             return None
         liste = _diviseurs(n)
-        return (f"Les diviseurs de **{n}** sont : "
-                + ", ".join(str(d) for d in liste)
-                + f" ({len(liste)} diviseurs).")
+        return (
+            f"Les diviseurs de **{n}** sont : "
+            + ", ".join(str(d) for d in liste)
+            + f" ({len(liste)} diviseurs)."
+        )
 
     return None
 
 
 _MOTIF_FACTORISATION = re.compile(
-    r"\b(?:factoris\w*|decompos\w*|mets?\s+sous\s+forme\s+de\s+produit)\b")
+    r"\b(?:factoris\w*|decompos\w*|mets?\s+sous\s+forme\s+de\s+produit)\b"
+)
 
 
 def _texte_produit(expr: Any) -> str:
@@ -727,8 +777,7 @@ def _factorisation_reelle(expr: Any) -> Any:
         racines = sp.solve(sp.Eq(expr, 0), var)
         if not racines:
             return None
-        reelles = [racine for racine in racines
-                   if getattr(racine, "is_real", None) is True]
+        reelles = [racine for racine in racines if getattr(racine, "is_real", None) is True]
         if not reelles:
             return None
         # sympy factorise dans l'extension engendree par une racine reelle :
@@ -756,7 +805,9 @@ def _calculer_factorisation(question: str) -> str | None:
     brut = re.sub(
         r"\b(?:en|sous|forme|de|du|des|le|la|les|produit|facteurs?|premiers?|"
         r"irreductibles?|polynome|merci|stp|plait)\b",
-        " ", brut)
+        " ",
+        brut,
+    )
     brut = brut.replace("?", " ").replace(":", " ").replace("=", " ")
     brut = re.sub(r"\s+", " ", brut).strip().strip(".!")
     if not brut:
@@ -777,13 +828,19 @@ def _calculer_factorisation(question: str) -> str | None:
     if _texte_produit(factorise) == _texte_produit(expr):
         reel = _factorisation_reelle(expr)
         if reel is not None and _texte_produit(reel) != _texte_produit(expr):
-            return (f"La factorisation de **{_texte_produit(expr)}** donne "
-                    f"**{_texte_produit(reel)}** sur les réels.\n\n"
-                    f"On vérifie en développant : {_texte_produit(reel)} = "
-                    f"{_texte_produit(sp.expand(reel))}.")
-        return (f"**{_texte_produit(expr)}** ne se factorise pas sur les nombres "
-                "rationnels : c'est déjà un produit irréductible.")
-    return (f"La factorisation de **{_texte_produit(expr)}** donne "
-            f"**{_texte_produit(factorise)}**.\n\n"
-            f"On vérifie en développant : {_texte_produit(factorise)} = "
-            f"{_texte_produit(sp.expand(factorise))}.")
+            return (
+                f"La factorisation de **{_texte_produit(expr)}** donne "
+                f"**{_texte_produit(reel)}** sur les réels.\n\n"
+                f"On vérifie en développant : {_texte_produit(reel)} = "
+                f"{_texte_produit(sp.expand(reel))}."
+            )
+        return (
+            f"**{_texte_produit(expr)}** ne se factorise pas sur les nombres "
+            "rationnels : c'est déjà un produit irréductible."
+        )
+    return (
+        f"La factorisation de **{_texte_produit(expr)}** donne "
+        f"**{_texte_produit(factorise)}**.\n\n"
+        f"On vérifie en développant : {_texte_produit(factorise)} = "
+        f"{_texte_produit(sp.expand(factorise))}."
+    )

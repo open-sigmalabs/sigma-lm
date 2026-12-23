@@ -1,4 +1,5 @@
 """Garde-fous du decoupage de la fenetre principale en mixins."""
+
 import tempfile
 import unittest
 from unittest import mock
@@ -20,8 +21,10 @@ class TestArchitecture(unittest.TestCase):
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
             try:
                 fen.modele_sigma = "flex_4"
-                with mock.patch.object(self.sigma_mod.colab_sigma, "actif", return_value=False), \
-                        mock.patch.object(fen, "afficher") as afficher:
+                with (
+                    mock.patch.object(self.sigma_mod.colab_sigma, "actif", return_value=False),
+                    mock.patch.object(fen, "afficher") as afficher,
+                ):
                     fen.lancer("consigne", "Explique la photosynthese", False)
                 self.assertEqual(afficher.call_args.kwargs["statut"], "Colab non démarré")
             finally:
@@ -32,6 +35,7 @@ class TestArchitecture(unittest.TestCase):
         from PySide6.QtGui import QKeyEvent
 
         import palette
+
         self.assertEqual([n for n, _ in palette.filtrer("/le")], ["/lecon", "/lecons"])
         self.assertEqual(palette.filtrer("/web actu"), [])
         self.assertEqual(palette.filtrer("bonjour"), [])
@@ -42,7 +46,9 @@ class TestArchitecture(unittest.TestCase):
                 fen.champ.setText("/im")
                 self.assertTrue(fen.champ.palette_commandes.isVisible())
                 with mock.patch.object(fen.champ, "envoyer") as envoyer:
-                    fen.champ.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier))
+                    fen.champ.keyPressEvent(
+                        QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier)
+                    )
                 envoyer.assert_not_called()
                 self.assertEqual(fen.champ.text(), "/image ")
                 self.assertFalse(fen.champ.palette_commandes.isVisible())

@@ -5,6 +5,7 @@ L'application ne modifie jamais ce fichier et n'ecrit rien dans C:\\ProgramData.
 Fichier absent, invalide, trop gros ou aux droits trop larges : le mode est
 indisponible, avec un message clair, et le reste de Sigma continue.
 """
+
 from __future__ import annotations
 
 import json
@@ -30,15 +31,15 @@ def chemin_defaut() -> Path:
 
 @dataclass
 class Entreprise:
-    etat: str = "absent"             # absent | invalide | droits | ok
+    etat: str = "absent"  # absent | invalide | droits | ok
     message: str = ""
     avertissements: list[str] = field(default_factory=list)
-    mode: str | None = None          # impose
-    en_ligne: bool | None = None     # impose (False = interdit)
+    mode: str | None = None  # impose
+    en_ligne: bool | None = None  # impose (False = interdit)
     dossier_coding: str | None = None
     apprentissage: bool | None = None
-    mcp_outils: list[str] | None = None   # « serveur/outil » autorises
-    mcp_hotes: list[str] | None = None    # hotes distants autorises
+    mcp_outils: list[str] | None = None  # « serveur/outil » autorises
+    mcp_hotes: list[str] | None = None  # hotes distants autorises
     verrouille: tuple[str, ...] = ()
 
     @property
@@ -49,9 +50,13 @@ class Entreprise:
         """Une option imposee ou listee dans `verrouille` ne se change plus dans Reglages."""
         if not self.actif:
             return False
-        impose = {"mode": self.mode, "en_ligne": self.en_ligne, "dossier_coding": self.dossier_coding,
-                  "apprentissage": self.apprentissage,
-                  "mcp": self.mcp_outils if self.mcp_outils is not None else self.mcp_hotes}
+        impose = {
+            "mode": self.mode,
+            "en_ligne": self.en_ligne,
+            "dossier_coding": self.dossier_coding,
+            "apprentissage": self.apprentissage,
+            "mcp": self.mcp_outils if self.mcp_outils is not None else self.mcp_hotes,
+        }
         return impose.get(option) is not None or option in self.verrouille
 
     def mcp_autorise(self, serveur: str, outil: str, hote: str = "") -> tuple[bool, str]:
@@ -67,10 +72,21 @@ class Entreprise:
 
 # ------------------------------------------------------------------ droits
 _PRINCIPAUX_SURS = (
-    "system", "système", "systeme", "autorite nt\\système", "autorite nt\\systeme",
-    "nt authority\\system", "administrators", "administrateurs", "builtin\\administrators",
-    "builtin\\administrateurs", "trustedinstaller", "nt service\\trustedinstaller",
-    "creator owner", "createur proprietaire", "créateur propriétaire",
+    "system",
+    "système",
+    "systeme",
+    "autorite nt\\système",
+    "autorite nt\\systeme",
+    "nt authority\\system",
+    "administrators",
+    "administrateurs",
+    "builtin\\administrators",
+    "builtin\\administrateurs",
+    "trustedinstaller",
+    "nt service\\trustedinstaller",
+    "creator owner",
+    "createur proprietaire",
+    "créateur propriétaire",
 )
 _DROITS_ECRITURE = {"F", "M", "W", "WD", "AD", "WEA", "WA", "D", "DC", "WDAC", "WO", "GW", "GA"}
 
@@ -106,8 +122,9 @@ def _droits_windows(chemin: Path) -> list[str] | None:
     coupables = []
     for cible in (chemin, chemin.parent):
         try:
-            r = subprocess.run(["icacls", str(cible)], capture_output=True, text=True,
-                               timeout=10, errors="replace")
+            r = subprocess.run(
+                ["icacls", str(cible)], capture_output=True, text=True, timeout=10, errors="replace"
+            )
         except (OSError, subprocess.SubprocessError):
             return None
         if r.returncode != 0:
@@ -117,14 +134,16 @@ def _droits_windows(chemin: Path) -> list[str] | None:
 
 
 def verifier_droits(chemin: Path) -> str:
-    """"" si le fichier n'est modifiable que par un administrateur, sinon la raison du refus."""
+    """ "" si le fichier n'est modifiable que par un administrateur, sinon la raison du refus."""
     if sys.platform == "win32":
         coupables = _droits_windows(chemin)
         if coupables is None:
             return "Impossible de vérifier les droits Windows du fichier (icacls)."
         if coupables:
-            return ("Les droits du fichier ou de son dossier permettent à un autre utilisateur "
-                    "de l'écrire : " + ", ".join(sorted(set(coupables))[:3]) + ".")
+            return (
+                "Les droits du fichier ou de son dossier permettent à un autre utilisateur "
+                "de l'écrire : " + ", ".join(sorted(set(coupables))[:3]) + "."
+            )
         return ""
     try:  # hors Windows (developpement, tests) : pas d'ecriture pour le groupe ni les autres
         for cible in (chemin, chemin.parent):
@@ -168,26 +187,39 @@ def valider(donnees) -> Entreprise:
             if isinstance(donnees[cle], bool):
                 setattr(e, cle, donnees[cle])
             else:
-                return Entreprise("invalide", f"Fichier entreprise.json refusé : « {cle} » doit être vrai ou faux.")
+                return Entreprise(
+                    "invalide",
+                    f"Fichier entreprise.json refusé : « {cle} » doit être vrai ou faux.",
+                )
     if "dossier_coding" in donnees:
         d = donnees["dossier_coding"]
         if isinstance(d, str) and d.strip() and len(d) <= 260:
             e.dossier_coding = d.strip()
         else:
-            return Entreprise("invalide", "Fichier entreprise.json refusé : « dossier_coding » invalide.")
+            return Entreprise(
+                "invalide", "Fichier entreprise.json refusé : « dossier_coding » invalide."
+            )
     mcp = donnees.get("mcp")
     if "mcp" in donnees:
         if isinstance(mcp, dict):
             if "outils" in mcp:
                 e.mcp_outils = _liste_chaines(mcp["outils"], "mcp.outils", avert)
                 if e.mcp_outils is None:  # liste mal formée : ne jamais lever la restriction
-                    return Entreprise("invalide", "Fichier entreprise.json refusé : « mcp.outils » doit être une liste.")
+                    return Entreprise(
+                        "invalide",
+                        "Fichier entreprise.json refusé : « mcp.outils » doit être une liste.",
+                    )
             if "hotes" in mcp:
                 e.mcp_hotes = _liste_chaines(mcp["hotes"], "mcp.hotes", avert, True)
                 if e.mcp_hotes is None:
-                    return Entreprise("invalide", "Fichier entreprise.json refusé : « mcp.hotes » doit être une liste.")
+                    return Entreprise(
+                        "invalide",
+                        "Fichier entreprise.json refusé : « mcp.hotes » doit être une liste.",
+                    )
         else:
-            return Entreprise("invalide", "Fichier entreprise.json refusé : « mcp » doit être un objet.")
+            return Entreprise(
+                "invalide", "Fichier entreprise.json refusé : « mcp » doit être un objet."
+            )
     if "verrouille" in donnees:
         liste = _liste_chaines(donnees["verrouille"], "verrouille", avert) or []
         e.verrouille = tuple(o for o in liste if o in OPTIONS)
@@ -203,9 +235,13 @@ def lire(chemin: Path | None = None) -> Entreprise:
         if chemin.is_dir():
             return Entreprise("invalide", "entreprise.json doit être un fichier, pas un dossier.")
         if not chemin.is_file():
-            return Entreprise("absent", "Aucun fichier entreprise.json : le mode entreprise est indisponible.")
+            return Entreprise(
+                "absent", "Aucun fichier entreprise.json : le mode entreprise est indisponible."
+            )
         if chemin.stat().st_size > TAILLE_MAX:
-            return Entreprise("invalide", "Le fichier entreprise.json est trop gros (64 Ko au plus).")
+            return Entreprise(
+                "invalide", "Le fichier entreprise.json est trop gros (64 Ko au plus)."
+            )
         raison = verifier_droits(chemin)
         if raison:
             return Entreprise("droits", "Fichier entreprise.json refusé. " + raison)
@@ -215,6 +251,10 @@ def lire(chemin: Path | None = None) -> Entreprise:
         return Entreprise("invalide", "Le fichier entreprise.json est illisible.")
     try:
         donnees = json.loads(brut.decode("utf-8-sig"))
-    except (ValueError, UnicodeDecodeError, RecursionError):  # JSON trop imbriqué : refusé, pas de plantage
+    except (
+        ValueError,
+        UnicodeDecodeError,
+        RecursionError,
+    ):  # JSON trop imbriqué : refusé, pas de plantage
         return Entreprise("invalide", "Le fichier entreprise.json n'est pas un JSON valide.")
     return valider(donnees)

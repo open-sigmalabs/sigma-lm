@@ -4,6 +4,7 @@ Fonctions pures (sans Qt, sans reseau) pour que la decision soit testable.
 Les outils exacts (maths, heure, cartes...) passent avant, dans routage.py :
 ce module ne tranche que le cas « le modele doit repondre ».
 """
+
 from __future__ import annotations
 
 import re
@@ -12,8 +13,11 @@ import filtre_sensible
 import reseau
 
 MODES = ("auto", "demander", "jamais")
-LIBELLES = {"auto": "Automatique", "demander": "Demander à chaque fois",
-            "jamais": "Jamais (tout en local)"}
+LIBELLES = {
+    "auto": "Automatique",
+    "demander": "Demander à chaque fois",
+    "jamais": "Jamais (tout en local)",
+}
 
 _MOTS_LEGERS = (
     r"bonjour|bonsoir|salut|coucou|hello|hey|hi|yo|merci|merci beaucoup|"
@@ -40,10 +44,18 @@ def est_simple(question: str) -> bool:
     return bool(q) and len(q) <= 60 and _SIMPLE.fullmatch(q) is not None
 
 
-def decider(question: str, mode: str = "auto", cle: bool = True,
-            cle_refusee: bool = False, quota=None, forcer_local: bool = False,
-            externe: bool = False, texte_supplementaire: str = "",
-            pseudo: bool = False, entreprise_interdit: bool = False) -> tuple[str, str]:
+def decider(
+    question: str,
+    mode: str = "auto",
+    cle: bool = True,
+    cle_refusee: bool = False,
+    quota=None,
+    forcer_local: bool = False,
+    externe: bool = False,
+    texte_supplementaire: str = "",
+    pseudo: bool = False,
+    entreprise_interdit: bool = False,
+) -> tuple[str, str]:
     """Rend (« local » | « demander » | « en_ligne », raison lisible).
 
     `externe` : le texte vient du presse-papiers ou d'une selection, que
@@ -63,7 +75,8 @@ def decider(question: str, mode: str = "auto", cle: bool = True,
         return "local", "Local · envoi en ligne interdit par l'entreprise"
     if not pseudo:
         sensible, pourquoi = filtre_sensible.detecter(
-            question + ("\n" + texte_supplementaire if texte_supplementaire else ""))
+            question + ("\n" + texte_supplementaire if texte_supplementaire else "")
+        )
         if sensible:
             return "local", f"Données personnelles ({pourquoi}) · reste en local"
     if est_simple(question):
@@ -75,7 +88,9 @@ def decider(question: str, mode: str = "auto", cle: bool = True,
     if quota is not None and not quota.disponible:
         return "local", f"{quota.raison_blocage or 'Quota atteint'} · mode standard"[:90]
     if mode == "demander" or externe:
-        return "demander", ("Le texte vient du presse-papiers ou d'une sélection."
-                            if externe and mode != "demander"
-                            else "Cette demande demande un grand modèle.")
+        return "demander", (
+            "Le texte vient du presse-papiers ou d'une sélection."
+            if externe and mode != "demander"
+            else "Cette demande demande un grand modèle."
+        )
     return "en_ligne", ""

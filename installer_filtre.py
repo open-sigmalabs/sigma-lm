@@ -5,6 +5,7 @@
 Telecharge trois fichiers depuis Hugging Face (revision figee), verifie leur
 SHA-256 puis les ecrit dans `modele_pii/`. Aucun autre acces reseau.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -81,8 +82,9 @@ def installer(destination: Path | None = None, journal=print, progres=None, arre
                     empreinte.update(bloc)
                     recu += len(bloc)
                     if progres is not None:
-                        progres(recu_total + recu,
-                                max(total_estime, TAILLE_TOTALE, recu_total + recu))
+                        progres(
+                            recu_total + recu, max(total_estime, TAILLE_TOTALE, recu_total + recu)
+                        )
             if empreinte.hexdigest() != attendu:
                 journal(f"ERREUR : empreinte SHA-256 inattendue pour {rel}")
                 try:

@@ -8,6 +8,7 @@ Il ne verifie que ce qui est verifiable : les calculs ecrits sous la forme
 `a op b = c` ou `x % de y = z`. Le reste (opinions, faits, definitions)
 n'est pas juge : on se contente alors d'un avertissement discret.
 """
+
 from __future__ import annotations
 
 import re
@@ -44,7 +45,7 @@ def _arrondi_acceptable(trouve: Fraction, attendu: Fraction, ecrit: str) -> bool
         decimales = len(ecrit.split(",")[-1])
     elif "." in ecrit:
         decimales = len(ecrit.split(".")[-1])
-    return abs(trouve - attendu) <= Fraction(1, 2 * 10 ** decimales)
+    return abs(trouve - attendu) <= Fraction(1, 2 * 10**decimales)
 
 
 def _afficher(valeur: Fraction) -> str:
@@ -93,10 +94,12 @@ def controler(texte: str) -> list[dict]:
         if valeur is None:
             continue
         if not _arrondi_acceptable(valeur, attendu, annonce):
-            problemes.append({
-                "extrait": trouve.group(0).strip(),
-                "attendu": _afficher(attendu),
-            })
+            problemes.append(
+                {
+                    "extrait": trouve.group(0).strip(),
+                    "attendu": _afficher(attendu),
+                }
+            )
 
     for trouve in _MOTIF_OPERATION.finditer(contenu):
         a, op, b, annonce = trouve.groups()
@@ -107,10 +110,12 @@ def controler(texte: str) -> list[dict]:
         if valeur is None:
             continue
         if not _arrondi_acceptable(valeur, attendu, annonce):
-            problemes.append({
-                "extrait": trouve.group(0).strip(),
-                "attendu": _afficher(attendu),
-            })
+            problemes.append(
+                {
+                    "extrait": trouve.group(0).strip(),
+                    "attendu": _afficher(attendu),
+                }
+            )
 
     vus, uniques = set(), []
     for probleme in problemes:
@@ -134,13 +139,17 @@ def bloc_alerte(problemes: list[dict]) -> str:
     for probleme in problemes:
         lignes.append(f"- `{probleme['extrait']}` → le bon résultat est **{probleme['attendu']}**")
     lignes.append("")
-    lignes.append("*Corrigé par le vérificateur local ; le reste de la réponse n'a pas été contrôlé.*")
+    lignes.append(
+        "*Corrigé par le vérificateur local ; le reste de la réponse n'a pas été contrôlé.*"
+    )
     return "\n".join(lignes)
 
 
 def pied_non_verifie() -> str:
     """Mention discrete quand rien n'a pu etre verifie."""
-    return "*Réponse non vérifiée : aucun solveur exact ni note de mémoire ne couvre cette question.*"
+    return (
+        "*Réponse non vérifiée : aucun solveur exact ni note de mémoire ne couvre cette question.*"
+    )
 
 
 def resume(problemes: list[dict]) -> str:

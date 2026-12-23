@@ -14,6 +14,7 @@ Principe :
 
 Les notes `.md` de la memoire ne sont pas copiees : ce sont les fichiers de l'utilisateur.
 """
+
 from __future__ import annotations
 
 import datetime
@@ -35,14 +36,14 @@ _NOM_INSTANTANE = re.compile(r"donnees-\d{8}-\d{6}")
 
 @dataclass(frozen=True)
 class Probleme:
-    nom: str          # cle interne ("reglages", "memoire", ...)
-    libelle: str      # texte francais traduit par l'appelant si besoin
-    etat: str         # "absent" ou "abime"
+    nom: str  # cle interne ("reglages", "memoire", ...)
+    libelle: str  # texte francais traduit par l'appelant si besoin
+    etat: str  # "absent" ou "abime"
 
 
 @dataclass(frozen=True)
 class Suivi:
-    nom: str          # cle interne ("index", "corbeille", "quota", "modele")
+    nom: str  # cle interne ("index", "corbeille", "quota", "modele")
     chemin: Path
     libelle: str
 
@@ -60,8 +61,9 @@ def fichiers_suivis(vault, quota=None, dossier_modeles=None) -> list[Suivi]:
     if quota:
         suivis.append(Suivi("quota", Path(quota), "le compteur d'appels en ligne"))
     if dossier_modeles:
-        suivis.append(Suivi("modele", Path(dossier_modeles) / "choisi.txt",
-                            "le choix du modèle local"))
+        suivis.append(
+            Suivi("modele", Path(dossier_modeles) / "choisi.txt", "le choix du modèle local")
+        )
     return suivis
 
 
@@ -76,8 +78,9 @@ def _empreinte(chemin: Path) -> str:
 def instantanes(racine) -> list[Path]:
     racine = Path(racine)
     try:
-        return sorted(p for p in racine.iterdir()
-                      if p.is_dir() and _NOM_INSTANTANE.fullmatch(p.name))
+        return sorted(
+            p for p in racine.iterdir() if p.is_dir() and _NOM_INSTANTANE.fullmatch(p.name)
+        )
     except OSError:
         return []
 
@@ -120,8 +123,7 @@ def creer_instantane(racine, suivis, valeurs_reglages=None, aujourdhui=None) -> 
     if dossier.exists():
         return None
     dossier.mkdir(parents=True)
-    manifeste = {"version": 1, "cree": maintenant.isoformat(timespec="seconds"),
-                 "fichiers": {}}
+    manifeste = {"version": 1, "cree": maintenant.isoformat(timespec="seconds"), "fichiers": {}}
     for suivi in suivis:
         try:
             if suivi.chemin.is_file():
@@ -135,11 +137,11 @@ def creer_instantane(racine, suivis, valeurs_reglages=None, aujourdhui=None) -> 
     if valeurs_reglages:
         propres = {k: v for k, v in valeurs_reglages.items() if not est_secret(k)}
         if propres:
-            (dossier / REGLAGES).write_text(json.dumps(propres, ensure_ascii=False, default=str),
-                                            encoding="utf-8")
+            (dossier / REGLAGES).write_text(
+                json.dumps(propres, ensure_ascii=False, default=str), encoding="utf-8"
+            )
             manifeste["fichiers"][REGLAGES] = {"sha256": "", "libelle": "tes réglages"}
-    (dossier / MANIFESTE).write_text(json.dumps(manifeste, ensure_ascii=False),
-                                     encoding="utf-8")
+    (dossier / MANIFESTE).write_text(json.dumps(manifeste, ensure_ascii=False), encoding="utf-8")
     # elaguer : on garde les instantanes les plus recents
     for vieux in instantanes(racine)[:-GARDES]:
         shutil.rmtree(vieux, ignore_errors=True)
@@ -187,8 +189,9 @@ def problemes(racine, suivis, etat_reglages="ok") -> list[Probleme]:
         elif suivi.nom == "index" and not _index_valide(suivi.chemin):
             trouves.append(Probleme(suivi.nom, suivi.libelle, "abime"))
     if etat_reglages in ("absent", "corrompu") and REGLAGES in manifeste["fichiers"]:
-        trouves.append(Probleme(REGLAGES, "tes réglages",
-                                "absent" if etat_reglages == "absent" else "abime"))
+        trouves.append(
+            Probleme(REGLAGES, "tes réglages", "absent" if etat_reglages == "absent" else "abime")
+        )
     return trouves
 
 
@@ -244,6 +247,7 @@ def restaurer(racine, problemes_, suivis, accord=False, valeurs_reglages=None) -
 
 def resume(problemes_, t=lambda texte: texte) -> str:
     """Liste destinee a la boite de confirmation (`t` : traduction du texte d'interface)."""
-    lignes = [f"- {t(p.libelle)} : {t('absent' if p.etat == 'absent' else 'abîmé')}"
-              for p in problemes_]
+    lignes = [
+        f"- {t(p.libelle)} : {t('absent' if p.etat == 'absent' else 'abîmé')}" for p in problemes_
+    ]
     return "\n".join(lignes)

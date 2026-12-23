@@ -5,6 +5,7 @@ le code HTTP eventuel et les emplacements dans le code. Ce qui ne l'est JAMAIS :
 questions, reponses, messages d'exception (ils peuvent citer l'utilisateur), cles.
 Le journal reste sur la machine ; il ne part que si l'utilisateur exporte un rapport.
 """
+
 from __future__ import annotations
 
 import logging
@@ -54,8 +55,9 @@ def ouvrir(dossier=None) -> bool:
     try:
         d = Path(dossier) if dossier else dossier_defaut()
         d.mkdir(parents=True, exist_ok=True)
-        h = RotatingFileHandler(d / "sigma.log", maxBytes=TAILLE_MAX,
-                                backupCount=ARCHIVES, encoding="utf-8")
+        h = RotatingFileHandler(
+            d / "sigma.log", maxBytes=TAILLE_MAX, backupCount=ARCHIVES, encoding="utf-8"
+        )
     except OSError:
         return False
     h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
@@ -82,7 +84,8 @@ def decrire(erreur: BaseException) -> str:
     pile = traceback.extract_tb(erreur.__traceback__)
     if pile:
         texte += " pile=" + " > ".join(
-            f"{Path(f.filename).name}:{f.lineno}:{f.name}" for f in pile[-8:])
+            f"{Path(f.filename).name}:{f.lineno}:{f.name}" for f in pile[-8:]
+        )
     return texte
 
 

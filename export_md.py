@@ -1,4 +1,5 @@
 """Exporte la conversation en Markdown."""
+
 from __future__ import annotations
 
 import datetime
@@ -23,4 +24,6 @@ def rediger(historique: list[dict], maintenant: datetime.datetime | None = None)
 
 
 def nom_fichier(maintenant: datetime.datetime | None = None) -> str:
-    return "Conversation Sigma " + (maintenant or datetime.datetime.now()).strftime("%Y-%m-%d") + ".md"
+    return (
+        "Conversation Sigma " + (maintenant or datetime.datetime.now()).strftime("%Y-%m-%d") + ".md"
+    )

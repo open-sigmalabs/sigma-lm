@@ -3,6 +3,7 @@
 Le choix est note dans `modeles/choisi.txt` : `serveur_local.py` lit ce fichier
 au lancement de llama-server.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -128,13 +129,11 @@ def telecharger(modele: Modele, dossier_modeles=None, progres=None, arret=None) 
         ecrire_choix(modele.fichier, cible)
         return destination
     partiel = cible / (modele.fichier + ".part")
-    requete = urllib.request.Request(
-        modele.url, headers={"User-Agent": "Sigma-Modeles/1.0"})
+    requete = urllib.request.Request(modele.url, headers={"User-Agent": "Sigma-Modeles/1.0"})
     empreinte = hashlib.sha256()
     recu = 0
     try:
-        with urllib.request.urlopen(requete, timeout=60) as reponse, \
-                partiel.open("wb") as sortie:
+        with urllib.request.urlopen(requete, timeout=60) as reponse, partiel.open("wb") as sortie:
             total = int(reponse.headers.get("Content-Length") or 0)
             while True:
                 if arret is not None and arret.is_set():

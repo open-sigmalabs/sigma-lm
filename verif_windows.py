@@ -5,6 +5,7 @@
 N'envoie rien sur Internet, ne touche pas a ta cle ni a tes reglages. Le seul
 programme ferme est une petite fenetre que le script ouvre lui-meme.
 """
+
 from __future__ import annotations
 
 import os
@@ -28,6 +29,7 @@ def controle(titre):
         ok, detail = RESULTATS[-1][1:]
         print(f"[{'OK' if ok else 'ECHEC'}] {titre}  {detail}", flush=True)
         return fonction
+
     return decorer
 
 
@@ -37,11 +39,13 @@ def main() -> int:
         return 2
 
     from PySide6.QtWidgets import QApplication
+
     app = QApplication.instance() or QApplication(sys.argv)
 
     @controle("Chiffrement de la cle (ML-KEM + DPAPI)")
     def chiffrement():
         import securite
+
         secret = "nvapi-essai-local"
         chiffre = securite.proteger(secret)
         assert chiffre != secret, "la cle est restee en clair"
@@ -53,6 +57,7 @@ def main() -> int:
     @controle("Calculs dans un processus separe, sous pythonw")
     def calculs():
         import calcul
+
         pythonw = str(Path(sys.executable).with_name("pythonw.exe"))
         assert Path(pythonw).exists(), "pythonw.exe introuvable"
         calculateur = calcul.Calculateur(commande=[pythonw, str(calcul.SCRIPT)])
@@ -67,9 +72,17 @@ def main() -> int:
     @controle("Fermeture douce d'une application (WM_CLOSE)")
     def fermeture():
         import apps_controle
-        fenetre = subprocess.Popen([sys.executable, "-c", (
-            "import sys; from PySide6.QtWidgets import QApplication, QWidget;"
-            "a=QApplication(sys.argv); w=QWidget(); w.setWindowTitle('essai Sigma'); w.show(); a.exec()")])
+
+        fenetre = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import sys; from PySide6.QtWidgets import QApplication, QWidget;"
+                    "a=QApplication(sys.argv); w=QWidget(); w.setWindowTitle('essai Sigma'); w.show(); a.exec()"
+                ),
+            ]
+        )
         try:
             time.sleep(3)
             assert apps_controle.demander_fermeture({fenetre.pid}), "aucune fenetre trouvee"
@@ -82,7 +95,10 @@ def main() -> int:
     @controle("Sigma se protege contre sa propre fermeture")
     def protection():
         import apps_controle
-        protege, _ = apps_controle.est_processus_protege(os.getpid(), "python.exe", ["python.exe", "sigma.pyw"])
+
+        protege, _ = apps_controle.est_processus_protege(
+            os.getpid(), "python.exe", ["python.exe", "sigma.pyw"]
+        )
         assert protege
 
     @controle("Capture d'ecran")
@@ -95,6 +111,7 @@ def main() -> int:
     def rendu():
         import markdown_vue
         import maths_numworks
+
         vue = markdown_vue.Vue()
         vue.resize(560, 900)
         vue.regler_largeur(540)
@@ -105,8 +122,10 @@ def main() -> int:
         return f"regarde {cible.name}"
 
     echecs = sum(not ok for _, ok, _ in RESULTATS)
-    print(f"\n{len(RESULTATS) - echecs}/{len(RESULTATS)} controles reussis."
-          + (" Copie ces lignes dans la discussion pour corriger." if echecs else ""))
+    print(
+        f"\n{len(RESULTATS) - echecs}/{len(RESULTATS)} controles reussis."
+        + (" Copie ces lignes dans la discussion pour corriger." if echecs else "")
+    )
     return 1 if echecs else 0
 
 

@@ -3,6 +3,7 @@
 Un sous-ensemble de LaTeX (celui que produisent les solveurs et les petits
 modeles) est transforme en boites, puis dessine au QPainter. Aucune dependance.
 """
+
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, Qt
@@ -10,9 +11,29 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, 
 from PySide6.QtWidgets import QApplication, QWidget
 
 OPERATEURS = set("=+−<>≤≥≠≈±∓×÷→⇒⇔↦∈·")
-FONCTIONS = {"sin", "cos", "tan", "ln", "log", "exp", "lim", "max", "min", "det", "arcsin", "arccos", "arctan"}
-ACCENTS = {"\\bar": "barre", "\\overline": "barre", "\\vec": "vecteur",
-           "\\overrightarrow": "vecteur", "\\hat": "chapeau", "\\widehat": "chapeau"}
+FONCTIONS = {
+    "sin",
+    "cos",
+    "tan",
+    "ln",
+    "log",
+    "exp",
+    "lim",
+    "max",
+    "min",
+    "det",
+    "arcsin",
+    "arccos",
+    "arctan",
+}
+ACCENTS = {
+    "\\bar": "barre",
+    "\\overline": "barre",
+    "\\vec": "vecteur",
+    "\\overrightarrow": "vecteur",
+    "\\hat": "chapeau",
+    "\\widehat": "chapeau",
+}
 
 
 # ------------------------------------------------------------------ boites
@@ -230,7 +251,7 @@ class _Analyse:
         while j < len(self.s) and self.s[j].isalpha():
             j += 1
         j = max(j, self.i + 2)
-        nom, self.i = self.s[self.i:j], j
+        nom, self.i = self.s[self.i : j], j
         return nom
 
     def brut(self):
@@ -244,7 +265,7 @@ class _Analyse:
             niveau += {"{": 1, "}": -1}.get(self.s[self.i], 0)
             self.i += 1
             if not niveau:
-                return self.s[debut:self.i - 1]
+                return self.s[debut : self.i - 1]
         return self.s[debut:]
 
     def argument(self, taille):
@@ -286,7 +307,9 @@ class _Analyse:
         return boites
 
     def operateur(self, signe, taille, precedent):
-        unaire = precedent is None or (isinstance(precedent, Texte) and precedent.texte in OPERATEURS | {"(", ","})
+        unaire = precedent is None or (
+            isinstance(precedent, Texte) and precedent.texte in OPERATEURS | {"(", ","}
+        )
         marge = 0 if unaire and signe in "+−±∓" else taille * 0.24
         return Texte(signe, taille, marge=marge)
 
@@ -308,7 +331,7 @@ class _Analyse:
                 if self.i < len(s) and s[self.i] == "[":
                     fin = s.find("]", self.i)
                     if fin > 0:
-                        indice = Texte(s[self.i + 1:fin], taille * 0.6)
+                        indice = Texte(s[self.i + 1 : fin], taille * 0.6)
                         self.i = fin + 1
                 return Racine(self.argument(taille), taille, indice)
             if nom in ACCENTS:
@@ -337,9 +360,9 @@ class _Analyse:
             return Texte(car, taille, italique=car.isascii())
         if car.isdigit():
             j = self.i
-            while j < len(s) and (s[j].isdigit() or (s[j] == "," and s[j + 1:j + 2].isdigit())):
+            while j < len(s) and (s[j].isdigit() or (s[j] == "," and s[j + 1 : j + 2].isdigit())):
                 j += 1
-            nombre, self.i = s[self.i - 1:j], j
+            nombre, self.i = s[self.i - 1 : j], j
             return Texte(nombre, taille)
         signe = "−" if car == "-" else car
         if signe in OPERATEURS:
@@ -350,17 +373,22 @@ class _Analyse:
         nom = self.brut()
         fin = "\\end{%s}" % nom
         j = self.s.find(fin, self.i)
-        corps = self.s[self.i: j if j >= 0 else len(self.s)]
+        corps = self.s[self.i : j if j >= 0 else len(self.s)]
         self.i = j + len(fin) if j >= 0 else len(self.s)
         rangs = []
         for ligne in corps.split("\\\\"):
             if ligne.strip():
-                rangs.append([
-                    Ligne(_Analyse(c.strip(), self.symboles).suite(taille))
-                    for c in ligne.split("&")])
+                rangs.append(
+                    [
+                        Ligne(_Analyse(c.strip(), self.symboles).suite(taille))
+                        for c in ligne.split("&")
+                    ]
+                )
         if not rangs:
             return Ligne([])
-        ouvrant, fermant = {"bmatrix": "[]", "vmatrix": "||", "pmatrix": "()"}.get(nom, ("", ""))[:2] or ("", "")
+        ouvrant, fermant = {"bmatrix": "[]", "vmatrix": "||", "pmatrix": "()"}.get(nom, ("", ""))[
+            :2
+        ] or ("", "")
         if nom == "cases":
             ouvrant = "{"
         return Delimiteurs(Grille(rangs, taille, nom == "cases"), ouvrant, fermant, taille)
@@ -422,7 +450,10 @@ class BlocFormule(QWidget):
 
     def hauteur(self, largeur):
         self.lignes = couper(self.boites, largeur - 2 * self.MARGE)
-        return round(sum((q.h + q.b) * self._echelle(q, largeur) + self.MARGE for q in self.lignes) + self.MARGE)
+        return round(
+            sum((q.h + q.b) * self._echelle(q, largeur) + self.MARGE for q in self.lignes)
+            + self.MARGE
+        )
 
     def paintEvent(self, e):
         p = QPainter(self)

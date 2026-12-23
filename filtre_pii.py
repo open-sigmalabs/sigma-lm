@@ -7,6 +7,7 @@ tokenizer sont lus dans `modele_pii/` (voir `installer_filtre.py`).
 Si le modele ou les dependances (onnxruntime, tokenizers) manquent, le filtre
 regex continue de fonctionner seul : aucune erreur.
 """
+
 from __future__ import annotations
 
 import os
@@ -89,6 +90,7 @@ def _charger():
         _essaye = True
         try:
             from piily_onnx import PiiLy
+
             _modele = PiiLy(str(DOSSIER_MODELE), onnx_file=FICHIER_ONNX)
         except Exception:
             _modele = None

@@ -1,4 +1,5 @@
 """Fenetre de la session Colab."""
+
 import colab_sigma
 import html
 import langue
@@ -87,9 +88,12 @@ class DialogueColab(_DialogueCarte):
         defilement.setWidget(contenu)
         racine.addWidget(defilement, 1)
 
-        page.addWidget(self._aide(
-            "Gemma 4 26B tourne sur un GPU T4 gratuit de Google : rien à télécharger sur ce PC. "
-            "Il faut Internet. Google limite la durée et le quota des sessions gratuites."))
+        page.addWidget(
+            self._aide(
+                "Gemma 4 26B tourne sur un GPU T4 gratuit de Google : rien à télécharger sur ce PC. "
+                "Il faut Internet. Google limite la durée et le quota des sessions gratuites."
+            )
+        )
 
         # 1. Compte Google
         carte, self.num_compte = self._carte(page, "1", "Compte Google")
@@ -128,14 +132,19 @@ class DialogueColab(_DialogueCarte):
         if idx >= 0:
             self.combo_modele.setCurrentIndex(idx)
         self.combo_modele.currentIndexChanged.connect(
-            lambda _i: self._choisir_modele(self.combo_modele.currentData()))
+            lambda _i: self._choisir_modele(self.combo_modele.currentData())
+        )
         carte.addWidget(self.combo_modele)
         self.label_note = self._aide(colab_sigma.MODELES[colab_sigma.modele_choisi()]["note"])
         carte.addWidget(self.label_note)
         ligne = QHBoxLayout()
-        ligne.addWidget(self._aide(
-            "Garder une copie sur mon Google Drive (11 à 14 Go d'espace) "
-            "pour redémarrer plus vite"), 1)
+        ligne.addWidget(
+            self._aide(
+                "Garder une copie sur mon Google Drive (11 à 14 Go d'espace) "
+                "pour redémarrer plus vite"
+            ),
+            1,
+        )
         self.case_drive = Interrupteur()
         self.case_drive.setAccessibleName("Copie sur Google Drive")
         self.case_drive.setChecked(colab_sigma.cache_drive_actif())
@@ -186,11 +195,14 @@ class DialogueColab(_DialogueCarte):
         avance = QVBoxLayout(self.zone_avancee)
         avance.setContentsMargins(18, 14, 18, 16)
         avance.setSpacing(8)
-        avance.addWidget(self._aide(
-            "Sigma crée le projet Google Cloud tout seul. Si Google refuse, "
-            "<a href=\"https://console.cloud.google.com/projectcreate\">crée-le</a>, "
-            "<a href=\"https://console.cloud.google.com/apis/api/colaboratory.googleapis.com\">"
-            "active l'API Colab</a> puis colle son identifiant ici."))
+        avance.addWidget(
+            self._aide(
+                "Sigma crée le projet Google Cloud tout seul. Si Google refuse, "
+                '<a href="https://console.cloud.google.com/projectcreate">crée-le</a>, '
+                '<a href="https://console.cloud.google.com/apis/api/colaboratory.googleapis.com">'
+                "active l'API Colab</a> puis colle son identifiant ici."
+            )
+        )
         ligne = QHBoxLayout()
         self.champ_projet = QLineEdit(colab_sigma.projet_id())
         self.champ_projet.setPlaceholderText("ID du projet Google Cloud")
@@ -199,11 +211,15 @@ class DialogueColab(_DialogueCarte):
         self.btn_projet.clicked.connect(self._enregistrer_projet)
         ligne.addWidget(self.btn_projet)
         avance.addLayout(ligne)
-        avance.addWidget(self._aide(
-            "Connexion refusée ? Utilise ton propre client OAuth de type « Application de bureau » "
-            "(<a href=\"https://console.cloud.google.com/apis/credentials\">Identifiants</a>)."))
+        avance.addWidget(
+            self._aide(
+                "Connexion refusée ? Utilise ton propre client OAuth de type « Application de bureau » "
+                '(<a href="https://console.cloud.google.com/apis/credentials">Identifiants</a>).'
+            )
+        )
         self.champ_client_id = QLineEdit(
-            colab_sigma._client_oauth()[0] if colab_sigma.client_personnel() else "")
+            colab_sigma._client_oauth()[0] if colab_sigma.client_personnel() else ""
+        )
         self.champ_client_id.setPlaceholderText("Identifiant client OAuth")
         avance.addWidget(self.champ_client_id)
         ligne = QHBoxLayout()
@@ -217,13 +233,15 @@ class DialogueColab(_DialogueCarte):
         avance.addLayout(ligne)
         adresse = self._aide(
             "Client de type « Application Web » : ajoute exactement cette adresse dans "
-            "« URI de redirection autorisés ».")
+            "« URI de redirection autorisés »."
+        )
         avance.addWidget(adresse)
         self.champ_redirection = QLineEdit(colab_sigma.REDIRECTION_LOCALE)
         self.champ_redirection.setReadOnly(True)
         avance.addWidget(self.champ_redirection)
         self.btn_client_defaut = self._bouton(
-            "Revenir au client Google par défaut (rien à configurer)", "secondaire")
+            "Revenir au client Google par défaut (rien à configurer)", "secondaire"
+        )
         self.btn_client_defaut.setAutoDefault(False)
         self.btn_client_defaut.clicked.connect(self._client_par_defaut)
         avance.addWidget(self.btn_client_defaut)
@@ -250,8 +268,11 @@ class DialogueColab(_DialogueCarte):
         for b in (self.btn_google, self.btn_code, self.btn_projet, self.btn_client):
             b.setAutoDefault(False)
 
-        self.champ_code.textChanged.connect(lambda _t: self.btn_code.setEnabled(
-            not self._occupe and bool(self.champ_code.text().strip())))
+        self.champ_code.textChanged.connect(
+            lambda _t: self.btn_code.setEnabled(
+                not self._occupe and bool(self.champ_code.text().strip())
+            )
+        )
         self._file = queue.Queue()
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._lire_file)
@@ -261,7 +282,7 @@ class DialogueColab(_DialogueCarte):
     # ---- construction
     def _aide(self, texte):
         lien = c("#1f4fb4")
-        label = QLabel(texte.replace("<a href=", f"<a style=\"color:{lien}\" href="))
+        label = QLabel(texte.replace("<a href=", f'<a style="color:{lien}" href='))
         label.setObjectName("aide")
         label.setWordWrap(True)
         label.setOpenExternalLinks(True)
@@ -304,9 +325,11 @@ class DialogueColab(_DialogueCarte):
         complet = connecte and colab_sigma.scopes_etendus()
         pret = connecte and colab_sigma.session_prete()
         libre = not self._occupe
-        for num, fait, actif in ((self.num_compte, complet, not complet),
-                                 (self.num_modele, complet, False),
-                                 (self.num_session, pret, complet and not pret)):
+        for num, fait, actif in (
+            (self.num_compte, complet, not complet),
+            (self.num_modele, complet, False),
+            (self.num_session, pret, complet and not pret),
+        ):
             self._etat(num, "fait" if fait else "actif" if actif else "")
             num.setText("✓" if fait else num.property("numero"))
         if pret:
@@ -317,11 +340,16 @@ class DialogueColab(_DialogueCarte):
             self._etat(self.pastille, "erreur", "Échec")
         else:
             self._etat(self.pastille, "", "Arrêté")
-        self.label_compte.setText(langue.t(
-            "Compte connecté." if complet else
-            "Il manque des autorisations : reconnecte-toi et coche toutes les cases." if connecte
-            else "Autorise Sigma dans ton navigateur (coche toutes les cases), "
-                 "puis colle le code affiché."))
+        self.label_compte.setText(
+            langue.t(
+                "Compte connecté."
+                if complet
+                else "Il manque des autorisations : reconnecte-toi et coche toutes les cases."
+                if connecte
+                else "Autorise Sigma dans ton navigateur (coche toutes les cases), "
+                "puis colle le code affiché."
+            )
+        )
         self.btn_google.setVisible(not complet)
         self.btn_google.setEnabled(libre)
         self.zone_code.setVisible(self._attente_code)
@@ -334,24 +362,35 @@ class DialogueColab(_DialogueCarte):
         self.btn_annuler.setEnabled(not self._annule)
         self.btn_arreter.setVisible(pret)
         self.btn_arreter.setEnabled(libre)
-        for w in (self.champ_projet, self.btn_projet, self.champ_client_id,
-                  self.champ_client_secret, self.btn_client):
+        for w in (
+            self.champ_projet,
+            self.btn_projet,
+            self.champ_client_id,
+            self.champ_client_secret,
+            self.btn_client,
+        ):
             w.setEnabled(libre)
         self.btn_client_defaut.setVisible(colab_sigma.client_personnel())
         self.btn_client_defaut.setEnabled(libre)
         self.combo_modele.setEnabled(libre and not pret)
         self.case_drive.setEnabled(libre and not pret)
         if not self.label_statut.text() or (pret and libre):
-            self._etat(self.label_statut, "",
-                       "La session est prête : Sigma répond avec Gemma 4 26B." if pret
-                       else "Connecte ton compte, puis démarre la session." if not connecte
-                       else "Premier démarrage : environ 5 à 10 minutes.")
+            self._etat(
+                self.label_statut,
+                "",
+                "La session est prête : Sigma répond avec Gemma 4 26B."
+                if pret
+                else "Connecte ton compte, puis démarre la session."
+                if not connecte
+                else "Premier démarrage : environ 5 à 10 minutes.",
+            )
 
     def _journal(self, texte, erreur=False):
         texte = str(texte)
         self.journal.appendPlainText(texte)
-        self._etat(self.label_statut, "erreur" if erreur else "",
-                   texte.splitlines()[0] if texte else "")
+        self._etat(
+            self.label_statut, "erreur" if erreur else "", texte.splitlines()[0] if texte else ""
+        )
         avancement = re.search(r"\((\d+) %\)", texte)
         if avancement:
             self.barre.setRange(0, 100)
@@ -408,7 +447,8 @@ class DialogueColab(_DialogueCarte):
     def _enregistrer_client(self):
         try:
             colab_sigma.definir_client_oauth(
-                self.champ_client_id.text(), self.champ_client_secret.text())
+                self.champ_client_id.text(), self.champ_client_secret.text()
+            )
         except Exception as exc:
             self._journal(str(exc), True)
             return
@@ -444,7 +484,10 @@ class DialogueColab(_DialogueCarte):
             self._rafraichir()
             return
         self.label_lien.setText(
-            f"<a style=\"color:{c('#1f4fb4')}\" href=\"{html.escape(url)}\">" + langue.t("Rouvrir la page Google") + "</a>")
+            f'<a style="color:{c("#1f4fb4")}" href="{html.escape(url)}">'
+            + langue.t("Rouvrir la page Google")
+            + "</a>"
+        )
         try:
             webbrowser.open(url)
         except Exception:
@@ -503,10 +546,10 @@ class DialogueColab(_DialogueCarte):
             try:
                 if not colab_sigma.projet_id():
                     colab_sigma.configurer_automatiquement(progression=progres)
-                colab_sigma.demarrer(progression=progres,
-                                     session_attendue=lambda: not self._annule)
-                self._file.put(("fini", (True,
-                    "Tout est prêt : Sigma répond avec Gemma 4 26B sur Colab.")))
+                colab_sigma.demarrer(progression=progres, session_attendue=lambda: not self._annule)
+                self._file.put(
+                    ("fini", (True, "Tout est prêt : Sigma répond avec Gemma 4 26B sur Colab."))
+                )
             except Exception as exc:
                 self._file.put(("fini", (False, f"Échec : {exc}")))
 

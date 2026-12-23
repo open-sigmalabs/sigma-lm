@@ -13,6 +13,7 @@ Aucune donnee ne part sur le reseau, meme si le mode en ligne est actif.
 Le module s'importe sans QtMultimedia ni faster-whisper : s'il manque quelque chose,
 `disponibilite()` le dit et l'interface grise le bouton, sans jamais planter.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -31,12 +32,12 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from chemins import DOSSIER_APP
 
-FREQUENCE = 16000               # Hz, mono, 16 bits
+FREQUENCE = 16000  # Hz, mono, 16 bits
 OCTETS_PAR_SECONDE = FREQUENCE * 2
-PAS = 1.0                       # une transcription par seconde d'audio recu
-MAX_SEGMENT = 10.0              # au-dela, le texte du segment est « confirme » et l'audio repart a zero
-SILENCE_RMS = 5                 # en dessous : silence (int16)
-SILENCE_DUREE = 0.8             # secondes de silence qui confirment un segment
+PAS = 1.0  # une transcription par seconde d'audio recu
+MAX_SEGMENT = 10.0  # au-dela, le texte du segment est « confirme » et l'audio repart a zero
+SILENCE_RMS = 5  # en dessous : silence (int16)
+SILENCE_DUREE = 0.8  # secondes de silence qui confirment un segment
 NOM_MODELE = "tiny"
 DOSSIER_MODELE = DOSSIER_APP / "modeles" / "whisper-tiny"
 DOSSIER_PIPER = DOSSIER_APP / "modeles" / "piper"
@@ -83,8 +84,12 @@ def _whisper_present() -> bool:
 def pack_voix_pret() -> bool:
     """Vrai si le pack Voix (Piper + faster-whisper + modeles) est complet."""
     preparer_runtime_voix_py()
-    return bool(_piper_pret() and _whisper_present()
-                and importlib.util.find_spec("faster_whisper") is not None)
+    return bool(
+        _piper_pret()
+        and _whisper_present()
+        and importlib.util.find_spec("faster_whisper") is not None
+    )
+
 
 # ------------------------------------------------------------ disponibilite
 def _audio_present() -> bool:
@@ -97,6 +102,7 @@ def _audio_present() -> bool:
             pass
     try:
         from PySide6 import QtMultimedia  # noqa: F401
+
         return True
     except Exception:
         return False
@@ -106,11 +112,12 @@ def disponibilite() -> tuple[bool, str]:
     """La dictee locale peut-elle demarrer ? (module audio, pack Voix telecharge)."""
     preparer_runtime_voix_py()
     if not _audio_present():
-        return False, ("La dictée a besoin du module audio de PySide6 (QtMultimedia), "
-                       "absent ici.")
+        return False, ("La dictée a besoin du module audio de PySide6 (QtMultimedia), absent ici.")
     if importlib.util.find_spec("faster_whisper") is None or not _whisper_present():
-        return False, ("La dictée a besoin du pack Voix (~300 Mo). Il se télécharge "
-                       "automatiquement au premier clic sur le micro.")
+        return False, (
+            "La dictée a besoin du pack Voix (~300 Mo). Il se télécharge "
+            "automatiquement au premier clic sur le micro."
+        )
     return True, ""
 
 
@@ -131,8 +138,11 @@ def _preparer_clone() -> None:
         sys.path.remove(chemin)
     sys.path.insert(0, chemin)
     if hasattr(os, "add_dll_directory"):
-        for dossier in (DOSSIER_PY_CLONE, DOSSIER_PY_CLONE / "sentencepiece.libs",
-                        DOSSIER_PY_CLONE / "_soundfile_data"):
+        for dossier in (
+            DOSSIER_PY_CLONE,
+            DOSSIER_PY_CLONE / "sentencepiece.libs",
+            DOSSIER_PY_CLONE / "_soundfile_data",
+        ):
             if dossier.is_dir():
                 try:
                     os.add_dll_directory(str(dossier))
@@ -191,20 +201,23 @@ def transcrire(donnees: bytes, langue: str = "fr") -> str:
     except Exception as exc:
         raise RuntimeError(
             "La dictée a besoin du pack Voix (~300 Mo). Il se télécharge "
-            "automatiquement au premier clic sur le micro.") from exc
+            "automatiquement au premier clic sur le micro."
+        ) from exc
     if _transcripteur is None:
         if not _whisper_present():
             raise RuntimeError(
                 "Le modèle vocal est absent : télécharge le pack Voix "
-                "(premier clic sur le micro ou Lire).")
+                "(premier clic sur le micro ou Lire)."
+            )
         _transcripteur = WhisperModel(str(DOSSIER_MODELE), device="cpu", compute_type="int8")
     flottants = np.frombuffer(donnees[: len(donnees) // 2 * 2], dtype="<i2").astype("float32")
     flottants = flottants / 32768.0
     niveau = _rms(donnees)
-    if niveau > 8:                  # micro faible : on remonte le signal avant Whisper
+    if niveau > 8:  # micro faible : on remonte le signal avant Whisper
         flottants = flottants * min(40.0, 3000.0 / niveau)
     segments, _info = _transcripteur.transcribe(
-        flottants, language=(langue or "fr"), beam_size=1, vad_filter=False)
+        flottants, language=(langue or "fr"), beam_size=1, vad_filter=False
+    )
     return " ".join(s.text.strip() for s in segments).strip()
 
 
@@ -223,8 +236,13 @@ class _FluxSon:
             with self._verrou:
                 self._tampon.extend(indata.tobytes())
 
-        self._flux = sd.InputStream(samplerate=FREQUENCE, channels=1, dtype="int16",
-                                    blocksize=int(FREQUENCE * 0.05), callback=rappel)
+        self._flux = sd.InputStream(
+            samplerate=FREQUENCE,
+            channels=1,
+            dtype="int16",
+            blocksize=int(FREQUENCE * 0.05),
+            callback=rappel,
+        )
         self._flux.start()
         return self
 
@@ -284,6 +302,7 @@ class _SourceQt:
 
     def demarrer(self):
         from PySide6.QtMultimedia import QAudioFormat, QAudioSource, QMediaDevices
+
         appareil = QMediaDevices.defaultAudioInput()
         if appareil is None or appareil.isNull():
             raise OSError("Aucun micro n'est branché ou autorisé.")
@@ -322,7 +341,7 @@ class Dictee(QObject):
     def __init__(self, parent=None, source=None, transcribe=None, langue="fr"):
         super().__init__(parent)
         self._parent = parent
-        self._source = source          # fourni par les tests (faux micro)
+        self._source = source  # fourni par les tests (faux micro)
         self._transcribe = transcribe or transcrire
         self._langue = langue or "fr"
         self._ecoute = False
@@ -331,7 +350,7 @@ class Dictee(QObject):
         self._confirme = ""
         self._dernier = ""
         self.en_pause = False
-        self.volume = 0.0              # niveau du dernier morceau (anime l'ecran d'ecoute)
+        self.volume = 0.0  # niveau du dernier morceau (anime l'ecran d'ecoute)
         self._timer = QTimer(self, interval=100, timeout=self._lire)
 
     @property
@@ -361,7 +380,7 @@ class Dictee(QObject):
             self._appareil = self._source.demarrer()
             if self._appareil is None:
                 raise OSError("Le micro n'a pas démarré (autorisation refusée ?).")
-        except Exception as exc:   # jamais de plantage : un message clair
+        except Exception as exc:  # jamais de plantage : un message clair
             self._couper_source()
             self._appareil = None
             self.erreur.emit(str(exc))
@@ -382,7 +401,7 @@ class Dictee(QObject):
         self._timer.stop()
         self._ecoute = False
         self._appareil = None
-        if not self.en_pause:    # en pause, le micro est deja coupe
+        if not self.en_pause:  # en pause, le micro est deja coupe
             self._couper_source()
         self.en_pause = False
         self._vider_segment()
@@ -454,7 +473,7 @@ class Dictee(QObject):
         provisoire = (self._confirme + " " + (texte or self._dernier)).strip()
         if provisoire:
             self.provisoire.emit(provisoire)
-        fin_audio = self._segment[-int(SILENCE_DUREE * OCTETS_PAR_SECONDE):]
+        fin_audio = self._segment[-int(SILENCE_DUREE * OCTETS_PAR_SECONDE) :]
         duree = len(self._segment) / OCTETS_PAR_SECONDE
         if _rms(fin_audio) < SILENCE_RMS or duree >= MAX_SEGMENT:
             suite = texte or self._dernier
@@ -493,6 +512,7 @@ def _charger_piper():
     global _voix_piper
     if _voix_piper is None and _piper_pret():
         from piper_tts import PiperVoice
+
         _voix_piper = PiperVoice.load(str(FICHIER_PIPER))
     return _voix_piper
 
@@ -503,6 +523,7 @@ def _charger_moss():
     if _voix_moss is None and _voix_clonee_pret():
         _preparer_clone()
         from onnx_tts_runtime import OnnxTtsRuntime
+
         _voix_moss = OnnxTtsRuntime(model_dir=str(DOSSIER_MOSS), thread_count=4)
     return _voix_moss
 
@@ -520,6 +541,7 @@ def _lire_piper(texte: str, arret: threading.Event) -> None:
     global _fin_lecture
     try:
         import winsound
+
         voix_piper = _charger_piper()
         if voix_piper is None:
             return
@@ -539,7 +561,9 @@ def _lire_piper(texte: str, arret: threading.Event) -> None:
                 octets += len(donnees)
         if arret.is_set():
             return
-        duree = octets / max(1, premier.sample_rate * premier.sample_width * premier.sample_channels)
+        duree = octets / max(
+            1, premier.sample_rate * premier.sample_width * premier.sample_channels
+        )
         if not arret.is_set():
             _fin_lecture = time.monotonic() + duree
             winsound.PlaySound(tampon.getvalue(), winsound.SND_MEMORY)
@@ -570,6 +594,7 @@ def _lire_moss(texte: str, arret: threading.Event) -> None:
     try:
         import numpy as np
         import winsound
+
         moteur = _charger_moss()
         if moteur is None:
             return
@@ -635,8 +660,11 @@ def _lancer_sapi(texte: str) -> bool:
     try:
         _processus_lecture = subprocess.Popen(
             ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
-            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
         _processus_lecture.stdin.write(str(texte).encode("utf-8"))
         _processus_lecture.stdin.close()
     except Exception:
@@ -658,14 +686,16 @@ def lire(texte: str) -> bool:
     if _voix_clonee_pret():
         _arret_lecture = threading.Event()
         _fil_lecture = threading.Thread(
-            target=_lire_moss, args=(texte, _arret_lecture), daemon=True)
+            target=_lire_moss, args=(texte, _arret_lecture), daemon=True
+        )
         _fil_lecture.start()
         return True
     preparer_runtime_voix_py()
     if _piper_pret():
         _arret_lecture = threading.Event()
         _fil_lecture = threading.Thread(
-            target=_lire_piper, args=(texte, _arret_lecture), daemon=True)
+            target=_lire_piper, args=(texte, _arret_lecture), daemon=True
+        )
         _fil_lecture.start()
         return True
     return _lancer_sapi(texte)
@@ -681,6 +711,7 @@ def arreter_lecture() -> None:
     if sys.platform == "win32":
         try:
             import winsound
+
             winsound.PlaySound(None, 0)
         except Exception:
             pass

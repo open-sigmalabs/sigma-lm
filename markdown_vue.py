@@ -11,19 +11,40 @@ import re
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
-    QAbstractTextDocumentLayout, QColor, QDesktopServices, QFont, QFontMetrics, QPixmap, QPainter, QPainterPath, QPalette,
-    QPen, QPolygonF, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument,
+    QAbstractTextDocumentLayout,
+    QColor,
+    QDesktopServices,
+    QFont,
+    QFontMetrics,
+    QPixmap,
+    QPainter,
+    QPainterPath,
+    QPalette,
+    QPen,
+    QPolygonF,
+    QTextBlockFormat,
+    QTextCharFormat,
+    QTextCursor,
+    QTextDocument,
     QTextOption,
 )
 from PySide6.QtWidgets import (
-    QAbstractButton, QApplication, QFrame, QLabel, QPushButton, QScrollArea, QTextBrowser,
-    QVBoxLayout, QWidget,
+    QAbstractButton,
+    QApplication,
+    QFrame,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QTextBrowser,
+    QVBoxLayout,
+    QWidget,
 )
 
 try:
     from pygments.lexers import TextLexer, get_lexer_by_name
     from pygments.token import Token
     from pygments.util import ClassNotFound
+
     PYGMENTS = True
 except ImportError:
     PYGMENTS = False
@@ -44,22 +65,26 @@ CODE_ENTETE = c("#e9effb")
 CODE_CORPS = c("#f3f7fd")
 CODE_BORD = c("#dfe6f5")
 
-COULEURS_CODE = [
-    (Token.Comment, c("#6e7781")),
-    (Token.Literal.String, c("#0a3069")),
-    (Token.Literal.Number, c("#0550ae")),
-    (Token.Name.Function, c("#8250df")),
-    (Token.Name.Class, c("#8250df")),
-    (Token.Name.Decorator, c("#8250df")),
-    (Token.Name.Builtin, c("#953800")),
-    (Token.Name.Attribute, c("#0550ae")),
-    (Token.Name.Tag, c("#116329")),
-    (Token.Name.Variable, c("#953800")),
-    (Token.Keyword, c("#cf222e")),
-    (Token.Operator, c("#0550ae")),
-    (Token.Punctuation, c("#57606a")),
-    (Token.Error, c("#b3261e")),
-] if PYGMENTS else []
+COULEURS_CODE = (
+    [
+        (Token.Comment, c("#6e7781")),
+        (Token.Literal.String, c("#0a3069")),
+        (Token.Literal.Number, c("#0550ae")),
+        (Token.Name.Function, c("#8250df")),
+        (Token.Name.Class, c("#8250df")),
+        (Token.Name.Decorator, c("#8250df")),
+        (Token.Name.Builtin, c("#953800")),
+        (Token.Name.Attribute, c("#0550ae")),
+        (Token.Name.Tag, c("#116329")),
+        (Token.Name.Variable, c("#953800")),
+        (Token.Keyword, c("#cf222e")),
+        (Token.Operator, c("#0550ae")),
+        (Token.Punctuation, c("#57606a")),
+        (Token.Error, c("#b3261e")),
+    ]
+    if PYGMENTS
+    else []
+)
 
 LIGNE_SEPARATEUR = re.compile(r"^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
 
@@ -91,7 +116,7 @@ def decouper(texte):
                 i += 1
             ferme = i < len(lignes)
             i += 1
-            while code and not code[0].strip():   # pas de ligne vide au debut
+            while code and not code[0].strip():  # pas de ligne vide au debut
                 code.pop(0)
             while code and not code[-1].strip():
                 code.pop()
@@ -119,15 +144,18 @@ def decouper(texte):
                 morceaux.append(("formule", corps.rstrip()[:-2].strip()))
                 i = fin + 1
                 continue
-        elif (len(seule) > 2 and seule[0] == seule[-1] == "$" and "$" not in seule[1:-1]
-                and re.search(r"\\(d?frac|sqrt|begin)\b", seule)):
+        elif (
+            len(seule) > 2
+            and seule[0] == seule[-1] == "$"
+            and "$" not in seule[1:-1]
+            and re.search(r"\\(d?frac|sqrt|begin)\b", seule)
+        ):
             vider()
             morceaux.append(("formule", seule[1:-1]))
             i += 1
             continue
 
-        if ("|" in ligne and i + 1 < len(lignes)
-                and LIGNE_SEPARATEUR.match(lignes[i + 1])):
+        if "|" in ligne and i + 1 < len(lignes) and LIGNE_SEPARATEUR.match(lignes[i + 1]):
             vider()
             entetes = cellules(ligne)
             alignements = []
@@ -210,41 +238,125 @@ _SUPERSCRIPTS = str.maketrans("0123456789+-()nT", "⁰¹²³⁴⁵⁶⁷⁸⁹�
 _SUBSCRIPTS = str.maketrans("0123456789+-()nijk", "₀₁₂₃₄₅₆₇₈₉₊₋₍₎ₙᵢⱼₖ")
 
 _LATEX_SYMBOLES = {
-    r"\Delta": "Δ", r"\delta": "δ", r"\alpha": "α", r"\beta": "β",
-    r"\gamma": "γ", r"\theta": "θ", r"\lambda": "λ", r"\mu": "μ",
-    r"\sigma": "σ", r"\pi": "π", r"\phi": "φ", r"\omega": "ω",
-    r"\infty": "∞", r"\pm": "±", r"\mp": "∓", r"\ell": "ℓ",
-    r"\leq": "≤", r"\le": "≤", r"\geq": "≥", r"\ge": "≥",
-    r"\neq": "≠", r"\ne": "≠", r"\approx": "≈", r"\equiv": "≡",
-    r"\times": "×", r"\cdot": "·", r"\div": "÷", r"\circ": "°",
-    r"\bullet": "•", r"\propto": "∝", r"\sim": "∼", r"\simeq": "≃",
-    r"\rightarrow": "→", r"\to": "→", r"\mapsto": "↦",
-    r"\Rightarrow": "⇒", r"\Leftrightarrow": "⇔",
-    r"\Longrightarrow": "⇒", r"\Longleftrightarrow": "⇔",
-    r"\implies": "⇒", r"\iff": "⇔",
-    r"\in": "∈", r"\notin": "∉", r"\subset": "⊂", r"\cup": "∪", r"\cap": "∩",
-    r"\emptyset": "∅", r"\varnothing": "∅", r"\nabla": "∇",
-    r"\int": "∫", r"\sum": "∑", r"\prod": "∏", r"\partial": "∂",
-    r"\forall": "∀", r"\exists": "∃", r"\therefore": "∴", r"\because": "∵",
-    r"\angle": "∠", r"\perp": "⊥", r"\parallel": "∥",
-    r"\lfloor": "⌊", r"\rfloor": "⌋", r"\lceil": "⌈", r"\rceil": "⌉",
-    r"\arcsin": "arcsin", r"\arccos": "arccos", r"\arctan": "arctan",
-    r"\sinh": "sinh", r"\cosh": "cosh", r"\tanh": "tanh",
-    r"\sin": "sin", r"\cos": "cos", r"\tan": "tan", r"\cot": "cot",
-    r"\lim": "lim", r"\sup": "sup", r"\inf": "inf",
-    r"\max": "max", r"\min": "min", r"\ln": "ln", r"\log": "log",
-    r"\exp": "exp", r"\det": "det", r"\dim": "dim", r"\ker": "ker",
-    r"\gcd": "pgcd", r"\bmod": "mod",
-    r"\mathbb{R}": "ℝ", r"\mathbb{C}": "ℂ", r"\mathbb{N}": "ℕ",
-    r"\mathbb{Z}": "ℤ", r"\mathbb{Q}": "ℚ",
-    r"\mathcal{B}": "ℬ", r"\mathcal{N}": "𝒩",
-    r"\dots": "…", r"\ldots": "…", r"\cdots": "…", r"\vdots": "⋮",
-    r"\,": " ", r"\;": " ", r"\:": " ", r"\!": "",
-    r"\quad": "  ", r"\qquad": "    ", r"\ ": " ",
-    r"\left": "", r"\right": "", r"\displaystyle": "",
-    r"\bigl": "", r"\bigr": "", r"\Bigl": "", r"\Bigr": "",
-    r"\bigg": "", r"\Big": "", r"\big": "",
-    r"\%": "%", r"\&": "&", r"\#": "#", r"\_": "_",
+    r"\Delta": "Δ",
+    r"\delta": "δ",
+    r"\alpha": "α",
+    r"\beta": "β",
+    r"\gamma": "γ",
+    r"\theta": "θ",
+    r"\lambda": "λ",
+    r"\mu": "μ",
+    r"\sigma": "σ",
+    r"\pi": "π",
+    r"\phi": "φ",
+    r"\omega": "ω",
+    r"\infty": "∞",
+    r"\pm": "±",
+    r"\mp": "∓",
+    r"\ell": "ℓ",
+    r"\leq": "≤",
+    r"\le": "≤",
+    r"\geq": "≥",
+    r"\ge": "≥",
+    r"\neq": "≠",
+    r"\ne": "≠",
+    r"\approx": "≈",
+    r"\equiv": "≡",
+    r"\times": "×",
+    r"\cdot": "·",
+    r"\div": "÷",
+    r"\circ": "°",
+    r"\bullet": "•",
+    r"\propto": "∝",
+    r"\sim": "∼",
+    r"\simeq": "≃",
+    r"\rightarrow": "→",
+    r"\to": "→",
+    r"\mapsto": "↦",
+    r"\Rightarrow": "⇒",
+    r"\Leftrightarrow": "⇔",
+    r"\Longrightarrow": "⇒",
+    r"\Longleftrightarrow": "⇔",
+    r"\implies": "⇒",
+    r"\iff": "⇔",
+    r"\in": "∈",
+    r"\notin": "∉",
+    r"\subset": "⊂",
+    r"\cup": "∪",
+    r"\cap": "∩",
+    r"\emptyset": "∅",
+    r"\varnothing": "∅",
+    r"\nabla": "∇",
+    r"\int": "∫",
+    r"\sum": "∑",
+    r"\prod": "∏",
+    r"\partial": "∂",
+    r"\forall": "∀",
+    r"\exists": "∃",
+    r"\therefore": "∴",
+    r"\because": "∵",
+    r"\angle": "∠",
+    r"\perp": "⊥",
+    r"\parallel": "∥",
+    r"\lfloor": "⌊",
+    r"\rfloor": "⌋",
+    r"\lceil": "⌈",
+    r"\rceil": "⌉",
+    r"\arcsin": "arcsin",
+    r"\arccos": "arccos",
+    r"\arctan": "arctan",
+    r"\sinh": "sinh",
+    r"\cosh": "cosh",
+    r"\tanh": "tanh",
+    r"\sin": "sin",
+    r"\cos": "cos",
+    r"\tan": "tan",
+    r"\cot": "cot",
+    r"\lim": "lim",
+    r"\sup": "sup",
+    r"\inf": "inf",
+    r"\max": "max",
+    r"\min": "min",
+    r"\ln": "ln",
+    r"\log": "log",
+    r"\exp": "exp",
+    r"\det": "det",
+    r"\dim": "dim",
+    r"\ker": "ker",
+    r"\gcd": "pgcd",
+    r"\bmod": "mod",
+    r"\mathbb{R}": "ℝ",
+    r"\mathbb{C}": "ℂ",
+    r"\mathbb{N}": "ℕ",
+    r"\mathbb{Z}": "ℤ",
+    r"\mathbb{Q}": "ℚ",
+    r"\mathcal{B}": "ℬ",
+    r"\mathcal{N}": "𝒩",
+    r"\dots": "…",
+    r"\ldots": "…",
+    r"\cdots": "…",
+    r"\vdots": "⋮",
+    r"\,": " ",
+    r"\;": " ",
+    r"\:": " ",
+    r"\!": "",
+    r"\quad": "  ",
+    r"\qquad": "    ",
+    r"\ ": " ",
+    r"\left": "",
+    r"\right": "",
+    r"\displaystyle": "",
+    r"\bigl": "",
+    r"\bigr": "",
+    r"\Bigl": "",
+    r"\Bigr": "",
+    r"\bigg": "",
+    r"\Big": "",
+    r"\big": "",
+    r"\%": "%",
+    r"\&": "&",
+    r"\#": "#",
+    r"\_": "_",
 }
 
 
@@ -349,7 +461,9 @@ def _traduire_math(expr: str) -> str:
     for cmd, sym in sorted(_LATEX_SYMBOLES.items(), key=lambda kv: -len(kv[0])):
         s = s.replace(cmd, sym)
     s = re.sub(r"\blim_\{([^{}]*)\}", lambda m: "lim(" + m.group(1) + ")", s)
-    s = _remplacer_cmd_2args(s, r"\frac", lambda a, b: f"{_paren_si_compose(a)}/{_paren_si_compose(b)}")
+    s = _remplacer_cmd_2args(
+        s, r"\frac", lambda a, b: f"{_paren_si_compose(a)}/{_paren_si_compose(b)}"
+    )
     s = _remplacer_cmd_1arg(s, r"\sqrt", lambda a: racines.racine_texte("", a))
     s = _remplacer_cmd_1arg(s, r"\bar", lambda a: f"{a}̄")
     s = _remplacer_cmd_1arg(s, r"\overline", lambda a: f"{a}̄")
@@ -415,6 +529,7 @@ class BlocTexte(QTextBrowser):
 
     def ouvrir_lien(self, url):
         from PySide6.QtGui import QDesktopServices
+
         if url.scheme() in ("http", "https"):
             QDesktopServices.openUrl(url)
 
@@ -481,14 +596,16 @@ class BlocCode(QWidget):
         self.corps.setFrameShape(QFrame.NoFrame)
         self.corps.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.corps.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.corps.setStyleSheet(c("""
+        self.corps.setStyleSheet(
+            c("""
             QTextBrowser { background: transparent; border: none; }
             QScrollBar:horizontal { height: 6px; background: transparent; }
             QScrollBar::handle:horizontal {
                 background: #c9d4e6; border-radius: 3px; min-width: 30px; }
             QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
             QScrollBar::add-page, QScrollBar::sub-page { background: none; }
-        """))
+        """)
+        )
         option = QTextOption()
         option.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
         self.corps.document().setDefaultTextOption(option)
@@ -503,20 +620,22 @@ class BlocCode(QWidget):
         self.corps.setPalette(pal)
 
         self.etiquette = QLabel(self)
-        self.etiquette.setStyleSheet(c(
-            "color: #3c4043; font-size: 12px; font-weight: 600; "
-            "background: transparent;"))
+        self.etiquette.setStyleSheet(
+            c("color: #3c4043; font-size: 12px; font-weight: 600; background: transparent;")
+        )
         self.bouton = QPushButton("Copier", self)
         self.bouton.setCursor(Qt.PointingHandCursor)
         self.bouton.setFocusPolicy(Qt.NoFocus)
-        self.bouton.setStyleSheet(c("""
+        self.bouton.setStyleSheet(
+            c("""
             QPushButton { background: #ffffff; border: 1px solid #dde3ee;
                           border-radius: 13px; padding: 3px 14px;
                           color: #3c4043; font-size: 12px;
                           font-weight: 600; }
             QPushButton:hover { background: #f7f9fd; }
             QPushButton:pressed { background: #eef2fa; }
-        """))
+        """)
+        )
         self.bouton.clicked.connect(self.copier)
 
     def maj(self, morceau, couleur=TEXTE):
@@ -549,8 +668,9 @@ class BlocCode(QWidget):
     def resizeEvent(self, e):
         self.etiquette.setGeometry(18, 0, 200, self.ENTETE)
         self.bouton.setGeometry(self.width() - 94, 6, 78, 26)
-        self.corps.setGeometry(14, self.ENTETE + 5, self.width() - 28,
-                               max(10, self.height() - self.ENTETE - 8))
+        self.corps.setGeometry(
+            14, self.ENTETE + 5, self.width() - 28, max(10, self.height() - self.ENTETE - 8)
+        )
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -596,7 +716,8 @@ class BlocTableau(QWidget):
         doc.setDefaultTextOption(option)
         doc.setMarkdown(
             formater_latex(texte),
-            QTextDocument.MarkdownDialectGitHub | QTextDocument.MarkdownNoHTML)
+            QTextDocument.MarkdownDialectGitHub | QTextDocument.MarkdownNoHTML,
+        )
         return doc
 
     def maj(self, morceau, couleur=TEXTE):
@@ -612,9 +733,9 @@ class BlocTableau(QWidget):
         n = max(len(r) for r in [self.entetes] + self.lignes)
         alignes = (self.alignements + [Qt.AlignLeft] * n)[:n]
         self.docs = [
-            [self.cellule(t, i == 0, a)
-             for t, a in zip((rang + [""] * n)[:n], alignes)]
-            for i, rang in enumerate([self.entetes] + self.lignes)]
+            [self.cellule(t, i == 0, a) for t, a in zip((rang + [""] * n)[:n], alignes)]
+            for i, rang in enumerate([self.entetes] + self.lignes)
+        ]
 
     def police(self, gras=False):
         f = QFont(QApplication.font())
@@ -626,9 +747,9 @@ class BlocTableau(QWidget):
         """Calcule les largeurs de colonnes et la hauteur des lignes."""
         colonnes = len(self.docs[0])
         naturelles = [
-            math.ceil(max(r[c].idealWidth() for r in self.docs))
-            + 2 * self.CELLULE + 2
-            for c in range(colonnes)]
+            math.ceil(max(r[c].idealWidth() for r in self.docs)) + 2 * self.CELLULE + 2
+            for c in range(colonnes)
+        ]
 
         dispo = largeur - 2 * self.MARGE
         # chaque colonne garde sa largeur naturelle ; la place qui reste va
@@ -643,11 +764,12 @@ class BlocTableau(QWidget):
             reste = dispo - sum(mini)
             surplus = [max(0.0, n - m) for n, m in zip(naturelles, mini)]
             if sum(surplus) <= reste:
-                surplus = [s + (reste - sum(surplus)) * n / sum(naturelles)
-                           for s, n in zip(surplus, naturelles)]
+                surplus = [
+                    s + (reste - sum(surplus)) * n / sum(naturelles)
+                    for s, n in zip(surplus, naturelles)
+                ]
             total = sum(surplus) or 1
-            self.largeurs = [m + reste * s / total
-                             for m, s in zip(mini, surplus)]
+            self.largeurs = [m + reste * s / total for m, s in zip(mini, surplus)]
 
         self.hauteurs = []
         for rang in self.docs:
@@ -710,10 +832,8 @@ class Pastille(QAbstractButton):
         self.setToolTip(source["titre"] + "\n" + source["url"])
         self.police = QFont(QApplication.font())
         self.police.setPixelSize(12)
-        self.nom = QFontMetrics(self.police).elidedText(
-            source["domaine"], Qt.ElideRight, 170)
-        self.resize(
-            QFontMetrics(self.police).horizontalAdvance(self.nom) + 46, 32)
+        self.nom = QFontMetrics(self.police).elidedText(source["domaine"], Qt.ElideRight, 170)
+        self.resize(QFontMetrics(self.police).horizontalAdvance(self.nom) + 46, 32)
         self.clicked.connect(self.ouvrir)
 
     def ouvrir(self):
@@ -732,8 +852,7 @@ class Pastille(QAbstractButton):
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         p.setPen(QPen(QColor(BORD), 1))
-        p.setBrush(QColor(GRIS_ENTETE) if self.underMouse()
-                   else Qt.NoBrush)
+        p.setBrush(QColor(GRIS_ENTETE) if self.underMouse() else Qt.NoBrush)
         p.drawRoundedRect(r, 16, 16)
         case = QRectF(10, 7, 18, 18)
         p.setFont(self.police)
@@ -788,7 +907,7 @@ def _pas_grille(etendue: float, cible: int = 6) -> float:
         return 1.0
     brut = etendue / max(2, cible)
     exp = math.floor(math.log10(brut))
-    frac = brut / (10 ** exp)
+    frac = brut / (10**exp)
     if frac <= 1.5:
         nice = 1.0
     elif frac <= 3.5:
@@ -797,7 +916,7 @@ def _pas_grille(etendue: float, cible: int = 6) -> float:
         nice = 5.0
     else:
         nice = 10.0
-    return nice * (10 ** exp)
+    return nice * (10**exp)
 
 
 def _fmt_axe(v: float) -> str:
@@ -869,9 +988,13 @@ class BlocGraphique(QWidget):
         p.setFont(f_titre)
         p.setPen(QColor(TEXTE))
         titre = joli(self.spec.get("titre", "Graphique"))
-        p.drawText(QRectF(r.left() + 16, r.top(), r.width() - 180, entete_h), Qt.AlignVCenter, titre)
+        p.drawText(
+            QRectF(r.left() + 16, r.top(), r.width() - 180, entete_h), Qt.AlignVCenter, titre
+        )
 
-        zone = QRectF(r.left() + 42, r.top() + entete_h + 12, r.width() - 58, r.height() - entete_h - 38)
+        zone = QRectF(
+            r.left() + 42, r.top() + entete_h + 12, r.width() - 58, r.height() - entete_h - 38
+        )
         if zone.width() < 40 or zone.height() < 40:
             return
 
@@ -885,7 +1008,9 @@ class BlocGraphique(QWidget):
         else:
             self._dessiner_courbes(p, r, zone, entete_h)
 
-    def _cadre_axes(self, p: QPainter, zone: QRectF, xmin: float, xmax: float, ymin: float, ymax: float):
+    def _cadre_axes(
+        self, p: QPainter, zone: QRectF, xmin: float, xmax: float, ymin: float, ymax: float
+    ):
         if xmax <= xmin:
             xmax = xmin + 2.0
         if ymax <= ymin:
@@ -941,7 +1066,11 @@ class BlocGraphique(QWidget):
         y0 = math.ceil(ymin / pas_y) * pas_y
         while y0 <= ymax + 1e-9:
             py = ty(y0)
-            p.drawText(QRectF(zone.left() - 40, py - 8, 36, 16), Qt.AlignRight | Qt.AlignVCenter, _fmt_axe(y0))
+            p.drawText(
+                QRectF(zone.left() - 40, py - 8, 36, 16),
+                Qt.AlignRight | Qt.AlignVCenter,
+                _fmt_axe(y0),
+            )
             y0 += pas_y
 
         return tx, ty
@@ -962,7 +1091,11 @@ class BlocGraphique(QWidget):
             idx = int(aire.get("courbe", 0))
             if 0 <= idx < len(courbes):
                 a, b = float(aire["a"]), float(aire["b"])
-                pts = [pt for pt in courbes[idx].get("points", []) if pt[1] is not None and a <= pt[0] <= b]
+                pts = [
+                    pt
+                    for pt in courbes[idx].get("points", [])
+                    if pt[1] is not None and a <= pt[0] <= b
+                ]
                 if len(pts) >= 2:
                     poly = QPolygonF()
                     y_base = ty(min(max(0.0, ymin), ymax))
@@ -1116,7 +1249,9 @@ class BlocGraphique(QWidget):
             p.drawRoundedRect(rect_b, 3, 3)
             if i % pas_etiquette == 0:
                 p.setPen(QColor(DOUX))
-                p.drawText(QRectF(cx - 18, zone.bottom() + 2, 36, 16), Qt.AlignCenter, b.get("label", ""))
+                p.drawText(
+                    QRectF(cx - 18, zone.bottom() + 2, 36, 16), Qt.AlignCenter, b.get("label", "")
+                )
 
     def _dessiner_vecteurs(self, p: QPainter, r: QRectF, zone: QRectF, entete_h: float):
         vecs = self.spec.get("vecteurs", [])
@@ -1167,8 +1302,7 @@ class BlocImage(QWidget):
         self.texte = _ZoneClic(self)
         self.texte.setCursor(Qt.PointingHandCursor)
         self.texte.setToolTip(langue.t("Ouvrir l'image"))
-        self.texte.setStyleSheet(c(
-            "color: #686b6e; font-size: 12px; background: transparent;"))
+        self.texte.setStyleSheet(c("color: #686b6e; font-size: 12px; background: transparent;"))
         self.texte.clic.connect(self.ouvrir)
 
     def maj(self, morceau, couleur=TEXTE):
@@ -1196,8 +1330,7 @@ class BlocImage(QWidget):
             self.image.setGeometry(0, 0, largeur, 22)
             self.texte.setGeometry(0, 0, largeur, 0)
             return 26
-        pix = self._source.scaled(largeur, 380, Qt.KeepAspectRatio,
-                                  Qt.SmoothTransformation)
+        pix = self._source.scaled(largeur, 380, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         self.image.setPixmap(pix)
         h = pix.height()
         self.image.setGeometry(0, 0, largeur, h)
@@ -1215,7 +1348,8 @@ class Vue(QScrollArea):
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.setStyleSheet(c("""
+        self.setStyleSheet(
+            c("""
             QScrollArea { background: transparent; border: none; }
             QScrollBar:vertical { width: 8px; background: transparent;
                                   margin: 0; }
@@ -1224,7 +1358,8 @@ class Vue(QScrollArea):
             QScrollBar::handle:vertical:hover { background: #b9bfc6; }
             QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
             QScrollBar::add-page, QScrollBar::sub-page { background: none; }
-        """))
+        """)
+        )
         self.contenu = QWidget()
         self.contenu.setStyleSheet(c("background: transparent;"))
         self.colonne = QVBoxLayout(self.contenu)
@@ -1297,8 +1432,9 @@ class Vue(QScrollArea):
     def hauteur(self):
         if not self.blocs:
             return 0
-        return (sum(b.hauteur(self.largeur) for b in self.blocs)
-                + self.colonne.spacing() * (len(self.blocs) - 1))
+        return sum(b.hauteur(self.largeur) for b in self.blocs) + self.colonne.spacing() * (
+            len(self.blocs) - 1
+        )
 
     def resizeEvent(self, e):
         super().resizeEvent(e)

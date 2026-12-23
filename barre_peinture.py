@@ -1,4 +1,5 @@
 """Rendu de la barre, de la carte de reponse et de l'ecran d'ecoute."""
+
 import langue
 import math
 from PySide6.QtCore import (
@@ -61,13 +62,18 @@ class Peinture:
         titre = QRectF(MARGE, MARGE + 18, LARGEUR, 28)
         large = p.fontMetrics().horizontalAdvance("Sigma")
         if not self.logo.isNull():
-            p.drawPixmap(QRectF(titre.center().x() - large / 2 - 28, titre.top() + 4, 20, 20),
-                         self.logo, QRectF(self.logo.rect()))
+            p.drawPixmap(
+                QRectF(titre.center().x() - large / 2 - 28, titre.top() + 4, 20, 20),
+                self.logo,
+                QRectF(self.logo.rect()),
+            )
         p.setPen(QPen(degrade_google(QRectF(titre.center().x() - large / 2, 0, large * 2, 1)), 1))
         p.drawText(titre, Qt.AlignCenter, "Sigma")
         haut = MARGE + 60
-        joint = self.document.nom if self.document is not None else self.image_nom if self.image else ""
-        if joint:                                   # fichier joint, comme une carte
+        joint = (
+            self.document.nom if self.document is not None else self.image_nom if self.image else ""
+        )
+        if joint:  # fichier joint, comme une carte
             police.setPixelSize(13)
             police.setWeight(QFont.Medium)
             p.setFont(police)
@@ -83,7 +89,12 @@ class Peinture:
             police.setPixelSize(10)
             police.setWeight(QFont.Bold)
             p.setFont(police)
-            badge = QRectF(puce.left() + 16, puce.bottom() - 22, p.fontMetrics().horizontalAdvance(genre) + 10, 15)
+            badge = QRectF(
+                puce.left() + 16,
+                puce.bottom() - 22,
+                p.fontMetrics().horizontalAdvance(genre) + 10,
+                15,
+            )
             p.setPen(Qt.NoPen)
             p.setBrush(QColor("#d93025" if genre == "PDF" else "#1a73e8"))
             p.drawRoundedRect(badge, 4, 4)
@@ -95,19 +106,27 @@ class Peinture:
         p.setFont(police)
         dicte = self.champ.text().strip()
         texte = dicte or langue.t("En pause" if self.voix.en_pause else "Écoute… parle maintenant")
-        if len(texte) > 150:            # on montre la fin de la dictee
+        if len(texte) > 150:  # on montre la fin de la dictee
             texte = "…" + texte[-150:]
         p.setPen(QColor("#e8eaed" if dicte else "#aeb1b6"))
-        p.drawText(QRectF(MARGE + 40, haut, LARGEUR - 80, 96),
-                   Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap, texte)
+        p.drawText(
+            QRectF(MARGE + 40, haut, LARGEUR - 80, 96),
+            Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
+            texte,
+        )
         police.setPixelSize(12)
         p.setFont(police)
         p.setPen(QColor("#ffffff"))
-        for bouton, libelle in ((self.b_pause, "Reprendre" if self.voix.en_pause else "Pause"),
-                                (self.b_fin, "Terminer")):
+        for bouton, libelle in (
+            (self.b_pause, "Reprendre" if self.voix.en_pause else "Pause"),
+            (self.b_fin, "Terminer"),
+        ):
             g = bouton.geometry()
-            p.drawText(QRectF(g.center().x() - 50, g.bottom() + 6, 100, 18),
-                       Qt.AlignCenter, langue.t(libelle))
+            p.drawText(
+                QRectF(g.center().x() - 50, g.bottom() + 6, 100, 18),
+                Qt.AlignCenter,
+                langue.t(libelle),
+            )
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -137,11 +156,17 @@ class Peinture:
                 p.setFont(f)
                 p.setPen(QColor(DOUX))
                 # centré entre le dernier bouton à gauche (Réessayer / Étapes) et Lire
-                a_gauche = [b for b in (self.b_copier, self.b_nouveau, self.b_refaire,
-                                        self.b_etapes) if not b.isHidden()]
+                a_gauche = [
+                    b
+                    for b in (self.b_copier, self.b_nouveau, self.b_refaire, self.b_etapes)
+                    if not b.isHidden()
+                ]
                 gauche = max((b.geometry().right() for b in a_gauche), default=MARGE + 16) + 1
-                droite = (self.b_lire.geometry().left() - 1 if not self.b_lire.isHidden()
-                          else MARGE + LARGEUR - 16)
+                droite = (
+                    self.b_lire.geometry().left() - 1
+                    if not self.b_lire.isHidden()
+                    else MARGE + LARGEUR - 16
+                )
                 zone = QRectF(gauche, MARGE + self.h_reponse - 52, max(0, droite - gauche), 36)
                 pastille = self.pastille_mode()
                 if pastille and zone.width() >= 150:
@@ -154,21 +179,26 @@ class Peinture:
                     p.setPen(QColor(DOUX))
                     p.drawText(cadre, Qt.AlignCenter, pastille)
                     p.restore()
-                    zone = QRectF(zone.left() + larg + 8, zone.top(), zone.width() - larg - 8, zone.height())
+                    zone = QRectF(
+                        zone.left() + larg + 8, zone.top(), zone.width() - larg - 8, zone.height()
+                    )
                 if zone.width() >= 60:
-                    p.drawText(zone, Qt.AlignCenter | Qt.AlignVCenter,
-                               p.fontMetrics().elidedText(
-                                   self.statut, Qt.ElideRight, int(zone.width()) - 8))
+                    p.drawText(
+                        zone,
+                        Qt.AlignCenter | Qt.AlignVCenter,
+                        p.fontMetrics().elidedText(
+                            self.statut, Qt.ElideRight, int(zone.width()) - 8
+                        ),
+                    )
         if self.ouvert and self.busy and self._image_en_cours:
             cote = min(self.h_reponse - 84, LARGEUR - 40)
-            trame_image(p, QRectF(MARGE + (LARGEUR - cote) / 2, MARGE + 20, cote, cote),
-                        self.phase)
+            trame_image(p, QRectF(MARGE + (LARGEUR - cote) / 2, MARGE + 20, cote, cote), self.phase)
         elif self.ouvert and self.busy and not self.recu:
             trois_points(p, QPointF(MARGE + 34, MARGE + 36), self.phase)
         p.setOpacity(1.0)
         # barre de saisie
         ecoute = self.voix.ecoute
-        force = 0.0   # halo anime reserve a l'activite (reponse, dictee)
+        force = 0.0  # halo anime reserve a l'activite (reponse, dictee)
         if ecoute or self.busy:
             force = 0.85 + 0.15 * math.sin(self.phase * 2)
         cadre_barre = QRectF(MARGE, yb, LARGEUR, self.h_barre)
@@ -186,11 +216,14 @@ class Peinture:
             cote = int(math.ceil(38 * (self.devicePixelRatioF() or 1.0)))
             if self._logo_lisse is None or self._logo_cote != cote:
                 self._logo_lisse = self.logo.scaled(
-                    cote, cote, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                    cote, cote, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                )
                 self._logo_cote = cote
             p.drawPixmap(
                 QRectF(centre.x() - t / 2, centre.y() - t / 2, t, t),
-                self._logo_lisse, QRectF(self._logo_lisse.rect()))
+                self._logo_lisse,
+                QRectF(self._logo_lisse.rect()),
+            )
 
     def carte(self, p, r, rayon, force_halo=0.0):
         ombre_portee(p, r, rayon)

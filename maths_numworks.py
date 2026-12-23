@@ -19,6 +19,7 @@ rendu nativement par markdown_vue.BlocGraphique.
 Point d'entree. Les solveurs sont repartis dans maths_base, maths_algebre,
 maths_analyse et maths_donnees ; leurs noms restent accessibles ici.
 """
+
 from __future__ import annotations
 
 import re
@@ -119,8 +120,10 @@ def repondre(question: str) -> str | None:
             if rep:
                 # hors graphiques, un resultat demesure est illisible et fige l'affichage
                 if len(re.sub(r"(?s)```.*?```", "", rep)) > 6000:
-                    return ("Le résultat exact est trop long pour être affiché lisiblement. "
-                            "Essaie une expression plus simple ou des valeurs numériques.")
+                    return (
+                        "Le résultat exact est trop long pour être affiché lisiblement. "
+                        "Essaie une expression plus simple ou des valeurs numériques."
+                    )
                 return rep
         except Exception:
             continue

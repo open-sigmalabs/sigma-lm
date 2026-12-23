@@ -1,4 +1,5 @@
 """Sigma : barre flottante hybride (mode local, outils NumWorks/Maps/Apps et relais NVIDIA)."""
+
 import json
 import os
 import queue
@@ -11,6 +12,7 @@ import urllib.request
 if __name__ == "__main__" and "--verif" in sys.argv:
     # `sigma --verif` : controle de l'installation, sans fenetre (0 = tout va bien, 1 = sinon)
     import diagnostic
+
     sys.exit(diagnostic.main([a for a in sys.argv[1:] if a != "--verif"]))
 
 from PySide6.QtCore import (
@@ -132,7 +134,9 @@ _MOTIF_PASSAGER = re.compile(
     r"timed out|timeout|\b429\b|overload|queue max_wait|satur|temporar|"
     r"\b50[0234]\b|Bad Gateway|Service Unavailable|RemoteDisconnected|"
     r"Remote end closed|Connection reset|Connection aborted|BrokenPipe|"
-    r"WinError 10054|WinError 10053", re.I)
+    r"WinError 10054|WinError 10053",
+    re.I,
+)
 
 
 def erreur_passagere(erreur) -> bool:
@@ -187,17 +191,17 @@ def _demander_local(messages, stop, modele, temperature=0.4):
     """Genere la reponse morceau par morceau avec le serveur local seulement."""
     effectif = serveur_local.modele_servi(0.5) or modele
     messages = avec_identite(messages, effectif)
-    body = json.dumps({
-        "model": modele,
-        "messages": normaliser_messages(messages),
-        "max_tokens": 1500,
-        "temperature": temperature,
-        "repeat_penalty": 1.1,  # limite les redites des petits modeles
-        "stream": True,
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        URL, data=body, headers={"Content-Type": "application/json"}
-    )
+    body = json.dumps(
+        {
+            "model": modele,
+            "messages": normaliser_messages(messages),
+            "max_tokens": 1500,
+            "temperature": temperature,
+            "repeat_penalty": 1.1,  # limite les redites des petits modeles
+            "stream": True,
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(URL, data=body, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=300) as r:  # 1er chargement du modele long
         for ligne in r:
             if stop.is_set():
@@ -217,13 +221,11 @@ def _demander_local(messages, stop, modele, temperature=0.4):
                     yield morceau
 
 
-
-
-
-
-class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
-            Modes, Reglages, Cloud, MiseAJour, QWidget):
+class Sigma(
+    Disposition, Peinture, Voix, Envoi, Reponses, Modes, Reglages, Cloud, MiseAJour, QWidget
+):
     """Fenetre principale : etat, cablage des widgets et fil de generation."""
+
     def activer_hors_ligne(self, actif):
         """Bascule le mode hors-ligne et telecharge le secours local si besoin."""
         self.mode_hors_ligne = bool(actif)
@@ -259,11 +261,11 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
         self.image = None
         self.image_nom = ""
         self._image_utilisee = False
-        self.document = None       # document joint (consomme par la prochaine question)
+        self.document = None  # document joint (consomme par la prochaine question)
         self._image_en_cours = False
         self._image_creee = ""
         self._erreur_image = None
-        self.skill = None          # skill choisie pour la prochaine question
+        self.skill = None  # skill choisie pour la prochaine question
         self._tour_document = None
         self._skill_utilisee = ""
         self.recu = ""
@@ -316,7 +318,7 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
         self._clipboard_ts = 0.0
         self.sources = []
         self.hors_ligne = False
-        self._apparition = 1.0   # fondu de la carte de reponse
+        self._apparition = 1.0  # fondu de la carte de reponse
         self._visibles = set()
         self.logo = QPixmap(str(DOSSIER / "logo_barre.png"))  # logo de la barre d'envoi
         self._logo_lisse = None
@@ -329,13 +331,13 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
         self.champ.setContextMenuPolicy(Qt.CustomContextMenu)
         self.champ.customContextMenuRequested.connect(self.clic_droit_saisie)
         self.champ.textChanged.connect(self.ajuster_saisie)
-        self.champ.document().documentLayout().documentSizeChanged.connect(
-            self.ajuster_saisie)
+        self.champ.document().documentLayout().documentSizeChanged.connect(self.ajuster_saisie)
 
         self.b_envoi = Bouton(self, "envoyer")
         self.b_envoi.clicked.connect(self.action)
         self.b_fermer = Bouton(
-            self, "fermer", fond=FOND, fond_survol=ROUGE_FOND, encre_survol=ROUGE)
+            self, "fermer", fond=FOND, fond_survol=ROUGE_FOND, encre_survol=ROUGE
+        )
         self.b_fermer.clicked.connect(self.close)
         self.b_fermer.setToolTip("Quitter")
 
@@ -343,12 +345,24 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
         self.b_choix.setToolTip("Modèle en ligne")
         self.b_choix.clicked.connect(lambda _=False: self.choisir_en_ligne_menu())
 
-        self.b_pause = Bouton(self, "pause", fond="#26282d", fond_survol="#34373e",
-                              encre="#ffffff", encre_survol="#ffffff")
+        self.b_pause = Bouton(
+            self,
+            "pause",
+            fond="#26282d",
+            fond_survol="#34373e",
+            encre="#ffffff",
+            encre_survol="#ffffff",
+        )
         self.b_pause.setToolTip("Pause")
         self.b_pause.clicked.connect(self.basculer_pause)
-        self.b_fin = Bouton(self, "fermer", fond="#d93025", fond_survol="#ea4335",
-                            encre="#ffffff", encre_survol="#ffffff")
+        self.b_fin = Bouton(
+            self,
+            "fermer",
+            fond="#d93025",
+            fond_survol="#ea4335",
+            encre="#ffffff",
+            encre_survol="#ffffff",
+        )
         self.b_fin.setToolTip("Terminer")
         self.b_fin.clicked.connect(self.arreter_dictee)
         self.b_pause.hide()
@@ -370,8 +384,7 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
         self.b_refaire.clicked.connect(self.regenerer)
         self.b_etapes = Bouton(self, "resumer", "Étapes", fond=FOND, fond_survol=GRIS)
         self.b_etapes.clicked.connect(self.basculer_etapes)
-        self.dictee_active = str(
-            self.reglages.value("voix_dictee", True)).lower() in ("true", "1")
+        self.dictee_active = str(self.reglages.value("voix_dictee", True)).lower() in ("true", "1")
         self.lecture_active = False
         self._dictee_base = ""
         self.voix = voix.Dictee(self)
@@ -397,8 +410,14 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
         self.p_skill.hide()
 
         self.b_confirmer = Bouton(
-            self, "ok", "Utiliser NVIDIA",
-            fond=BLEU, fond_survol=c("#2f5fc0"), encre=c("#ffffff"), encre_survol=c("#ffffff"))
+            self,
+            "ok",
+            "Utiliser NVIDIA",
+            fond=BLEU,
+            fond_survol=c("#2f5fc0"),
+            encre=c("#ffffff"),
+            encre_survol=c("#ffffff"),
+        )
         self.b_confirmer.clicked.connect(self.accepter_confirmation)
         self.b_annuler = Bouton(self, "fermer", "Mode standard")
         self.b_annuler.clicked.connect(self.refuser_confirmation)
@@ -438,34 +457,40 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
         if dossier_notes:
             memoire_obsidian.regler_dossier(dossier_notes)
         # precharge l'index memoire pendant que la fenetre s'installe
-        threading.Thread(
-            target=memoire_obsidian.precharger, daemon=True).start()
+        threading.Thread(target=memoire_obsidian.precharger, daemon=True).start()
         self.modele = self.reglages.value("modele", MODEL)
         self.modele_nim = self.reglages.value("modele_nim", "auto")
-        self.modele_sigma = modele_sigma_valide(
-            self.reglages.value("modele_sigma", "auto"))
+        self.modele_sigma = modele_sigma_valide(self.reglages.value("modele_sigma", "auto"))
         self.mode_web = self.reglages.value("web", "auto")
         mode = str(self.reglages.value("en_ligne", "auto"))
         self.mode_en_ligne = mode if mode in en_ligne.MODES else "auto"
-        self.mode_hors_ligne = str(
-            self.reglages.value("hors_ligne", False)).lower() in ("true", "1")
+        self.mode_hors_ligne = str(self.reglages.value("hors_ligne", False)).lower() in (
+            "true",
+            "1",
+        )
         _maj_mode_hors_ligne(self.mode_hors_ligne)
         self.charger_modes()  # modes + fichier entreprise (lu une fois) : l'entreprise prime
         self._rafraichir_mode()
         niveau = str(self.reglages.value("niveau_contexte", NIVEAU_DEFAUT))
         self.niveau_contexte = niveau if niveau in NIVEAUX else NIVEAU_DEFAUT
-        self.notes_en_ligne = str(
-            self.reglages.value("notes_en_ligne", False)).lower() in ("true", "1")
-        self.avis_en_ligne = str(
-            self.reglages.value("avis_en_ligne", False)).lower() in ("true", "1")
+        self.notes_en_ligne = str(self.reglages.value("notes_en_ligne", False)).lower() in (
+            "true",
+            "1",
+        )
+        self.avis_en_ligne = str(self.reglages.value("avis_en_ligne", False)).lower() in (
+            "true",
+            "1",
+        )
         filtre_sensible.activer_modele_pii(
-            str(self.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
+            str(self.reglages.value("filtre_pii", True)).lower() in ("true", "1")
+        )
         if filtre_pii.actif() and filtre_pii.disponible():
             threading.Thread(target=filtre_pii.precharger, daemon=True).start()
         x = self.reglages.value("x", type=int)
         bas = self.reglages.value("bas", type=int)
-        if (self.reglages.contains("bas") and QApplication.screenAt(
-                QPointF(x + LARGEUR / 2, bas - H_BARRE).toPoint())):
+        if self.reglages.contains("bas") and QApplication.screenAt(
+            QPointF(x + LARGEUR / 2, bas - H_BARRE).toPoint()
+        ):
             self.px_x, self.bas = x, bas
         self.etat_bouton()
         self.placer()
@@ -505,8 +530,9 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
     def choisir_en_ligne_menu(self):
         """Selecteur de la barre : Auto ou un modele Sigma nomme."""
         courant = modele_sigma_valide(getattr(self, "modele_sigma", "auto"))
-        lignes = [(cle, titre, detail, cle == courant, False)
-                  for cle, titre, detail in MODELES_SIGMA]
+        lignes = [
+            (cle, titre, detail, cle == courant, False) for cle, titre, detail in MODELES_SIGMA
+        ]
         self.menu_choix = MenuChoix(self, lignes, self.choisir_modele_sigma)
         self.menu_choix.ferme.connect(lambda: self._chevron_choix(False))
         self._chevron_choix(True)
@@ -514,7 +540,9 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
 
     def _chevron_choix(self, ouvert):
         self.b_choix.tourner(ouvert)
-        self.b_choix.couleurs = (c("#e2e6ec") if ouvert else FOND,) + tuple(self.b_choix.couleurs[1:])
+        self.b_choix.couleurs = (c("#e2e6ec") if ouvert else FOND,) + tuple(
+            self.b_choix.couleurs[1:]
+        )
         self.b_choix.update()
 
     def action(self):
@@ -568,8 +596,9 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
         self._cloud_utilise = utiliser_cloud
         if utiliser_cloud:
             self._moteur_reponse = "Nvidia"
-        elif (not MODE_HORS_LIGNE and not getattr(self, "_sans_colab", False)
-              and colab_sigma.actif()):
+        elif (
+            not MODE_HORS_LIGNE and not getattr(self, "_sans_colab", False) and colab_sigma.actif()
+        ):
             self._moteur_reponse = "Colab"
         else:
             self._moteur_reponse = "Local"
@@ -582,17 +611,15 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
             oui, question = web.faut_chercher(contenu, self.mode_web)
             pseudo = table is not None and len(table) > 0
             messages[-1]["content"] = (
-                pseudonymisation.appliquer(question, table) if pseudo else question)
+                pseudonymisation.appliquer(question, table) if pseudo else question
+            )
             if pseudo:
-                oui = False   # jamais de recherche web quand des valeurs sont masquees
+                oui = False  # jamais de recherche web quand des valeurs sont masquees
             if oui:
-                anciennes = [m["content"] for m in self.historique
-                             if m["role"] == "user"]
-                recherche = (question, web.requete(
-                    question, anciennes[-1] if anciennes else ""))
+                anciennes = [m["content"] for m in self.historique if m["role"] == "user"]
+                recherche = (question, web.requete(question, anciennes[-1] if anciennes else ""))
         self.etat_bouton()
-        statut_init = ("NVIDIA · Échap pour arrêter" if utiliser_cloud
-                       else "Échap pour arrêter")
+        statut_init = "NVIDIA · Échap pour arrêter" if utiliser_cloud else "Échap pour arrêter"
         self.afficher("", DOUX, statut_init)
         threading.Thread(
             target=self.travailler,
@@ -602,8 +629,7 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
         self.lecteur.start()
         self.pulsation.start()
 
-    def travailler(self, messages, file, stop, recherche=None, utiliser_cloud=False,
-                   table=None):
+    def travailler(self, messages, file, stop, recherche=None, utiliser_cloud=False, table=None):
         """Fil de travail ; la table de pseudonymisation est purgee quoi qu'il arrive."""
         try:
             self._travailler(messages, file, stop, recherche, utiliser_cloud, table)
@@ -614,8 +640,11 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
     def _travailler(self, messages, file, stop, recherche, utiliser_cloud, table):
         # ce fil ne touche jamais a Qt : tout passe par la file
         temperature = None if utiliser_cloud else 0.4
-        profil = (web.profil_niveau(self._niveau(), (recherche or ("", ""))[1])
-                  if utiliser_cloud else web.LOCAL)
+        profil = (
+            web.profil_niveau(self._niveau(), (recherche or ("", ""))[1])
+            if utiliser_cloud
+            else web.LOCAL
+        )
         if recherche:
             file.put(("statut", "Recherche sur le web…"))
             try:
@@ -652,14 +681,21 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
                 elif forcee:
                     categorie = forcee
                 else:
-                    categorie = "generaliste" if getattr(self, "_profond_secours", False) else "profond"
+                    categorie = (
+                        "generaliste" if getattr(self, "_profond_secours", False) else "profond"
+                    )
                 rein = pseudonymisation.Reinjecteur(table) if table is not None else None
                 for essai in range(3):
                     texte_recu = False
                     try:
                         for morceau in routeur_nim.demander_nim(
-                                sans_notes, stop, cle, choix, temperature=temperature,
-                                categorie=categorie):
+                            sans_notes,
+                            stop,
+                            cle,
+                            choix,
+                            temperature=temperature,
+                            categorie=categorie,
+                        ):
                             texte_recu = True
                             file.put(("texte", rein.pousser(morceau) if rein else morceau))
                         if rein:  # fin du flux : un jeton coupe n'est jamais affiche
@@ -669,40 +705,50 @@ class Sigma(Disposition, Peinture, Voix, Envoi, Reponses,
                         break
                     except Exception as exc:
                         texte_exc = str(exc)
-                        refus = bool(re.search(
-                            r"HTTP (401|403)|Autorisation NVIDIA|API key", texte_exc))
-                        if (essai < 2 and not texte_recu and not stop.is_set()
-                                and categorie == "profond" and not choix
-                                and not forcee and not refus):
-                            categorie = "generaliste"   # 550B degrade, absent ou en erreur
+                        refus = bool(
+                            re.search(r"HTTP (401|403)|Autorisation NVIDIA|API key", texte_exc)
+                        )
+                        if (
+                            essai < 2
+                            and not texte_recu
+                            and not stop.is_set()
+                            and categorie == "profond"
+                            and not choix
+                            and not forcee
+                            and not refus
+                        ):
+                            categorie = "generaliste"  # 550B degrade, absent ou en erreur
                             self._profond_secours = True
                             continue
-                        if (essai == 0 and not texte_recu and not stop.is_set()
-                                and erreur_passagere(exc)):
+                        if (
+                            essai == 0
+                            and not texte_recu
+                            and not stop.is_set()
+                            and erreur_passagere(exc)
+                        ):
                             time.sleep(1.5)  # laisse passer une surcharge passagere
                             if stop.is_set():
                                 return
                             continue
                         raise
             else:
-                flux = (_demander_local if getattr(self, "_sans_colab", False)
-                        else demander)
+                flux = _demander_local if getattr(self, "_sans_colab", False) else demander
                 for morceau in flux(messages, stop, self.modele, temperature):
                     file.put(("texte", morceau))
             file.put(("fin", None))
         except Exception as e:
             journal.exception("generation", e)
-            file.put(("erreur", pseudonymisation.reinjecter(str(e), table)
-                      if table is not None else str(e)))
+            file.put(
+                (
+                    "erreur",
+                    pseudonymisation.reinjecter(str(e), table) if table is not None else str(e),
+                )
+            )
 
     def _flux_local(self, messages, stop):
         if getattr(self, "_sans_colab", False):
             return _demander_local(messages, stop, self.modele, 0.2)
         return demander(messages, stop, self.modele, 0.2)
-
-
-
-
 
 
 def charger_police(app):
@@ -712,17 +758,22 @@ def charger_police(app):
     police.setPixelSize(15)
     app.setFont(police)
     # infobulles : meme style que les cartes (fond de surface, contour fin)
-    app.setStyleSheet(c(
-        "QToolTip { background: #f0f2f5; color: #1f1f1f; border: 1px solid #d5d9de; "
-        "border-radius: 8px; padding: 6px 10px; font-size: 12px; }"))
+    app.setStyleSheet(
+        c(
+            "QToolTip { background: #f0f2f5; color: #1f1f1f; border: 1px solid #d5d9de; "
+            "border-radius: 8px; padding: 6px 10px; font-size: 12px; }"
+        )
+    )
 
 
 if __name__ == "__main__":
     import reseau
-    reseau.activer_depuis_arguments(sys.argv)   # --sans-reseau : avant tout le reste
+
+    reseau.activer_depuis_arguments(sys.argv)  # --sans-reseau : avant tout le reste
     if "--calcul-serveur" in sys.argv:
         # utilise par l'executable PyInstaller : processus de calcul separe
         import calcul
+
         calcul._servir()
         sys.exit(0)
     journal.installer()
@@ -748,13 +799,16 @@ if __name__ == "__main__":
     quota_global = routeur_nim.quota_defaut()
     try:  # migration douce depuis Gemma 5.x / Sigma 0.0.1 (0.0.4), une seule fois
         import migration
+
         _sig = QSettings("Sigma", "barre")
         _copiees = migration.migrer_reglages(_sig, QSettings("Gemma", "barre"))
         migration.migrer_quota()
         if _copiees:
             from chemins import DOSSIER_APP
-            migration.migrer_memoire(memoire_obsidian.VAULT,
-                                     DOSSIER_APP / ".sauvegarde" / "migration.txt")
+
+            migration.migrer_memoire(
+                memoire_obsidian.VAULT, DOSSIER_APP / ".sauvegarde" / "migration.txt"
+            )
     except Exception as exc:
         journal.exception("migration", exc)
     fenetre = Sigma(quota=quota_global)
