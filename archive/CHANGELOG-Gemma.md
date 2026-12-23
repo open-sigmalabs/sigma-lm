@@ -7,16 +7,17 @@ The Gemma logo was replaced by the Sigma logo when the name changed.
 
 ## Archives
 
-One ZIP file per archived Gemma version, made from the Git history:
+One ZIP file per archived Gemma version, made from the Git history. The files are stored as release assets, not in the repository. Download links:
 
-- [gemma-v5.7.zip](gemma-v5.7.zip) — 2026-12-18
-- [gemma-v5.6.zip](gemma-v5.6.zip) — 2026-12-16
-- [gemma-v5.5.zip](gemma-v5.5.zip) — 2026-12-16
-- [gemma-v5.4.zip](gemma-v5.4.zip) — 2026-12-16
-- [gemma-v5.3.zip](gemma-v5.3.zip) — 2026-12-16
-- [gemma-v5.2.zip](gemma-v5.2.zip) — 2026-12-17
-- [gemma-v5.1.zip](gemma-v5.1.zip) — 2026-12-16
-- [gemma-v1.1.zip](gemma-v1.1.zip) — first version (no reliable date)
+- [gemma-v5.7.zip](https://github.com/open-sigmalabs/sigma-lm/releases/download/v0.0.5/gemma-v5.7.zip) — 2026-12-18
+- [gemma-v5.6.zip](https://github.com/open-sigmalabs/sigma-lm/releases/download/v0.0.5/gemma-v5.6.zip) — 2026-12-16
+- [gemma-v5.5.zip](https://github.com/open-sigmalabs/sigma-lm/releases/download/v0.0.5/gemma-v5.5.zip) — 2026-12-16
+- [gemma-v5.4.zip](https://github.com/open-sigmalabs/sigma-lm/releases/download/v0.0.5/gemma-v5.4.zip) — 2026-12-16
+- [gemma-v5.3.zip](https://github.com/open-sigmalabs/sigma-lm/releases/download/v0.0.5/gemma-v5.3.zip) — 2026-12-16
+- [gemma-v5.2.zip](https://github.com/open-sigmalabs/sigma-lm/releases/download/v0.0.5/gemma-v5.2.zip) — 2026-12-17
+- [gemma-v5.1.zip](https://github.com/open-sigmalabs/sigma-lm/releases/download/v0.0.5/gemma-v5.1.zip) — 2026-12-16
+- [gemma-v1.1.zip](https://github.com/open-sigmalabs/sigma-lm/releases/download/v0.0.5/gemma-v1.1.zip) — first version (no reliable date)
+- SHA-256 of each ZIP: see the release notes of `v0.0.5` (`Archive:` lines).
 
 ## [5.7] — 2026-12-18
 

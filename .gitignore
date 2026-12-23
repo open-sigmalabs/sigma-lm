@@ -1,20 +1,49 @@
 # Python
 __pycache__/
 *.py[cod]
+*.pyo
+*.pyd
 *.egg-info/
+.eggs/
+*.egg
 .venv/
 .sauvegarde/
 venv/
 env/
+ENV/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
 
-# Constructions
+# Qt
+*.qmlc
+*.jsc
+*.qm
+qmlcache/
+.qt/
+
+# Constructions PyInstaller
 build/
 dist/
+*.spec
+*.manifest
+*.toc
+*.pyz
+*.pkg
+PyInstaller/
 *.exe
 *.msi
+
+# Archives et binaires : publies dans les GitHub Releases, jamais dans le depot
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.rar
+*.whl
 
 # Donnees personnelles : la memoire contient les notes de l'utilisateur
 Memoire/
@@ -28,10 +57,12 @@ Images/
 .env.*
 *.pem
 *.key
+.colab.json
+mcp.json
+entreprise.json
 
 # Modele de filtre PII local (gros binaires) et MCP local
 modele_pii/
-mcp.json
 mcp_journal.jsonl
 
 # Modele local llama.cpp (gros binaires, installes par installer.ps1)
@@ -40,10 +71,14 @@ mcp_journal.jsonl
 
 # Journaux et fichiers temporaires
 *.log
+*.out
+*.err
 lancement.err
 lancement.out
 *.bak
 *.tmp
+*.swp
+verification.txt
 
 # Editeurs et systeme
 .vscode/
@@ -54,15 +89,9 @@ Thumbs.db
 desktop.ini
 
 # Essais locaux
-.venv/
 verif_formules.png
 
 # Skills locales (fiches de consignes personnelles)
 skills/
-entreprise.json
 mode_journal.jsonl
 .sauvegarde_coding/
-verification.txt
-
-# Modele Colab : jeton OAuth chiffre (local uniquement)
-.colab.json
