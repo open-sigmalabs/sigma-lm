@@ -68,6 +68,8 @@ SESSION_ID = "sigma"
 NOM_RUNTIME = f"runtimes/{RUNTIME_ID}"
 NOM_SESSION = f"runtimes/{RUNTIME_ID}/sessions/{SESSION_ID}"
 MODELE_SERVI = "gemma-4-26b-a4b"
+# Le port 8080 est deja occupe sur les machines Colab.
+PORT_LLAMA = 8642
 
 # Build llama.cpp precompile pour Linux x64 + CUDA 12.8 (verifie le 22/12/2026).
 BUILD_LLAMA = "b13627"
@@ -910,11 +912,11 @@ if [ ! -f "$M" ]; then
 {obtenir}fi
 echo "Demarrage du serveur..." >> "$D/setup.log"
 for CTX in {modele["contexte"]} 4096 2048; do
-  nohup "$LLAMA" -m "$M" --host 127.0.0.1 --port 8080 -c "$CTX" -ngl 99 \\
+  nohup "$LLAMA" -m "$M" --host 127.0.0.1 --port {PORT_LLAMA} -c "$CTX" -ngl 99 \\
       --reasoning off --alias {MODELE_SERVI} > "$D/llama.log" 2>&1 &
   PID=$!
   for i in $(seq 1 600); do
-    if curl -sf http://127.0.0.1:8080/health >/dev/null; then
+    if curl -sf http://127.0.0.1:{PORT_LLAMA}/health >/dev/null; then
       echo "$CTX" > "$D/contexte"
       echo READY > "$D/status"
 {sauvegarde}      exit 0
@@ -1002,7 +1004,7 @@ def _serveur_repond() -> bool:
     test = executer(
         "import urllib.request\n"
         "try:\n"
-        "    print(urllib.request.urlopen('http://127.0.0.1:8080/v1/models', timeout=10).read().decode()[:400])\n"
+        f"    print(urllib.request.urlopen('http://127.0.0.1:{PORT_LLAMA}/v1/models', timeout=10).read().decode()[:400])\n"
         "except Exception:\n"
         "    print('ABSENT')\n", timeout=60)
     return MODELE_SERVI in str(test.get("stdout", ""))
@@ -1249,7 +1251,7 @@ def demander(messages, stop=None, temperature: float = 0.4):
         "import base64, json, urllib.request\n"
         f"p = json.loads(base64.b64decode({base64.b64encode(json.dumps(charge, ensure_ascii=False).encode()).decode()!r}))\n"
         "try:\n"
-        "    req = urllib.request.Request('http://127.0.0.1:8080/v1/chat/completions',\n"
+        f"    req = urllib.request.Request('http://127.0.0.1:{PORT_LLAMA}/v1/chat/completions',\n"
         "        data=json.dumps(p).encode(), headers={'Content-Type': 'application/json'})\n"
         "    with urllib.request.urlopen(req, timeout=280) as r:\n"
         "        d = json.load(r)\n"

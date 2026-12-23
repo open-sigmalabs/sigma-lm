@@ -1364,7 +1364,8 @@ class TestColab(unittest.TestCase):
         script = colab_sigma._script_demarrage("gemma-4-26b-a4b")
         self.assertIn("llama-b13627-bin-ubuntu-cuda-12.8-x64.tar.gz", script)
         self.assertIn("gemma-4-26B-A4B-it-UD-IQ3_XXS.gguf", script)
-        self.assertIn("--host 127.0.0.1 --port 8080", script)
+        self.assertIn(f"--host 127.0.0.1 --port {colab_sigma.PORT_LLAMA}", script)
+        self.assertNotIn("8080", script)
         self.assertIn("seq 1 600", script)
         self.assertIn("kill -0", script)
         self.assertIn("llama.log", script)
@@ -1563,7 +1564,8 @@ class TestColab(unittest.TestCase):
                 {"role": "user", "content": "Bonjour"}], None, 0.4))
             self.assertEqual(texte, "Bonjour depuis Colab.")
             self.assertEqual(executer.call_count, 1)
-            self.assertIn("127.0.0.1:8080/v1/chat/completions", executer.call_args[0][0])
+            self.assertIn(f"127.0.0.1:{colab_sigma.PORT_LLAMA}/v1/chat/completions",
+                          executer.call_args[0][0])
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
                 mock.patch.object(colab_sigma, "session_prete", return_value=False):
