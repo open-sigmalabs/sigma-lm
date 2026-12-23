@@ -1982,7 +1982,7 @@ class DialogueColab(_DialogueCarte):
 
     def _connexion_google(self, auto=False):
         self._auto_pending = bool(auto)
-        url = colab_sigma.url_connexion()
+        url = colab_sigma.url_connexion(etendu=bool(auto))
         self.label_lien.setText(url)
         try:
             webbrowser.open(url)
@@ -2024,7 +2024,7 @@ class DialogueColab(_DialogueCarte):
     def _automatique(self):
         if self._occupe:
             return
-        if not colab_sigma.connecte():
+        if not colab_sigma.connecte() or not colab_sigma.scopes_etendus():
             self._connexion_google(True)
             return
         self._lancer_auto()

@@ -1186,6 +1186,9 @@ class TestColab(unittest.TestCase):
         import urllib.request
         import colab_sigma
         self.addCleanup(colab_sigma.arreter_attente_oauth)
+        url_etendu = colab_sigma.url_connexion(etendu=True)
+        self.assertIn("cloud-platform", url_etendu)
+        self.assertIn("drive.file", url_etendu)
         url = colab_sigma.url_connexion()
         self.assertIn("accounts.google.com/o/oauth2/v2/auth", url)
         self.assertIn("client_id=764086051850", url)
@@ -1194,6 +1197,8 @@ class TestColab(unittest.TestCase):
         self.assertNotIn("applicationdefaultauthcode", url)
         self.assertNotIn("include_granted_scopes", url)
         self.assertNotIn("token_usage", url)
+        self.assertNotIn("cloud-platform", url)
+        self.assertNotIn("drive.file", url)
         params = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
         redirect = params["redirect_uri"][0]
         state = params["state"][0]
@@ -1209,6 +1214,13 @@ class TestColab(unittest.TestCase):
         self.assertEqual(colab_sigma.code_oauth(), "code-local")
         colab_sigma.effacer_code_oauth()
         self.assertEqual(colab_sigma.code_oauth(), "")
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)):
+            colab_sigma.definir_projet("p")
+            colab_sigma._modifier(scopes="openid " + colab_sigma.SCOPE_COLAB)
+            self.assertFalse(colab_sigma.scopes_etendus())
+            colab_sigma._modifier(scopes="openid " + colab_sigma.SCOPE_CLOUD + " " + colab_sigma.SCOPE_DRIVE)
+            self.assertTrue(colab_sigma.scopes_etendus())
 
     def test_echange_code_utilise_la_redirection_locale(self):
         import urllib.parse

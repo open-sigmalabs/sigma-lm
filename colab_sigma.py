@@ -39,14 +39,18 @@ CLIENT_ID = "764086051850-6qr4p6gpi6hn506pt8ejuq83di341hur.apps.googleuserconten
 CLIENT_SECRET = "***REMOVED***"
 CLIENT_ID_DEFAUT = CLIENT_ID
 CLIENT_SECRET_DEFAUT = CLIENT_SECRET
-SCOPES = (
+SCOPE_COLAB = "https://www.googleapis.com/auth/colaboratory"
+SCOPE_CLOUD = "https://www.googleapis.com/auth/cloud-platform"
+SCOPE_DRIVE = "https://www.googleapis.com/auth/drive.file"
+# Connexion simple : seulement ce qu'il faut pour une session Colab.
+SCOPES_CONNEXION = (
     "openid",
     "https://www.googleapis.com/auth/userinfo.email",
-    "https://www.googleapis.com/auth/colaboratory",
-    "https://www.googleapis.com/auth/cloud-platform",
-    "https://www.googleapis.com/auth/drive.file",
+    SCOPE_COLAB,
 )
-DRIVE_SCOPES = ("https://www.googleapis.com/auth/drive.file",)
+# Connexion etendue (bouton automatique) : creation du projet et cache Drive.
+SCOPES = SCOPES_CONNEXION + (SCOPE_CLOUD, SCOPE_DRIVE)
+DRIVE_SCOPES = (SCOPE_DRIVE,)
 RESSOURCE_PROJETS = "https://cloudresourcemanager.googleapis.com/v1/projects"
 RESSOURCE_SERVICES = "https://serviceusage.googleapis.com/v1"
 DRIVE_API = "https://www.googleapis.com/drive/v3/files"
@@ -341,7 +345,7 @@ def effacer_code_oauth() -> None:
         _etat_oauth["erreur"] = ""
 
 
-def url_connexion() -> str:
+def url_connexion(etendu: bool = False) -> str:
     redirect = _demarrer_serveur_oauth()
     with _etat_oauth["verrou"]:
         state = str(_etat_oauth["state"])
@@ -351,7 +355,7 @@ def url_connexion() -> str:
         "client_id": client_id,
         "redirect_uri": redirect,
         "response_type": "code",
-        "scope": " ".join(SCOPES),
+        "scope": " ".join(SCOPES if etendu else SCOPES_CONNEXION),
         "access_type": "offline",
         "prompt": "consent",
         "state": state,
@@ -407,8 +411,19 @@ def terminer_connexion(code: str) -> None:
     if not jeton:
         raise ColabErreur("Google n'a pas renvoyé de jeton. Réessaie la connexion.")
     protege = securite.proteger(jeton) if jeton else ""
-    _modifier(refresh_token=protege, session=None, pret=False)
+    scopes_accordes = str(reponse.get("scope", "") or "").strip()
+    _modifier(refresh_token=protege, session=None, pret=False,
+              scopes=scopes_accordes or None)
     _jeton["valeur"], _jeton["expire"] = "", 0.0
+
+
+def scopes_etendus() -> bool:
+    """Vrai si le jeton permet de creer le projet Cloud et d'utiliser Drive."""
+    donnees = _lire()
+    if "scopes" not in donnees:
+        return True
+    accordes = set(str(donnees.get("scopes", "") or "").split())
+    return SCOPE_CLOUD in accordes and SCOPE_DRIVE in accordes
 
 
 def deconnecter() -> None:
@@ -542,6 +557,11 @@ def configurer_automatiquement(progression=None) -> str:
 
     if not connecte():
         raise ColabErreur("Connecte d'abord ton compte Google.")
+    if not scopes_etendus():
+        raise ColabErreur(
+            "La connexion simple ne donne pas accès à Google Cloud. Clique sur "
+            "« Se connecter avec Google » puis accepte les autorisations demandées, "
+            "ou crée le projet et l'API Colab à la main avec les liens ci-dessus.")
     projet = ""
     try:
         projet = creer_projet_colab(progression)
@@ -880,7 +900,7 @@ def demarrer(progression=None, session_attendue: str = "") -> None:
     nom = session.get("name") if isinstance(session, dict) else ""
     nom = nom or NOM_SESSION
     _modifier(session=nom, pret=False, modele=cle)
-    cache = cache_drive_actif()
+    cache = cache_drive_actif() and scopes_etendus()
     drive_id, jeton_drive = "", ""
     if cache:
         dire("Recherche du modèle sur Google Drive…")
