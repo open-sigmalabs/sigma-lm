@@ -354,6 +354,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self._cle_nim_invalide = False
         self._colab_consentement_propose = False
         self._etiquette_source = ""
+        self._moteur_reponse = ""
         self._ignore_clipboard = False
         self._clipboard_ts = 0.0
         self.sources = []
@@ -1643,6 +1644,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self._note_routage = ""
         self._note_reprise = ""
         self._note_verif = ""
+        self._moteur_reponse = ""
         self._outil_exact = False
         self._outil = ""
         self._reessai_local = False
@@ -2011,6 +2013,12 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         if not utiliser_cloud:
             self._purger_table()
         self._cloud_utilise = utiliser_cloud
+        if utiliser_cloud:
+            self._moteur_reponse = "Nvidia"
+        elif not MODE_HORS_LIGNE and colab_sigma.actif():
+            self._moteur_reponse = "Colab"
+        else:
+            self._moteur_reponse = "Local"
         self.sources = []
         self.hors_ligne = False
         self.file = queue.Queue()
@@ -2299,6 +2307,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 self._court = etapes.resumer(affichage)
                 if self._court != affichage:
                     self._detail, affichage = affichage, self._court
+            moteur = self._moteur_reponse or "Local"
+            affichage = affichage.rstrip() + f"\n\n*— {moteur}*"
             self.afficher(affichage, statut=statut, suivre=True)
             self.placer()
             self._proposer_reprise(arrete)
