@@ -7,6 +7,7 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 
 ## Unreleased
 
+- Repository history rewritten: all archived Gemma ZIPs and the old OAuth client secret are removed from every commit. `main` and all tags were force-pushed. The repository pack dropped from 11 MB to 6.6 MB; the tracked files dropped from 7.9 MB to 2.4 MB.
 - CI/CD: the workflow now has three required jobs. `Lint (ruff + AST)` runs `ruff check` and `ruff format --check` and parses every Python file with `ast`. `Scan des secrets (gitleaks)` scans the full git history. `Tests (Windows, Python 3.12)` runs `tests_assistant`, `tests_architecture`, `tests_audit` and `tests_entreprise`. The whole code base is formatted with `ruff format` (line length 100).
 - Repository hygiene: the eight archived Gemma ZIP files (`archive/*.zip`, about 5.5 MB) are removed from the repository and published as release assets of `v0.0.5`. `archive/CHANGELOG-Gemma.md` points to the download links. `.gitignore` is stricter: Python caches, Qt caches, PyInstaller build folders, logs, archives and keys are ignored.
 - Security (P0-1): the Google OAuth client secret is removed from the source code. Sigma reads it from the `SIGMA_COLAB_CLIENT_SECRET` environment variable, or from the local encrypted vault (`.colab.json`, ML-KEM + DPAPI via `securite.py`). If it is absent, sign-in shows a clear error message and asks for a personal OAuth client in Settings → Colab. Secret scan (gitleaks) now runs in CI on the full git history.
