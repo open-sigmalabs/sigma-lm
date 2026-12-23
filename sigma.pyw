@@ -2311,8 +2311,6 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 self._court = etapes.resumer(affichage)
                 if self._court != affichage:
                     self._detail, affichage = affichage, self._court
-            moteur = self._moteur_reponse or "Local"
-            affichage = affichage.rstrip() + f"\n\n*— {moteur}*"
             self.afficher(affichage, statut=statut, suivre=True)
             self.placer()
             self._proposer_reprise(arrete)
