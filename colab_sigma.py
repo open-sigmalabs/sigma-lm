@@ -31,6 +31,7 @@ import securite
 
 MCP_URL = "https://colaboratory.googleapis.com/mcp"
 OAUTH_AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
+OAUTH_AUTH_CLI = "https://accounts.google.com/o/oauth2/auth"
 OAUTH_TOKEN = "https://oauth2.googleapis.com/token"
 # Client par defaut : celui de google-colab-cli (l'outil officiel de Google).
 # Sigma suit exactement son parcours : page de redirection Google qui affiche un
@@ -107,6 +108,10 @@ _jeton = {"valeur": "", "expire": 0.0}
 
 class ColabErreur(Exception):
     """Erreur lisible du mode Colab."""
+
+
+class ProjetRefuse(ColabErreur):
+    """Le compte connecte n'a pas le droit d'utiliser le projet Google Cloud."""
 
 
 # ----------------------------------------------------------------- etat local
@@ -393,7 +398,9 @@ def url_connexion() -> str:
     }
     if redirect == REDIRECTION_DISTANTE:
         params["token_usage"] = "remote"
-    return OAUTH_AUTH + "?" + urllib.parse.urlencode(params)
+    # Le client par defaut utilise exactement la meme page que google-colab-cli.
+    page = OAUTH_AUTH if client_personnel() else OAUTH_AUTH_CLI
+    return page + "?" + urllib.parse.urlencode(params)
 
 
 def _poster_formulaire(url: str, champs: dict, timeout: float = 30) -> dict:
@@ -712,6 +719,11 @@ def _requete_mcp(methode: str, params: dict | None = None,
             detail = exc.read().decode("utf-8", "replace")[:400]
             if exc.code == 401:
                 raise ColabErreur("Connexion Google refusée : reconnecte-toi dans Réglages → Colab.") from None
+            if exc.code == 403 and ("serviceusage" in detail.lower()
+                                    or "permission to use project" in detail.lower()):
+                raise ProjetRefuse(
+                    f"Le compte Google connecté n'a pas le droit d'utiliser le projet "
+                    f"{projet_id()}.") from None
             if exc.code == 403:
                 raise ColabErreur(
                     "Google refuse l'accès (403). Vérifie l'ID de projet Google Cloud et que "
@@ -1006,6 +1018,35 @@ def demarrer(progression=None, session_attendue=None) -> None:
         _verrou_demarrage.release()
 
 
+def _verifier_projet(dire, verifier_annulation) -> None:
+    """Premier appel Colab. Attend les droits d'un projet neuf, sinon en change."""
+    for remplacement in (False, True):
+        for essai in range(6):
+            verifier_annulation()
+            try:
+                appel_outil("get_subscription")
+                return
+            except ProjetRefuse:
+                if essai == 5:
+                    break
+                dire("Google active les droits du projet, patiente un instant…")
+                time.sleep(15)
+        ancien = projet_id()
+        if remplacement or not scopes_etendus():
+            raise ProjetRefuse(
+                f"Projet {ancien} refusé pour ce compte Google. Vérifie que tu es connecté "
+                "avec le bon compte, ou colle un autre ID dans les réglages avancés.")
+        # Projet cree avec un autre compte : on l'oublie et on en prend un a ce compte.
+        dire(f"Le projet {ancien} n'appartient pas à ce compte : préparation d'un autre…")
+        definir_projet("")
+        _modifier(modele_lance=None, session=None)
+        configurer_automatiquement(progression=dire)
+        if projet_id() == ancien:
+            definir_projet("")
+            definir_projet(creer_projet_colab(dire))
+            activer_api_colab(projet_id(), dire)
+
+
 def _demarrer(progression, session_attendue) -> None:
     def dire(texte):
         if progression is not None:
@@ -1025,7 +1066,7 @@ def _demarrer(progression, session_attendue) -> None:
     cle = modele_choisi()
     modele = MODELES[cle]
     dire("Vérification de l'abonnement Colab…")
-    appel_outil("get_subscription")
+    _verifier_projet(dire, verifier_annulation)
     verifier_annulation()
     dire("Vérification du runtime T4…")
     if etat_runtime() is None:

@@ -2137,6 +2137,7 @@ class DialogueColab(_DialogueCarte):
                 self._occupe = False
                 self._erreur = not ok
                 self.barre.hide()
+                self.champ_projet.setText(colab_sigma.projet_id())
                 self._journal(message, not ok)
                 if not ok and "\n" in message:
                     self.btn_journal.setChecked(True)

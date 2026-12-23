@@ -1426,6 +1426,36 @@ class TestColab(unittest.TestCase):
             self.assertTrue(colab_sigma.session_prete())
             self.assertIn("create_runtime", outils)
 
+    def test_projet_refuse_est_remplace(self):
+        import io
+        import urllib.error
+        import colab_sigma
+        refus = urllib.error.HTTPError(
+            colab_sigma.MCP_URL, 403, "Forbidden", {}, io.BytesIO(
+                b'{"result":{"content":[{"text":"Caller does not have required permission to use '
+                b'project x. Grant the caller the roles/serviceusage.serviceUsageConsumer role"}]}}'))
+        with mock.patch.object(colab_sigma.urllib.request, "urlopen", side_effect=refus):
+            with self.assertRaises(colab_sigma.ProjetRefuse):
+                colab_sigma._requete_mcp("tools/call", authentifie=False)
+
+        def outil(nom, arguments=None, timeout=60):
+            if colab_sigma.projet_id() == "ancien":
+                raise colab_sigma.ProjetRefuse("refus")
+            return {}
+
+        def configurer(progression=None):
+            colab_sigma.definir_projet("neuf")
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.object(colab_sigma, "appel_outil", side_effect=outil), \
+                mock.patch.object(colab_sigma, "configurer_automatiquement",
+                                  side_effect=configurer), \
+                mock.patch.object(colab_sigma.time, "sleep"):
+            colab_sigma.definir_projet("ancien")
+            colab_sigma._verifier_projet(lambda _t: None, lambda: None)
+            self.assertEqual(colab_sigma.projet_id(), "neuf")
+
     def test_historique_borne_et_progression(self):
         import colab_sigma
         messages = [{"role": "system", "content": "s"}]
