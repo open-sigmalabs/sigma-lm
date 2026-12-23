@@ -112,6 +112,38 @@ def modele_servi(delai: float = 2.0) -> str:
         return ""
 
 
+def supporte_expert_streaming(exe=None) -> bool:
+    """Vrai si llama-server.exe connait --expert-streaming (version Swap-MoE)."""
+    chemin = Path(exe) if exe is not None else chemin_exe()
+    if not chemin.is_file():
+        return False
+    options = {}
+    if sys.platform == "win32":
+        options["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        resultat = subprocess.run(
+            [str(chemin), "--help"], cwd=str(chemin.parent),
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, timeout=10, **options)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return b"--expert-streaming" in (resultat.stdout or b"")
+
+
+def arguments_demarrage(exe, modele) -> list[str]:
+    """Arguments de llama-server : modele local et Swap-MoE si l'exe le permet."""
+    arguments = [
+        str(exe), "-m", str(modele),
+        "--host", HOTE, "--port", str(PORT),
+        "-c", str(CONTEXTE), "-ngl", "99",
+        "--reasoning-budget", "0",
+        "--alias", modele.stem,
+    ]
+    if supporte_expert_streaming(exe):
+        arguments += ["--expert-streaming", "--expert-prefetch"]
+    return arguments
+
+
 def demarrer(delai: float = DELAI_DEMARRAGE) -> bool:
     """Demarre llama-server.exe si besoin ; True si le serveur repond a la fin."""
     global _processus
@@ -123,13 +155,7 @@ def demarrer(delai: float = DELAI_DEMARRAGE) -> bool:
         return False
     with _verrou:
         if _processus is None or _processus.poll() is not None:
-            arguments = [
-                str(exe), "-m", str(modele),
-                "--host", HOTE, "--port", str(PORT),
-                "-c", str(CONTEXTE), "-ngl", "99",
-                "--reasoning-budget", "0",
-                "--alias", modele.stem,
-            ]
+            arguments = arguments_demarrage(exe, modele)
             options = {}
             if sys.platform == "win32":
                 options["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)

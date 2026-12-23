@@ -63,6 +63,15 @@ MODELES = (
         url="https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
         sha256="f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a",
     ),
+    Modele(
+        cle="ling-3.0-tiny",
+        nom="Ling-3.0-tiny Q4_K_M",
+        fichier="Ling-3.0-tiny-Q4_K_M.gguf",
+        taille="environ 4,8 Go",
+        url="https://huggingface.co/inclusionAI/Ling-3.0-tiny-GGUF/resolve/main/Ling-3.0-tiny-Q4_K_M.gguf",
+        sha256="246d67d45f5b0c7447ca0ce0bdb8b46b8a47b593c5068635dc16422c051d7be9",
+        note="experts, Swap-MoE",
+    ),
 )
 
 

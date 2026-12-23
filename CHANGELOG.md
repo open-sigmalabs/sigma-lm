@@ -7,6 +7,7 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 
 ## Unreleased
 
+- Local models: `serveur_local.py` now starts `llama-server.exe` with Swap-MoE expert streaming (`--expert-streaming --expert-prefetch`) when the installed binary supports these options (checked with `--help`). Routed expert weights stay on disk and are paged on demand, so large MoE models such as Ling-3.0-tiny use much less RAM while other applications run; older binaries still start as before. `Ling-3.0-tiny Q4_K_M` (about 4.8 GB, SHA-256 checked) is added to the model catalogue, the installer (`-Model ling-3.0-tiny` or `-Model 5`) and the README.
 - Answers now show the engine that produced them at the bottom: **Nvidia**, **Local**, or **Colab**. Exact local tools show **Local**.
 - Colab answers now stream progressively: the llama-server request runs in a background process in Colab, and Sigma reads new text every 0.35 s.
 - Colab: llama-server now uses port 8642 because port 8080 is already taken on Colab machines.

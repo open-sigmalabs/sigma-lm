@@ -2833,7 +2833,7 @@ class TestAccueilGuide(unittest.TestCase):
                 self.assertEqual(dlg.pages.count(), 1)
                 self.assertIn("Modèle", dlg.label_etape.text())
                 self.assertTrue(hasattr(dlg, "btn_telecharger"))
-                self.assertEqual(len(dlg._choix_modeles), 4)
+                self.assertEqual(len(dlg._choix_modeles), len(modeles_locaux.MODELES))
                 choisie = dlg.modele_selectionne()
                 self.assertIsNotNone(choisie)
                 if modeles_locaux.est_present(choisie):
@@ -5169,6 +5169,34 @@ class TestServeurLocal(unittest.TestCase):
              mock.patch.object(serveur_local, "pret", return_value=False):
             self.assertFalse(serveur_local.demarrer(delai=0.1))
 
+    def test_supporte_expert_streaming(self):
+        import serveur_local
+        exe = Path("llama-server.exe")
+        resultat = mock.MagicMock(stdout=b"--expert-streaming  skip prefetching")
+        with mock.patch.object(serveur_local.Path, "is_file", return_value=True), \
+             mock.patch("subprocess.run", return_value=resultat) as run:
+            self.assertTrue(serveur_local.supporte_expert_streaming(exe))
+            self.assertEqual(run.call_args.kwargs.get("stdout"), subprocess.PIPE)
+        resultat.stdout = b"--help ancien sans streaming"
+        with mock.patch.object(serveur_local.Path, "is_file", return_value=True), \
+             mock.patch("subprocess.run", return_value=resultat):
+            self.assertFalse(serveur_local.supporte_expert_streaming(exe))
+        with mock.patch.object(serveur_local.Path, "is_file", return_value=False):
+            self.assertFalse(serveur_local.supporte_expert_streaming(exe))
+
+    def test_arguments_demarrage_ajoute_expert_streaming(self):
+        import serveur_local
+        exe = Path("llama-server.exe")
+        modele = Path("Ling-3.0-tiny-Q4_K_M.gguf")
+        with mock.patch.object(serveur_local, "supporte_expert_streaming", return_value=False):
+            args = serveur_local.arguments_demarrage(exe, modele)
+            self.assertNotIn("--expert-streaming", args)
+        with mock.patch.object(serveur_local, "supporte_expert_streaming", return_value=True):
+            args = serveur_local.arguments_demarrage(exe, modele)
+            self.assertIn("--expert-streaming", args)
+            self.assertIn("--expert-prefetch", args)
+            self.assertEqual(args[args.index("--alias") + 1], "Ling-3.0-tiny-Q4_K_M")
+
 
 class TestModelesLocaux(unittest.TestCase):
     """Catalogue GGUF et telechargement verifie (etape Modele de l'accueil)."""
@@ -5176,10 +5204,12 @@ class TestModelesLocaux(unittest.TestCase):
     def test_catalogue_quatre_modeles(self):
         import modeles_locaux
         self.assertEqual([m.cle for m in modeles_locaux.MODELES],
-                         ["gemma-3-1b-it", "qwen3-1.7b", "gemma-3-4b-it", "qwen3-4b"])
+                         ["gemma-3-1b-it", "qwen3-1.7b", "gemma-3-4b-it", "qwen3-4b", "ling-3.0-tiny"])
         self.assertIn("recommandé", modeles_locaux.MODELES[0].note)
         self.assertEqual(modeles_locaux.par_cle("qwen3-1.7b").fichier,
                          "Qwen3-1.7B-Q4_K_M.gguf")
+        self.assertEqual(modeles_locaux.par_cle("ling-3.0-tiny").fichier,
+                         "Ling-3.0-tiny-Q4_K_M.gguf")
         self.assertIsNone(modeles_locaux.par_cle("zzz"))
 
     def test_telecharger_verifie_et_note_le_choix(self):

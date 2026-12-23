@@ -159,6 +159,7 @@ The installer does not download a local model. At first launch, Sigma asks which
 | 2 | `Qwen3-1.7B` Q4_K_M | about 1.1 GB | Better answers, still light |
 | 3 | `gemma-3-4b-it` Q4_K_M | about 2.5 GB | Stronger, needs more RAM |
 | 4 | `Qwen3-4B` Q4_K_M | about 2.5 GB | Stronger, needs more RAM |
+| 5 | `Ling-3.0-tiny` Q4_K_M | about 4.8 GB | MoE experts; with a Swap-MoE `llama-server.exe` (expert streaming) it uses much less RAM |
 
 The choice is saved in `modeles\choisi.txt`. To download a model during installation without the prompt, pass `-Model 2` or `-Model qwen3-1.7b`.
 

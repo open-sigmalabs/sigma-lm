@@ -19,8 +19,8 @@
     Branch downloaded in remote mode. Default: main.
 
 .PARAMETER Model
-    Optional local model to download during installation: a number from 1 to 4, a short
-    name (gemma-3-1b-it, qwen3-1.7b, gemma-3-4b-it, qwen3-4b) or a file name. By default
+    Optional local model to download during installation: a number from 1 to 5, a short
+    name (gemma-3-1b-it, qwen3-1.7b, gemma-3-4b-it, qwen3-4b, ling-3.0-tiny) or a file name. By default
     no model is downloaded: Sigma asks which model you want at first launch.
 
 .PARAMETER SkipModel
@@ -105,6 +105,15 @@ $Models        = @(
         Url    = 'https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf'
         Sha256 = 'f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a'
         Note   = ''
+    },
+    @{
+        Key    = 'ling-3.0-tiny'
+        Name   = 'Ling-3.0-tiny Q4_K_M'
+        File   = 'Ling-3.0-tiny-Q4_K_M.gguf'
+        Size   = 'about 4.8 GB'
+        Url    = 'https://huggingface.co/inclusionAI/Ling-3.0-tiny-GGUF/resolve/main/Ling-3.0-tiny-Q4_K_M.gguf'
+        Sha256 = '246d67d45f5b0c7447ca0ce0bdb8b46b8a47b593c5068635dc16422c051d7be9'
+        Note   = 'experts, Swap-MoE'
     }
 )
 
