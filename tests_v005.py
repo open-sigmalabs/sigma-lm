@@ -1380,6 +1380,9 @@ class TestColab(unittest.TestCase):
         self.assertIn("llama-b13627-bin-ubuntu-cuda-12.8-x64.tar.gz", script)
         self.assertIn("gemma-4-26B-A4B-it-UD-IQ3_XXS.gguf", script)
         self.assertIn("--host 127.0.0.1 --port 8080", script)
+        self.assertIn("seq 1 600", script)
+        self.assertIn("kill -0", script)
+        self.assertIn("llama.log", script)
         self.assertNotIn("cloudflared", script)
         self.assertNotIn("trycloudflare", script)
 

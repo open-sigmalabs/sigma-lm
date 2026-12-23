@@ -807,8 +807,8 @@ def _script_demarrage(cle_modele: str, jeton: str = "", drive_id: str = "",
     if drive_id and jeton:
         telechargement = (
             'echo "Telechargement du modele depuis Google Drive..." >> "$D/setup.log"\n'
-            f'curl -fL --retry 3 -H "Authorization: Bearer {jeton}" -o model.gguf '
-            f'"https://www.googleapis.com/drive/v3/files/{drive_id}?alt=media"\n'
+            f'curl -fsSL --retry 3 -H "Authorization: Bearer {jeton}" -o model.gguf '
+            f'"https://www.googleapis.com/drive/v3/files/{drive_id}?alt=media" >> "$D/setup.log" 2>&1\n'
         )
     else:
         sauvegarde = ""
@@ -823,7 +823,7 @@ def _script_demarrage(cle_modele: str, jeton: str = "", drive_id: str = "",
             )
         telechargement = (
             f'echo "Telechargement du modele ({modele["fichier"]})..." >> "$D/setup.log"\n'
-            f'curl -fL --retry 5 -C - -o model.gguf "{modele["url"]}"\n'
+            f'curl -fsSL --retry 5 -C - -o model.gguf "{modele["url"]}" >> "$D/setup.log" 2>&1\n'
             + sauvegarde
         )
     return f"""#!/bin/bash
@@ -833,8 +833,8 @@ mkdir -p "$D"
 cd "$D"
 trap 'echo "ERROR: echec du demarrage (ligne $LINENO)" > "$D/status"' ERR
 echo "Installation de llama.cpp..." > "$D/setup.log"
-curl -fL --retry 3 -o llama.tar.gz "{URL_LLAMA}"
-curl -fL --retry 3 -o cudart.tar.gz "{URL_CUDART}"
+curl -fsSL --retry 3 -o llama.tar.gz "{URL_LLAMA}" >> "$D/setup.log" 2>&1
+curl -fsSL --retry 3 -o cudart.tar.gz "{URL_CUDART}" >> "$D/setup.log" 2>&1
 tar -xzf llama.tar.gz
 tar -xzf cudart.tar.gz
 LLAMA="$(find "$D" -type f -name llama-server | head -1)"
@@ -845,15 +845,23 @@ LIB="$(dirname "$(find "$D" -type f -name 'libcudart.so*' | head -1)")"
 export LD_LIBRARY_PATH="$LIB:$(dirname "$LLAMA"):${{LD_LIBRARY_PATH:-}}"
 nohup "$LLAMA" -m model.gguf --host 127.0.0.1 --port 8080 -c 4096 -ngl 99 \\
     --alias {MODELE_SERVI} > "$D/llama.log" 2>&1 &
-for i in $(seq 1 240); do
+PID=$!
+for i in $(seq 1 600); do
   if curl -sf http://127.0.0.1:8080/v1/models >/dev/null; then
     echo READY > "$D/status"
     exit 0
   fi
+  if ! kill -0 "$PID" 2>/dev/null; then
+    echo "ERROR: llama-server s'est arrete" > "$D/status"
+    echo "--- llama.log ---" >> "$D/setup.log"
+    tail -n 30 "$D/llama.log" >> "$D/setup.log" 2>/dev/null || true
+    exit 1
+  fi
   sleep 2
 done
-echo "ERROR: le serveur ne repond pas" > "$D/status"
-echo "ERROR: le serveur ne repond pas"
+echo "ERROR: le serveur ne repond pas apres 20 minutes" > "$D/status"
+echo "--- llama.log ---" >> "$D/setup.log"
+tail -n 30 "$D/llama.log" >> "$D/setup.log" 2>/dev/null || true
 exit 1
 """
 
@@ -964,9 +972,12 @@ def demarrer(progression=None, session_attendue: str = "") -> None:
         if etat.startswith("ERROR"):
             journal = executer(
                 "import pathlib\n"
-                "p = pathlib.Path('/content/sigma/setup.log')\n"
-                "print(p.read_text()[-1200:] if p.exists() else '')\n", timeout=60)
-            detail = str(journal.get("stdout", "") or "").strip()[-400:]
+                "d = pathlib.Path('/content/sigma')\n"
+                "for nom in ('setup.log', 'llama.log'):\n"
+                "    p = d / nom\n"
+                "    print('--- ' + nom + ' ---')\n"
+                "    print(p.read_text(errors='replace')[-1500:] if p.exists() else '(absent)')\n", timeout=60)
+            detail = str(journal.get("stdout", "") or "").strip()[-900:]
             raise ColabErreur(f"Échec du démarrage Colab : {etat}. {detail}".strip())
         minutes = int((time.monotonic() - debut) // 60)
         dire(f"Préparation en cours ({minutes} min) : téléchargement et chargement du modèle…")
