@@ -1768,7 +1768,7 @@ class DialogueColab(_DialogueCarte):
         self._derniere_erreur_oauth = ""
         self.setWindowTitle(f"Sigma {VERSION} — Modèle Colab (gratuit)")
         self.setStyleSheet(_STYLE)
-        self.resize(660, 640)
+        self.resize(700, 760)
         racine = QVBoxLayout(self)
         racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
         racine.setSpacing(8)
@@ -1798,6 +1798,31 @@ class DialogueColab(_DialogueCarte):
         self.btn_projet.clicked.connect(self._enregistrer_projet)
         ligne_projet.addWidget(self.btn_projet)
         racine.addLayout(ligne_projet)
+        aide_400 = QLabel(
+            "Erreur Google 400 « malformed » après le choix du compte ? Essaie d'abord "
+            "une fenêtre de navigation privée. Sinon, utilise ton propre client OAuth "
+            "(gratuit) : <a href=\"https://console.cloud.google.com/apis/credentials\">"
+            "API et services → Identifiants</a> → Créer des identifiants → ID client OAuth → "
+            "Application de bureau. Colle l'identifiant et le secret ci-dessous (ton compte "
+            "devra peut-être accepter l'avertissement « application non vérifiée »).")
+        aide_400.setWordWrap(True)
+        aide_400.setOpenExternalLinks(True)
+        aide_400.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        racine.addWidget(aide_400)
+        client_id_actif, _secret_actif = colab_sigma._client_oauth()
+        ligne_client = QHBoxLayout()
+        self.champ_client_id = QLineEdit(
+            client_id_actif if colab_sigma.client_personnel() else "")
+        self.champ_client_id.setPlaceholderText("Identifiant client OAuth (…apps.googleusercontent.com)")
+        ligne_client.addWidget(self.champ_client_id, 2)
+        self.champ_client_secret = QLineEdit()
+        self.champ_client_secret.setEchoMode(QLineEdit.Password)
+        self.champ_client_secret.setPlaceholderText("Secret client OAuth")
+        ligne_client.addWidget(self.champ_client_secret, 1)
+        self.btn_client = self._bouton("Enregistrer le client", "secondaire")
+        self.btn_client.clicked.connect(self._enregistrer_client)
+        ligne_client.addWidget(self.btn_client)
+        racine.addLayout(ligne_client)
         self.label_compte = QLabel("")
         self.label_compte.setWordWrap(True)
         racine.addWidget(self.label_compte)
@@ -1892,6 +1917,9 @@ class DialogueColab(_DialogueCarte):
         self.btn_arreter.setEnabled(not self._occupe and (pret or connecte))
         self.champ_projet.setEnabled(not self._occupe)
         self.btn_projet.setEnabled(not self._occupe)
+        self.champ_client_id.setEnabled(not self._occupe)
+        self.champ_client_secret.setEnabled(not self._occupe)
+        self.btn_client.setEnabled(not self._occupe)
         self.combo_modele.setEnabled(not self._occupe and not pret)
         self.case_drive.setEnabled(not self._occupe and not pret)
 
@@ -1932,6 +1960,20 @@ class DialogueColab(_DialogueCarte):
     def _enregistrer_projet(self):
         colab_sigma.definir_projet(self.champ_projet.text())
         self._journal("Projet Google Cloud enregistré.")
+        self._rafraichir()
+
+    def _enregistrer_client(self):
+        try:
+            colab_sigma.definir_client_oauth(
+                self.champ_client_id.text(), self.champ_client_secret.text())
+        except Exception as exc:
+            self._journal(str(exc))
+            return
+        self.champ_client_secret.setText("")
+        if colab_sigma.client_personnel():
+            self._journal("Client OAuth personnel enregistré. Reconnecte-toi avec Google.")
+        else:
+            self._journal("Client OAuth personnel effacé : client Google par défaut utilisé.")
         self._rafraichir()
 
     def _choisir_cache_drive(self, actif):

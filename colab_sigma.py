@@ -37,6 +37,8 @@ OAUTH_TOKEN = "https://oauth2.googleapis.com/token"
 # pour ce type de client sans enregistrement.
 CLIENT_ID = "764086051850-6qr4p6gpi6hn506pt8ejuq83di341hur.apps.googleusercontent.com"
 CLIENT_SECRET = "***REMOVED***"
+CLIENT_ID_DEFAUT = CLIENT_ID
+CLIENT_SECRET_DEFAUT = CLIENT_SECRET
 SCOPES = (
     "openid",
     "https://www.googleapis.com/auth/userinfo.email",
@@ -142,6 +144,43 @@ def definir_modele(cle: str) -> None:
     if cle not in MODELES:
         raise ColabErreur("Modèle Colab inconnu.")
     _modifier(modele=cle)
+
+
+def _client_oauth() -> tuple[str, str]:
+    """Client OAuth actif : celui de l'utilisateur s'il est defini, sinon le client public."""
+    donnees = _lire()
+    identifiant = str(donnees.get("client_id", "") or "").strip()
+    secret_chiffre = str(donnees.get("client_secret", "") or "")
+    if identifiant and secret_chiffre:
+        try:
+            secret = securite.reveler(secret_chiffre)
+        except Exception:
+            secret = ""
+        if secret:
+            return identifiant, secret
+    return CLIENT_ID, CLIENT_SECRET
+
+
+def client_personnel() -> bool:
+    return _client_oauth()[0] != CLIENT_ID_DEFAUT
+
+
+def definir_client_oauth(client_id: str, client_secret: str) -> None:
+    """Enregistre un client OAuth "application de bureau" personnel (ou l'efface)."""
+    identifiant = (client_id or "").strip()
+    secret = (client_secret or "").strip()
+    if not identifiant and not secret:
+        _modifier(client_id=None, client_secret=None, refresh_token=None, session=None, pret=False)
+        _jeton["valeur"], _jeton["expire"] = "", 0.0
+        return
+    if not identifiant or not secret:
+        raise ColabErreur("Renseigne l'identifiant client ET le secret client.")
+    if "apps.googleusercontent.com" not in identifiant:
+        raise ColabErreur("L'identifiant client Google se termine par .apps.googleusercontent.com.")
+    protege = securite.proteger(secret)
+    _modifier(client_id=identifiant, client_secret=protege,
+              refresh_token=None, session=None, pret=False)
+    _jeton["valeur"], _jeton["expire"] = "", 0.0
 
 
 def cache_drive_actif() -> bool:
@@ -307,8 +346,9 @@ def url_connexion() -> str:
     with _etat_oauth["verrou"]:
         state = str(_etat_oauth["state"])
         challenge = defi_pkce(str(_etat_oauth["verifier"]))
+    client_id, _secret = _client_oauth()
     params = {
-        "client_id": CLIENT_ID,
+        "client_id": client_id,
         "redirect_uri": redirect,
         "response_type": "code",
         "scope": " ".join(SCOPES),
@@ -349,9 +389,10 @@ def terminer_connexion(code: str) -> None:
         redirect = _demarrer_serveur_oauth()
         with _etat_oauth["verrou"]:
             verifier = str(_etat_oauth.get("verifier") or "")
+    client_id, client_secret = _client_oauth()
     champs = {
-        "client_id": CLIENT_ID,
-        "client_secret": CLIENT_SECRET,
+        "client_id": client_id,
+        "client_secret": client_secret,
         "code": code,
         "grant_type": "authorization_code",
         "redirect_uri": redirect,
@@ -379,9 +420,10 @@ def _rafraichir() -> str:
     jeton = _jeton_enregistre()
     if not jeton:
         raise ColabErreur("Connexion Google requise (Réglages → Colab).")
+    client_id, client_secret = _client_oauth()
     reponse = _poster_formulaire(OAUTH_TOKEN, {
-        "client_id": CLIENT_ID,
-        "client_secret": CLIENT_SECRET,
+        "client_id": client_id,
+        "client_secret": client_secret,
         "refresh_token": jeton,
         "grant_type": "refresh_token",
     })

@@ -1252,6 +1252,43 @@ class TestColab(unittest.TestCase):
             self.assertFalse(colab_sigma.connecte())
             self.assertEqual(colab_sigma.projet_id(), "sigma-colab-1")
 
+    def test_client_oauth_personnel(self):
+        import urllib.parse
+        import colab_sigma
+        self.addCleanup(colab_sigma.arreter_attente_oauth)
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.object(colab_sigma.securite, "proteger", lambda s: "enc:" + s), \
+                mock.patch.object(colab_sigma.securite, "reveler", lambda s: s[4:]):
+            self.assertFalse(colab_sigma.client_personnel())
+            with self.assertRaises(colab_sigma.ColabErreur):
+                colab_sigma.definir_client_oauth("abc", "")
+            with self.assertRaises(colab_sigma.ColabErreur):
+                colab_sigma.definir_client_oauth("abc", "secret")
+            colab_sigma.definir_client_oauth("123-perso.apps.googleusercontent.com", "secret-perso")
+            self.assertTrue(colab_sigma.client_personnel())
+            url = colab_sigma.url_connexion()
+            params = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+            self.assertEqual(params["client_id"][0], "123-perso.apps.googleusercontent.com")
+            vus = []
+            def faux(url_token, champs, timeout=30):
+                vus.append(champs)
+                return {"refresh_token": "jeton-perso", "access_token": "a", "expires_in": 3600}
+            with mock.patch.object(colab_sigma, "_poster_formulaire", side_effect=faux):
+                colab_sigma.terminer_connexion("code-perso")
+                colab_sigma.deconnecter()
+                colab_sigma._modifier(refresh_token="enc:jeton-perso")
+                colab_sigma._jeton["valeur"] = ""
+                colab_sigma._jeton["expire"] = 0.0
+                colab_sigma._rafraichir()
+            self.assertEqual(vus[0]["client_id"], "123-perso.apps.googleusercontent.com")
+            self.assertEqual(vus[0]["client_secret"], "secret-perso")
+            self.assertEqual(vus[1]["client_id"], "123-perso.apps.googleusercontent.com")
+            self.assertEqual(vus[1]["client_secret"], "secret-perso")
+            colab_sigma.definir_client_oauth("", "")
+            self.assertFalse(colab_sigma.client_personnel())
+            self.assertNotIn("secret-perso", colab_sigma.chemin_etat().read_text(encoding="utf-8"))
+
     def test_choisir_spec_t4_gratuit(self):
         import colab_sigma
         specs = [
