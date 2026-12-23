@@ -16,6 +16,7 @@ import base64
 import hashlib
 import http.server
 import json
+import os
 import secrets
 import threading
 import time
@@ -51,6 +52,9 @@ SCOPES = (
     SCOPE_DRIVE,
 )
 REDIRECTION_DISTANTE = "https://sdk.cloud.google.com/applicationdefaultauthcode.html"
+# Port fixe pour un client OAuth personnel : l'adresse a autoriser ne change jamais.
+PORT_OAUTH = 8765
+REDIRECTION_LOCALE = f"http://127.0.0.1:{PORT_OAUTH}"
 DRIVE_SCOPES = (SCOPE_DRIVE,)
 RESSOURCE_PROJETS = "https://cloudresourcemanager.googleapis.com/v1/projects"
 RESSOURCE_SERVICES = "https://serviceusage.googleapis.com/v1"
@@ -295,15 +299,25 @@ class _RetourOAuth(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class _ServeurOAuth(http.server.HTTPServer):
+    # Sous Windows, la reutilisation d'adresse laisserait deux programmes sur le meme port.
+    allow_reuse_address = os.name != "nt"
+    daemon_threads = True
+
+
 def _demarrer_serveur_oauth() -> str:
     """Ouvre le serveur local d'attente et rend l'URI de redirection."""
     with _etat_oauth["verrou"]:
         serveur = _etat_oauth.get("serveur")
         if serveur is None:
-            serveur = http.server.HTTPServer(("127.0.0.1", 0), _RetourOAuth)
-            serveur.daemon_threads = True
+            try:
+                serveur = _ServeurOAuth(("127.0.0.1", PORT_OAUTH), _RetourOAuth)
+            except OSError:
+                raise ColabErreur(
+                    f"Le port {PORT_OAUTH} est déjà utilisé : ferme l'autre fenêtre de Sigma "
+                    "(ou le programme qui l'occupe), puis réessaie.") from None
             _etat_oauth["serveur"] = serveur
-            _etat_oauth["redirect"] = f"http://127.0.0.1:{serveur.server_port}"
+            _etat_oauth["redirect"] = REDIRECTION_LOCALE
             fil = threading.Thread(
                 target=serveur.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True)
             fil.start()

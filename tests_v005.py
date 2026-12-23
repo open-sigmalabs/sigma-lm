@@ -1218,6 +1218,15 @@ class TestColab(unittest.TestCase):
             self.assertEqual(colab_sigma.defi_pkce(vus[0]["code_verifier"]),
                              params["code_challenge"][0])
 
+    def test_port_fixe_du_client_personnel(self):
+        import colab_sigma
+        self.addCleanup(colab_sigma.arreter_attente_oauth)
+        with mock.patch.object(colab_sigma, "client_personnel", return_value=True):
+            for _ in range(2):
+                colab_sigma.url_connexion()
+                self.assertEqual(colab_sigma._etat_oauth["redirect"], "http://127.0.0.1:8765")
+                colab_sigma.arreter_attente_oauth()
+
     def test_etat_et_jeton_protege(self):
         import colab_sigma
         with tempfile.TemporaryDirectory() as tmp, \

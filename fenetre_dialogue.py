@@ -1959,6 +1959,18 @@ class DialogueColab(_DialogueCarte):
         self.btn_client.clicked.connect(self._enregistrer_client)
         ligne.addWidget(self.btn_client)
         avance.addLayout(ligne)
+        adresse = self._aide(
+            "Client de type « Application Web » : ajoute exactement cette adresse dans "
+            "« URI de redirection autorisés ».")
+        avance.addWidget(adresse)
+        self.champ_redirection = QLineEdit(colab_sigma.REDIRECTION_LOCALE)
+        self.champ_redirection.setReadOnly(True)
+        avance.addWidget(self.champ_redirection)
+        self.btn_client_defaut = self._bouton(
+            "Revenir au client Google par défaut (rien à configurer)", "secondaire")
+        self.btn_client_defaut.setAutoDefault(False)
+        self.btn_client_defaut.clicked.connect(self._client_par_defaut)
+        avance.addWidget(self.btn_client_defaut)
         page.addWidget(self.zone_avancee)
         self.zone_avancee.hide()
         self.btn_avance.toggled.connect(self.zone_avancee.setVisible)
@@ -2069,6 +2081,8 @@ class DialogueColab(_DialogueCarte):
         for w in (self.champ_projet, self.btn_projet, self.champ_client_id,
                   self.champ_client_secret, self.btn_client):
             w.setEnabled(libre)
+        self.btn_client_defaut.setVisible(colab_sigma.client_personnel())
+        self.btn_client_defaut.setEnabled(libre)
         self.combo_modele.setEnabled(libre and not pret)
         self.case_drive.setEnabled(libre and not pret)
         if not self.label_statut.text() or (pret and libre):
@@ -2148,6 +2162,13 @@ class DialogueColab(_DialogueCarte):
             self._journal("Client OAuth personnel effacé : client Google par défaut utilisé.")
         self._rafraichir()
 
+    def _client_par_defaut(self):
+        colab_sigma.arreter_attente_oauth()
+        self._attente_code = False
+        self.champ_client_id.clear()
+        self.champ_client_secret.clear()
+        self._enregistrer_client()
+
     def _choisir_cache_drive(self, actif):
         colab_sigma.definir_cache_drive(bool(actif))
 
@@ -2156,7 +2177,15 @@ class DialogueColab(_DialogueCarte):
         self._attente_code = True
         self._erreur = False
         self._derniere_erreur_oauth = ""
-        url = colab_sigma.url_connexion()
+        try:
+            url = colab_sigma.url_connexion()
+        except colab_sigma.ColabErreur as exc:
+            self._attente_code = False
+            self._auto_pending = False
+            self._erreur = True
+            self._journal(str(exc), True)
+            self._rafraichir()
+            return
         self.label_lien.setText(
             f"<a style=\"color:{c('#1f4fb4')}\" href=\"{html.escape(url)}\">" + langue.t("Rouvrir la page Google") + "</a>")
         try:

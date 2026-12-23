@@ -1120,6 +1120,8 @@ _EN.update({
 
 # Fenetre Colab
 _EN.update({
+    "Revenir au client Google par défaut (rien à configurer)": "Back to the default Google client (nothing to set up)",
+    "Client de type « Application Web » : ajoute exactement cette adresse dans « URI de redirection autorisés ».": "\"Web application\" client: add exactly this address to \"Authorized redirect URIs\".",
     'Gemma 4 26B tourne sur un GPU T4 gratuit de Google : rien à télécharger sur ce PC. Il faut Internet. Google limite la durée et le quota des sessions gratuites.': 'Gemma 4 26B runs on a free Google T4 GPU: nothing to download on this PC. Internet is required. Google limits the length and quota of free sessions.',
     'Compte Google': 'Google account',
     'Se connecter avec Google': 'Sign in with Google',
