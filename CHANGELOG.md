@@ -7,7 +7,7 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 
 ## Unreleased
 
-- System prompts (local and online, French and English) no longer tell the model that its name is Sigma, remove the rule about the model name, and state that the assistant has no name. The assistant keeps the language, length and Markdown rules.
+- System prompts (local and online, French and English) now give each model its own name and editor (Sigma Nano 3 for Ling-3.0-tiny local, Sigma Flex 4 for Gemma 4 26B on Colab, Sigma Lite 3.5 for Nemotron Lite, Sigma Super 3.5 for Nemotron Super, Sigma Ultra 3 for Nemotron Ultra 550B, and Sigma for any other model). The assistant presents itself as a large language model trained by open-sigmalabs, and keeps the language, length and Markdown rules.
 - Local models: `serveur_local.py` now starts `llama-server.exe` with Swap-MoE expert streaming (`--expert-streaming --expert-prefetch`) when the installed binary supports these options (checked with `--help`). Routed expert weights stay on disk and are paged on demand, so large MoE models such as Ling-3.0-tiny use much less RAM while other applications run; older binaries still start as before. `Ling-3.0-tiny Q4_K_M` (about 4.8 GB, SHA-256 checked) is added to the model catalogue, the installer (`-Model ling-3.0-tiny` or `-Model 5`) and the README.
 - Answers now show the engine that produced them at the bottom: **Nvidia**, **Local**, or **Colab**. Exact local tools show **Local**.
 - Colab answers now stream progressively: the llama-server request runs in a background process in Colab, and Sigma reads new text every 0.35 s.

@@ -16,6 +16,7 @@ import urllib.request
 from pathlib import Path
 from typing import Iterator
 
+import config
 import routeur_gemini
 
 BASE = "https://integrate.api.nvidia.com/v1"
@@ -242,8 +243,10 @@ def demander_nim(
     reglages = dict(_REGLAGES.get(categorie, _REGLAGES["generaliste"]))
     if temperature is not None:
         reglages["temperature"] = temperature
+    modele_effectif = modele or modele_pour(categorie)
+    messages = config.avec_identite(messages, modele_effectif)
     payload = {
-        "model": modele or modele_pour(categorie),
+        "model": modele_effectif,
         "messages": [
             {"role": m.get("role", "user"), "content": m.get("content", "")}
             for m in messages

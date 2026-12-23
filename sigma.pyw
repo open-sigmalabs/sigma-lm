@@ -98,6 +98,7 @@ from config import (
     NIVEAU_DEFAUT,
     NIVEAUX,
     SYSTEM,
+    avec_identite,
     systeme as systeme_config,
     URL,
     VERSION,
@@ -212,8 +213,11 @@ def _maj_mode_hors_ligne(actif: bool) -> None:
 def demander(messages, stop, modele, temperature=0.4):
     """Genere la reponse morceau par morceau (Colab si pret, sinon SSE local)."""
     if not MODE_HORS_LIGNE and colab_sigma.actif():
+        messages = avec_identite(messages, colab_sigma.MODELE_SERVI)
         yield from colab_sigma.demander(messages, stop, temperature)
         return
+    effectif = serveur_local.modele_servi(0.5) or modele
+    messages = avec_identite(messages, effectif)
     body = json.dumps({
         "model": modele,
         "messages": normaliser_messages(messages),

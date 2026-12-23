@@ -3,7 +3,7 @@ import sys
 import urllib.request
 
 import serveur_local
-from config import MODEL, URL, systeme as systeme_config
+from config import MODEL, URL, avec_identite, systeme as systeme_config
 
 SYSTEM = (
     "Tu reponds toujours en francais, meme si le message est en anglais. "
@@ -12,12 +12,14 @@ SYSTEM = (
 
 
 def ask(question):
+    messages = [
+        {"role": "system", "content": systeme_config()},
+        {"role": "user", "content": question},
+    ]
+    messages = avec_identite(messages, serveur_local.modele_servi(0.5) or MODEL)
     body = json.dumps({
         "model": MODEL,
-        "messages": [
-            {"role": "system", "content": systeme_config()},
-            {"role": "user", "content": question},
-        ],
+        "messages": messages,
         "max_tokens": 500,
         "temperature": 0.3,
         "stream": False,

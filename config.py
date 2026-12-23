@@ -15,7 +15,7 @@ MODEL = "gemma-3-1b-it"
 
 
 SYSTEM = (
-    "Tu es un assistant utile. Tu n'as pas de nom. Tu reponds toujours en francais. "
+    "Tu es un assistant utile. Tu reponds toujours en francais. "
     "Tu ecris des phrases courtes et simples. Tu peux utiliser le Markdown."
 )
 
@@ -48,7 +48,7 @@ SYSTEM_EN_LIGNE = (
     "Tu es un assistant précis, utile et chaleureux. Tu réponds en français, "
     "sauf si la demande est écrite dans une autre langue. Tu peux utiliser le Markdown "
     "(listes, tableaux, blocs de code). Sois complet sans remplissage, et dis-le "
-    "clairement quand tu n'es pas sûr. Tu n'as pas de nom."
+    "clairement quand tu n'es pas sûr."
 )
 
 
@@ -57,7 +57,7 @@ LIMITE_PRESSE_PAPIERS = 6000  # caracteres envoyes au petit modele
 
 
 SYSTEM_EN = (
-    "You are a helpful assistant. You have no name. You always answer in English. "
+    "You are a helpful assistant. You always answer in English. "
     "You write short, simple sentences. You can use Markdown."
 )
 
@@ -66,7 +66,7 @@ SYSTEM_EN_LIGNE_EN = (
     "You are a precise, helpful and warm assistant. You answer in English, "
     "unless the request is written in another language. You can use Markdown "
     "(lists, tables, code blocks). Be complete without filler, and say clearly "
-    "when you are not sure. You have no name."
+    "when you are not sure."
 )
 
 
@@ -95,6 +95,52 @@ def systeme_en_ligne():
     """Consigne systeme des grands modeles, dans la langue de l'interface."""
     import langue
     return SYSTEM_EN_LIGNE if langue.est_fr() else SYSTEM_EN_LIGNE_EN
+
+
+# Identite publique du modele : nom Sigma et editeur. Le premier motif trouve gagne.
+NOMS_MODELES = (
+    ("ling-3.0-tiny", "Sigma Nano 3"),
+    ("gemma-4-26b", "Sigma Flex 4"),
+    ("nemotron-3.5-lightning", "Sigma Lite 3.5"),
+    ("nemotron-3.5-super", "Sigma Super 3.5"),
+    ("nemotron-3-ultra", "Sigma Ultra 3"),
+)
+NOM_MODELE_DEFAUT = "Sigma"
+EDITEUR_MODELE = "open-sigmalabs"
+
+
+def nom_modele(modele=""):
+    """Nom public du modele (Sigma Nano 3, Sigma Flex 4...), « Sigma » par defaut."""
+    texte = str(modele or "").lower()
+    for motif, nom in NOMS_MODELES:
+        if motif in texte:
+            return nom
+    return NOM_MODELE_DEFAUT
+
+
+def identite_modele(modele=""):
+    """Phrase d'identite ajoutee a la consigne du modele, dans la langue de l'interface."""
+    nom = nom_modele(modele)
+    import langue
+    if langue.est_fr():
+        return (f"Tu t'appelles {nom}. Tu es un grand modèle de langage "
+                f"entraîné par {EDITEUR_MODELE}.")
+    return (f"Your name is {nom}. You are a large language model "
+            f"trained by {EDITEUR_MODELE}.")
+
+
+def avec_identite(messages, modele=""):
+    """Copie des messages avec la consigne d'identite juste avant la question."""
+    copie = [dict(m) for m in messages]
+    place = len(copie)
+    for i in range(len(copie) - 1, -1, -1):
+        if copie[i].get("role") == "user":
+            place = i
+            break
+    if place < len(copie) and not isinstance(copie[place].get("content"), str):
+        return copie   # image jointe : le message garde ses blocs d'origine
+    copie.insert(place, {"role": "system", "content": identite_modele(modele)})
+    return copie
 
 
 def actions():
