@@ -13,6 +13,7 @@ session gratuite reste soumise aux limites Google (quota, duree, veille).
 from __future__ import annotations
 
 import base64
+import http.server
 import json
 import threading
 import time
@@ -28,8 +29,10 @@ import securite
 MCP_URL = "https://colaboratory.googleapis.com/mcp"
 OAUTH_AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 OAUTH_TOKEN = "https://oauth2.googleapis.com/token"
-# Flux "copier-coller" officiel de Google Cloud SDK (le meme que google-colab-cli).
-REDIRECT_URI = "https://sdk.cloud.google.com/applicationdefaultauthcode.html"
+# Client "application de bureau" (le meme que google-colab-cli). La page de
+# redirection distante sdk.cloud.google.com est refusee par Google
+# (redirect_uri_mismatch) : on utilise une adresse locale 127.0.0.1, autorisee
+# pour ce type de client sans enregistrement.
 CLIENT_ID = "764086051850-6qr4p6gpi6hn506pt8ejuq83di341hur.apps.googleusercontent.com"
 CLIENT_SECRET = "***REMOVED***"
 SCOPES = (
@@ -173,15 +176,115 @@ def actif() -> bool:
 
 
 # ----------------------------------------------------------------- OAuth Google
+_etat_oauth = {
+    "serveur": None,
+    "thread": None,
+    "redirect": "",
+    "code": "",
+    "erreur": "",
+    "verrou": threading.Lock(),
+}
+
+
+class _RetourOAuth(http.server.BaseHTTPRequestHandler):
+    """Recoit le code d'autorisation sur 127.0.0.1 apres l'accord Google."""
+
+    def do_GET(self):
+        requete = urllib.parse.urlparse(self.path)
+        params = urllib.parse.parse_qs(requete.query)
+        with _etat_oauth["verrou"]:
+            code = str((params.get("code") or [""])[0] or "")
+            erreur = str((params.get("error") or [""])[0] or "")
+            if code:
+                _etat_oauth["code"] = code
+                _etat_oauth["erreur"] = ""
+            elif erreur:
+                _etat_oauth["erreur"] = (
+                    erreur if erreur != "access_denied"
+                    else "Autorisation refusee dans le navigateur.")
+        if code:
+            texte = "Sigma est connecte a Google. Tu peux fermer cet onglet."
+            statut = 200
+        elif erreur:
+            texte = "Connexion Google refusee. Tu peux fermer cet onglet et reessayer dans Sigma."
+            statut = 400
+        else:
+            texte = "En attente de l'accord Google..."
+            statut = 400
+        corps = ("<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\">"
+                 f"<title>Sigma</title><p>{texte}</p></html>").encode("utf-8")
+        self.send_response(statut)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(corps)))
+        self.end_headers()
+        self.wfile.write(corps)
+
+    def log_message(self, *args):
+        pass
+
+
+def _demarrer_serveur_oauth() -> str:
+    """Ouvre le serveur local d'attente et rend l'URI de redirection."""
+    with _etat_oauth["verrou"]:
+        serveur = _etat_oauth.get("serveur")
+        if serveur is None:
+            serveur = http.server.HTTPServer(("127.0.0.1", 0), _RetourOAuth)
+            serveur.daemon_threads = True
+            _etat_oauth["serveur"] = serveur
+            _etat_oauth["redirect"] = f"http://127.0.0.1:{serveur.server_port}"
+            fil = threading.Thread(
+                target=serveur.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True)
+            fil.start()
+            _etat_oauth["thread"] = fil
+        _etat_oauth["code"] = ""
+        _etat_oauth["erreur"] = ""
+        return str(_etat_oauth["redirect"])
+
+
+def arreter_attente_oauth() -> None:
+    with _etat_oauth["verrou"]:
+        serveur = _etat_oauth.get("serveur")
+        _etat_oauth["serveur"] = None
+        _etat_oauth["thread"] = None
+        _etat_oauth["redirect"] = ""
+        _etat_oauth["code"] = ""
+        _etat_oauth["erreur"] = ""
+    if serveur is not None:
+        try:
+            serveur.shutdown()
+        except Exception:
+            pass
+        try:
+            serveur.server_close()
+        except Exception:
+            pass
+
+
+def code_oauth() -> str:
+    with _etat_oauth["verrou"]:
+        return str(_etat_oauth["code"] or "")
+
+
+def erreur_oauth() -> str:
+    with _etat_oauth["verrou"]:
+        return str(_etat_oauth["erreur"] or "")
+
+
+def effacer_code_oauth() -> None:
+    with _etat_oauth["verrou"]:
+        _etat_oauth["code"] = ""
+        _etat_oauth["erreur"] = ""
+
+
 def url_connexion() -> str:
+    redirect = _demarrer_serveur_oauth()
     params = {
         "client_id": CLIENT_ID,
-        "redirect_uri": REDIRECT_URI,
+        "redirect_uri": redirect,
         "response_type": "code",
         "scope": " ".join(SCOPES),
         "access_type": "offline",
         "prompt": "consent",
-        "token_usage": "remote",
         "include_granted_scopes": "true",
     }
     return OAUTH_AUTH + "?" + urllib.parse.urlencode(params)
@@ -208,13 +311,20 @@ def terminer_connexion(code: str) -> None:
     code = (code or "").strip()
     if not code:
         raise ColabErreur("Colle le code affiché par Google.")
-    reponse = _poster_formulaire(OAUTH_TOKEN, {
-        "client_id": CLIENT_ID,
-        "client_secret": CLIENT_SECRET,
-        "code": code,
-        "grant_type": "authorization_code",
-        "redirect_uri": REDIRECT_URI,
-    })
+    with _etat_oauth["verrou"]:
+        redirect = str(_etat_oauth.get("redirect") or "")
+    if not redirect:
+        redirect = _demarrer_serveur_oauth()
+    try:
+        reponse = _poster_formulaire(OAUTH_TOKEN, {
+            "client_id": CLIENT_ID,
+            "client_secret": CLIENT_SECRET,
+            "code": code,
+            "grant_type": "authorization_code",
+            "redirect_uri": redirect,
+        })
+    finally:
+        arreter_attente_oauth()
     jeton = str(reponse.get("refresh_token", "") or "")
     if not jeton:
         raise ColabErreur("Google n'a pas renvoyé de jeton. Réessaie la connexion.")

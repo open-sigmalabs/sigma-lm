@@ -1181,14 +1181,42 @@ class TestColab(unittest.TestCase):
     """Modele Colab gratuit : OAuth, etat local, MCP, lancement et reponse."""
 
     def test_url_connexion_google(self):
+        import urllib.parse
+        import urllib.request
         import colab_sigma
+        self.addCleanup(colab_sigma.arreter_attente_oauth)
         url = colab_sigma.url_connexion()
         self.assertIn("accounts.google.com/o/oauth2/v2/auth", url)
         self.assertIn("client_id=764086051850", url)
-        self.assertIn("token_usage=remote", url)
         self.assertIn("access_type=offline", url)
         self.assertIn("colaboratory", url)
-        self.assertIn("applicationdefaultauthcode", url)
+        self.assertNotIn("applicationdefaultauthcode", url)
+        params = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        redirect = params["redirect_uri"][0]
+        self.assertTrue(redirect.startswith("http://127.0.0.1:"), redirect)
+        with urllib.request.urlopen(redirect + "/?code=code-local&state=abc", timeout=10) as rep:
+            self.assertEqual(rep.status, 200)
+        self.assertEqual(colab_sigma.code_oauth(), "code-local")
+        colab_sigma.effacer_code_oauth()
+        self.assertEqual(colab_sigma.code_oauth(), "")
+
+    def test_echange_code_utilise_la_redirection_locale(self):
+        import urllib.parse
+        import colab_sigma
+        self.addCleanup(colab_sigma.arreter_attente_oauth)
+        url = colab_sigma.url_connexion()
+        redirect = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["redirect_uri"][0]
+        vus = []
+        def faux(url_token, champs, timeout=30):
+            vus.append((url_token, champs))
+            return {"refresh_token": "jeton-test"}
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.object(colab_sigma.securite, "proteger", lambda s: "enc:" + s), \
+                mock.patch.object(colab_sigma, "_poster_formulaire", side_effect=faux):
+            colab_sigma.terminer_connexion("code-local")
+        self.assertEqual(vus[0][1]["redirect_uri"], redirect)
+        self.assertEqual(vus[0][1]["code"], "code-local")
 
     def test_etat_et_jeton_protege(self):
         import colab_sigma

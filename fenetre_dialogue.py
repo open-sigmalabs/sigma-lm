@@ -1765,6 +1765,7 @@ class DialogueColab(_DialogueCarte):
         self.fen = fen
         self._occupe = False
         self._auto_pending = False
+        self._derniere_erreur_oauth = ""
         self.setWindowTitle(f"Sigma {VERSION} — Modèle Colab (gratuit)")
         self.setStyleSheet(_STYLE)
         self.resize(660, 640)
@@ -1899,6 +1900,19 @@ class DialogueColab(_DialogueCarte):
         self.label_statut.setText(str(texte))
 
     def _lire_file(self):
+        if not self._occupe and not colab_sigma.connecte():
+            erreur = colab_sigma.erreur_oauth()
+            if erreur and erreur != self._derniere_erreur_oauth:
+                self._derniere_erreur_oauth = erreur
+                colab_sigma.effacer_code_oauth()
+                self._auto_pending = False
+                self._journal("Connexion Google impossible : " + erreur)
+            else:
+                code = colab_sigma.code_oauth()
+                if code:
+                    colab_sigma.effacer_code_oauth()
+                    self.champ_code.setText(code)
+                    self._valider_code()
         while True:
             try:
                 genre, valeur = self._file.get_nowait()
@@ -1935,10 +1949,11 @@ class DialogueColab(_DialogueCarte):
         self.champ_code.setEnabled(True)
         self.btn_code.setEnabled(bool(self.champ_code.text().strip()))
         if auto:
-            self._journal("Autorise Google, puis colle le code : Sigma crée le projet, "
-                          "active l'API Colab et démarre la session tout seul.")
+            self._journal("Autorise Google dans le navigateur : Sigma se connecte tout seul, "
+                          "crée le projet, active l'API Colab et démarre la session.")
         else:
-            self._journal("Autorise Sigma dans Chrome, puis colle le code affiché par Google.")
+            self._journal("Autorise Sigma dans le navigateur : la connexion se termine toute seule. "
+                          "Tu peux aussi coller le code affiché par Google si besoin.")
 
     def _valider_code(self):
         if self._occupe:
