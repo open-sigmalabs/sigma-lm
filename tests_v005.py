@@ -1572,6 +1572,34 @@ class TestColab(unittest.TestCase):
             with self.assertRaises(colab_sigma.ColabErreur):
                 list(colab_sigma.demander([{"role": "user", "content": "x"}]))
 
+    def test_demander_colab_flux_par_morceaux(self):
+        import colab_sigma
+        appels = []
+
+        def faux(code, timeout=200):
+            appels.append(code)
+            if len(appels) == 1:
+                return {"stdout": "SIGMA_DEMARRE"}
+            if len(appels) == 2:
+                return {"stdout": 'SIGMA_FLUX:{"texte": "Bonjour", "fini": false, "erreur": ""}'}
+            return {"stdout": 'SIGMA_FLUX:{"texte": "Bonjour depuis Colab.", '
+                                   '"fini": true, "erreur": ""}'}
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.object(colab_sigma, "connecte", return_value=True), \
+                mock.patch.object(colab_sigma, "session_prete", return_value=True), \
+                mock.patch.object(colab_sigma, "executer", side_effect=faux), \
+                mock.patch.object(colab_sigma.time, "sleep"):
+            morceaux = list(colab_sigma.demander([
+                {"role": "user", "content": "Bonjour"}], None, 0.4))
+            self.assertEqual("".join(morceaux), "Bonjour depuis Colab.")
+            self.assertEqual(len(morceaux), 2)
+            self.assertEqual(len(appels), 3)
+            self.assertIn("subprocess.Popen", appels[0])
+            self.assertIn("SIGMA_DEMARRE", appels[0])
+            self.assertIn("SIGMA_FLUX", appels[1])
+
     def test_erreur_modele_lisible(self):
         import colab_sigma
         with self.assertRaises(colab_sigma.ColabErreur):

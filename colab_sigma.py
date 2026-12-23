@@ -1233,8 +1233,100 @@ def _extraire_reponse(sortie: dict) -> str:
     raise ColabErreur("Réponse du modèle Colab illisible.")
 
 
+def _code_lancer_flux(ident: str, charge: dict) -> str:
+    """Code Colab : lance la generation en flux dans un processus separe."""
+    paquet = base64.b64encode(json.dumps(charge, ensure_ascii=False).encode()).decode()
+    travail = (
+        "import base64, json, pathlib, urllib.request\n"
+        f"p = json.loads(base64.b64decode({paquet!r}))\n"
+        "D = pathlib.Path('/content/sigma')\n"
+        f"T = D / 'reponse_{ident}.txt'\n"
+        f"E = D / 'etat_{ident}.json'\n"
+        "erreur = ''\n"
+        "try:\n"
+        "    req = urllib.request.Request(\n"
+        f"        'http://127.0.0.1:{PORT_LLAMA}/v1/chat/completions',\n"
+        "        data=json.dumps(p).encode(), headers={'Content-Type': 'application/json'})\n"
+        "    with urllib.request.urlopen(req, timeout=280) as r:\n"
+        "        with open(T, 'a', encoding='utf-8') as f:\n"
+        "            for brut in r:\n"
+        "                ligne = brut.decode('utf-8', 'replace').strip()\n"
+        "                if not ligne.startswith('data:'):\n"
+        "                    continue\n"
+        "                data = ligne[5:].strip()\n"
+        "                if data == '[DONE]':\n"
+        "                    break\n"
+        "                d = json.loads(data)\n"
+        "                for c in d.get('choices', []):\n"
+        "                    delta = c.get('delta', {}).get('content') or ''\n"
+        "                    if delta:\n"
+        "                        f.write(delta); f.flush()\n"
+        "except Exception as e:\n"
+        "    erreur = str(e)\n"
+        "E.write_text(json.dumps({'fini': True, 'erreur': erreur}, ensure_ascii=False), "
+        "encoding='utf-8')\n"
+    )
+    return (
+        "import pathlib, subprocess, sys\n"
+        "D = pathlib.Path('/content/sigma'); D.mkdir(parents=True, exist_ok=True)\n"
+        f"T = D / 'reponse_{ident}.txt'; E = D / 'etat_{ident}.json'\n"
+        "T.write_text('', encoding='utf-8')\n"
+        "E.write_text('{\"fini\": false, \"erreur\": \"\"}', encoding='utf-8')\n"
+        f"W = D / 'worker_{ident}.py'\n"
+        f"W.write_text({travail!r}, encoding='utf-8')\n"
+        "subprocess.Popen([sys.executable, str(W)], stdout=subprocess.DEVNULL, "
+        "stderr=subprocess.DEVNULL, start_new_session=True)\n"
+        "print('SIGMA_DEMARRE')\n"
+    )
+
+
+def _code_lecture_flux(ident: str) -> str:
+    """Code Colab : lit le texte deja produit et l'etat de la generation."""
+    return (
+        "import json, pathlib\n"
+        "D = pathlib.Path('/content/sigma')\n"
+        f"T = D / 'reponse_{ident}.txt'; E = D / 'etat_{ident}.json'\n"
+        "contenu = T.read_text(encoding='utf-8') if T.exists() else ''\n"
+        "try:\n"
+        "    etat = json.loads(E.read_text(encoding='utf-8'))\n"
+        "except Exception:\n"
+        "    etat = {'fini': False, 'erreur': ''}\n"
+        "print('SIGMA_FLUX:' + json.dumps({'texte': contenu, "
+        "'fini': bool(etat.get('fini')), 'erreur': etat.get('erreur', '')}, "
+        "ensure_ascii=False))\n"
+    )
+
+
+def _extraire_flux(sortie: dict) -> dict:
+    """Lit la ligne SIGMA_FLUX ecrite par le code Colab."""
+    texte = str(sortie.get("stdout", "") or "")
+    for ligne in texte.splitlines():
+        if ligne.startswith("SIGMA_FLUX:"):
+            try:
+                flux = json.loads(ligne[len("SIGMA_FLUX:"):])
+            except ValueError:
+                break
+            if isinstance(flux, dict):
+                return flux
+    raise ColabErreur("Réponse du modèle Colab illisible.")
+
+
+def _executer_colab(code: str, timeout: float) -> dict:
+    """Execute sur Colab et transforme une session perdue en erreur lisible."""
+    try:
+        return executer(code, timeout=timeout)
+    except ColabErreur as exc:
+        texte = str(exc).lower()
+        if any(x in texte for x in ("not found", "not_found", "introuvable", "n'existe",
+                                    "arrêt", "404", "terminated")):
+            _vider_session()
+            raise ColabErreur(
+                "La session Colab s'est arrêtée. Relance-la dans Réglages → Colab.") from None
+        raise
+
+
 def demander(messages, stop=None, temperature: float = 0.4):
-    """Genere la reponse du modele Colab (sans tunnel : passe par MCP Colab)."""
+    """Genere la reponse du modele Colab en flux (sans tunnel : via MCP Colab)."""
     if not session_prete():
         raise ColabErreur(
             "Session Colab non démarrée. Ouvre Réglages → Colab et clique sur "
@@ -1245,46 +1337,59 @@ def demander(messages, stop=None, temperature: float = 0.4):
         "messages": _ajuster_contexte(_normaliser_messages(messages), contexte),
         "max_tokens": JETONS_MAX,
         "temperature": float(temperature),
-        "stream": False,
+        "stream": True,
     }
-    code = (
-        "import base64, json, urllib.request\n"
-        f"p = json.loads(base64.b64decode({base64.b64encode(json.dumps(charge, ensure_ascii=False).encode()).decode()!r}))\n"
-        "try:\n"
-        f"    req = urllib.request.Request('http://127.0.0.1:{PORT_LLAMA}/v1/chat/completions',\n"
-        "        data=json.dumps(p).encode(), headers={'Content-Type': 'application/json'})\n"
-        "    with urllib.request.urlopen(req, timeout=280) as r:\n"
-        "        d = json.load(r)\n"
-        "    print('SIGMA_REPONSE:' + json.dumps({'content': d['choices'][0]['message']['content']}, ensure_ascii=False))\n"
-        "except Exception as e:\n"
-        "    print('SIGMA_ERREUR:' + json.dumps({'erreur': str(e)}, ensure_ascii=False))\n"
-    )
-    try:
-        sortie = executer(code, timeout=320)
-    except ColabErreur as exc:
-        texte = str(exc).lower()
-        if any(x in texte for x in ("not found", "not_found", "introuvable", "n'existe",
-                                    "arrêt", "404", "terminated")):
-            _vider_session()
-            raise ColabErreur(
-                "La session Colab s'est arrêtée. Relance-la dans Réglages → Colab.") from None
-        raise
+    ident = uuid.uuid4().hex[:12]
+    premier = _executer_colab(_code_lancer_flux(ident, charge), timeout=90)
     if stop is not None and stop.is_set():
         return
-    try:
-        contenu = _extraire_reponse(sortie)
-    except ColabErreur as exc:
-        if "connection refused" in str(exc).lower():
-            _vider_session()
-            raise ColabErreur(
-                "Le modèle s'est arrêté sur Colab. Relance la session.") from None
-        raise
-    if not contenu:
-        raise ColabErreur("Le modèle Colab a renvoyé une réponse vide. Reformule ta demande.")
-    for morceau in _decouper(contenu):
+    texte_premier = str(premier.get("stdout", "") or "")
+    if "SIGMA_REPONSE:" in texte_premier or "SIGMA_ERREUR:" in texte_premier:
+        # Ancien format (ou reponse simulee) : une seule sortie complete.
+        try:
+            contenu = _extraire_reponse(premier)
+        except ColabErreur as exc:
+            if "connection refused" in str(exc).lower():
+                _vider_session()
+                raise ColabErreur(
+                    "Le modèle s'est arrêté sur Colab. Relance la session.") from None
+            raise
+        if not contenu:
+            raise ColabErreur("Le modèle Colab a renvoyé une réponse vide. Reformule ta demande.")
+        for morceau in _decouper(contenu):
+            if stop is not None and stop.is_set():
+                return
+            yield morceau
+        return
+    if "SIGMA_DEMARRE" not in texte_premier:
+        raise ColabErreur("Le modèle Colab n'a pas démarré.")
+
+    debut = time.monotonic()
+    envoye = 0
+    while True:
         if stop is not None and stop.is_set():
             return
-        yield morceau
+        if time.monotonic() - debut > 320:
+            raise ColabErreur("Le modèle Colab met trop de temps à répondre.")
+        sortie = _executer_colab(_code_lecture_flux(ident), timeout=60)
+        flux = _extraire_flux(sortie)
+        texte = str(flux.get("texte") or "")
+        if len(texte) > envoye:
+            morceau = texte[envoye:]
+            envoye = len(texte)
+            yield morceau
+        erreur = str(flux.get("erreur") or "")
+        if erreur:
+            if "connection refused" in erreur.lower():
+                _vider_session()
+                raise ColabErreur(
+                    "Le modèle s'est arrêté sur Colab. Relance la session.")
+            raise ColabErreur(f"Le modèle Colab n'a pas répondu : {erreur}")
+        if flux.get("fini"):
+            break
+        time.sleep(0.35)
+    if envoye == 0:
+        raise ColabErreur("Le modèle Colab a renvoyé une réponse vide. Reformule ta demande.")
 
 
 def _decouper(texte: str, taille: int = 180) -> list[str]:

@@ -8,6 +8,7 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 ## Unreleased
 
 - Answers now show the engine that produced them at the bottom: **Nvidia**, **Local**, or **Colab**. Exact local tools show **Local**.
+- Colab answers now stream progressively: the llama-server request runs in a background process in Colab, and Sigma reads new text every 0.35 s.
 - Colab: llama-server now uses port 8642 because port 8080 is already taken on Colab machines.
 - Colab: sign-in now follows Google's official `google-colab-cli` flow (code to paste, all permissions at once). Fixed: Drive cache requested `appDataFolder` without the matching permission and blocked every automatic start; retrying after a failure reused the same session ID; automatic setup created a new Cloud project on each click; an interrupted model download could not be resumed safely. Drive cache is now optional and off by default. Added download progress, cancel, bounded chat history, disabled model reasoning, and a redesigned Colab window.
 
