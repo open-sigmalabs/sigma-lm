@@ -1301,6 +1301,32 @@ class TestColab(unittest.TestCase):
             self.assertFalse(colab_sigma.client_personnel())
             self.assertNotIn("secret-perso", colab_sigma.chemin_etat().read_text(encoding="utf-8"))
 
+    def test_fenetre_colab_recoit_le_code_meme_si_deja_connecte(self):
+        from PySide6.QtWidgets import QApplication
+        from tests_assistant import charger_sigma_module, _Isole
+        import fenetre_dialogue as fd
+        app = QApplication.instance() or QApplication([])
+        m = charger_sigma_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(m, tmp)
+            try:
+                dlg = fd.DialogueColab(fen)
+                dlg._attente_code = True
+                dlg.champ_code.setEnabled(True)
+                vu = []
+                dlg._valider_code = lambda: vu.append(dlg.champ_code.text())
+                with mock.patch.object(m.colab_sigma, "connecte", return_value=True), \
+                        mock.patch.object(m.colab_sigma, "erreur_oauth", return_value=""), \
+                        mock.patch.object(m.colab_sigma, "code_oauth", return_value="4/code-local"), \
+                        mock.patch.object(m.colab_sigma, "effacer_code_oauth") as effacer:
+                    dlg._lire_file()
+                self.assertEqual(vu, ["4/code-local"])
+                self.assertFalse(dlg._attente_code)
+                effacer.assert_called()
+                dlg.close()
+            finally:
+                fen.close()
+
     def test_choisir_spec_t4_gratuit(self):
         import colab_sigma
         specs = [

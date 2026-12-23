@@ -1765,6 +1765,7 @@ class DialogueColab(_DialogueCarte):
         self.fen = fen
         self._occupe = False
         self._auto_pending = False
+        self._attente_code = False
         self._derniere_erreur_oauth = ""
         self.setWindowTitle(f"Sigma {VERSION} — Modèle Colab (gratuit)")
         self.setStyleSheet(_STYLE)
@@ -1899,7 +1900,8 @@ class DialogueColab(_DialogueCarte):
         racine.addLayout(ligne)
         self.champ_code.textChanged.connect(lambda _t: None)
         self.champ_code.textChanged.connect(lambda _t: self.btn_code.setEnabled(
-            not colab_sigma.connecte() and not self._occupe and bool(self.champ_code.text().strip())))
+            (not colab_sigma.connecte() or self._attente_code)
+            and not self._occupe and bool(self.champ_code.text().strip())))
         self._file = queue.Queue()
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._lire_file)
@@ -1909,10 +1911,11 @@ class DialogueColab(_DialogueCarte):
     def _rafraichir(self):
         self.label_compte.setText(colab_sigma.statut_texte())
         connecte = colab_sigma.connecte()
+        saisie_code = (not connecte) or self._attente_code
         self.btn_google.setEnabled(not self._occupe)
         self.btn_oublier.setEnabled(connecte and not self._occupe)
-        self.champ_code.setEnabled(not connecte)
-        self.btn_code.setEnabled(not connecte and not self._occupe and bool(self.champ_code.text().strip()))
+        self.champ_code.setEnabled(saisie_code)
+        self.btn_code.setEnabled(saisie_code and not self._occupe and bool(self.champ_code.text().strip()))
         pret = colab_sigma.session_prete()
         self.btn_auto.setEnabled(not self._occupe and not pret)
         self.btn_demarrer.setEnabled(not self._occupe and connecte and not pret)
@@ -1930,16 +1933,19 @@ class DialogueColab(_DialogueCarte):
         self.label_statut.setText(str(texte))
 
     def _lire_file(self):
-        if not self._occupe and not colab_sigma.connecte():
+        if not self._occupe:
             erreur = colab_sigma.erreur_oauth()
             if erreur and erreur != self._derniere_erreur_oauth:
                 self._derniere_erreur_oauth = erreur
+                self._attente_code = False
                 colab_sigma.effacer_code_oauth()
                 self._auto_pending = False
                 self._journal("Connexion Google impossible : " + erreur)
+                self._rafraichir()
             else:
                 code = colab_sigma.code_oauth()
                 if code:
+                    self._attente_code = False
                     colab_sigma.effacer_code_oauth()
                     self.champ_code.setText(code)
                     self._valider_code()
@@ -1984,6 +1990,8 @@ class DialogueColab(_DialogueCarte):
 
     def _connexion_google(self, auto=False):
         self._auto_pending = bool(auto)
+        self._attente_code = True
+        self._derniere_erreur_oauth = ""
         url = colab_sigma.url_connexion(etendu=bool(auto))
         self.label_lien.setText(url)
         try:
@@ -2050,6 +2058,8 @@ class DialogueColab(_DialogueCarte):
         threading.Thread(target=travail, daemon=True).start()
 
     def _oublier_compte(self):
+        colab_sigma.arreter_attente_oauth()
+        self._attente_code = False
         colab_sigma.deconnecter()
         self.label_lien.setText("")
         self.champ_code.setText("")
