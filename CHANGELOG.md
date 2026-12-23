@@ -29,7 +29,7 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 
 ### Fixed
 
-- Colab Google sign-in (`colab_sigma.py`): the OAuth flow now uses a local loopback redirect (`http://127.0.0.1:<port>`) instead of the remote `sdk.cloud.google.com/applicationdefaultauthcode.html` page, which Google rejects with `400 redirect_uri_mismatch`. The code is captured automatically in the background (copy-paste remains possible), then the local server closes.
+- Colab Google sign-in (`colab_sigma.py`): the OAuth flow now uses a local loopback redirect (`http://127.0.0.1:<port>`) instead of the remote `sdk.cloud.google.com/applicationdefaultauthcode.html` page, which Google rejects with `400 redirect_uri_mismatch`. It also removes `include_granted_scopes=true` (Google returns a malformed 400 on the consent page after account selection) and adds PKCE (S256) with a random `state` checked on the local callback. The code is captured automatically in the background (copy-paste remains possible), then the local server closes.
 
 - Sensitive-data filter: double spaces (for example a narrow space followed by a normal space) are collapsed before detection, so card numbers split this way stay local.
 - Local PII model: spans made of a single repeated character (such as a long run of “x”) are ignored, removing false positives that forced tests and messages to stay local.

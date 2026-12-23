@@ -13,8 +13,10 @@ session gratuite reste soumise aux limites Google (quota, duree, veille).
 from __future__ import annotations
 
 import base64
+import hashlib
 import http.server
 import json
+import secrets
 import threading
 import time
 import urllib.error
@@ -180,10 +182,20 @@ _etat_oauth = {
     "serveur": None,
     "thread": None,
     "redirect": "",
+    "state": "",
+    "verifier": "",
     "code": "",
     "erreur": "",
     "verrou": threading.Lock(),
 }
+
+
+def _base64url(octets: bytes) -> str:
+    return base64.urlsafe_b64encode(octets).rstrip(b"=").decode("ascii")
+
+
+def defi_pkce(verifier: str) -> str:
+    return _base64url(hashlib.sha256(verifier.encode("ascii")).digest())
 
 
 class _RetourOAuth(http.server.BaseHTTPRequestHandler):
@@ -193,16 +205,26 @@ class _RetourOAuth(http.server.BaseHTTPRequestHandler):
         requete = urllib.parse.urlparse(self.path)
         params = urllib.parse.parse_qs(requete.query)
         with _etat_oauth["verrou"]:
-            code = str((params.get("code") or [""])[0] or "")
-            erreur = str((params.get("error") or [""])[0] or "")
-            if code:
-                _etat_oauth["code"] = code
-                _etat_oauth["erreur"] = ""
-            elif erreur:
-                _etat_oauth["erreur"] = (
-                    erreur if erreur != "access_denied"
-                    else "Autorisation refusee dans le navigateur.")
-        if code:
+            attendu = str(_etat_oauth.get("state") or "")
+            recu = str((params.get("state") or [""])[0] or "")
+            code = ""
+            erreur = ""
+            if attendu and recu == attendu:
+                code = str((params.get("code") or [""])[0] or "")
+                erreur = str((params.get("error") or [""])[0] or "")
+                if code:
+                    _etat_oauth["code"] = code
+                    _etat_oauth["erreur"] = ""
+                elif erreur:
+                    _etat_oauth["erreur"] = (
+                        erreur if erreur != "access_denied"
+                        else "Autorisation refusee dans le navigateur.")
+            elif recu:
+                code = "__state_invalide__"
+        if code == "__state_invalide__":
+            texte = "Lien de connexion invalide. Reessaie depuis Sigma."
+            statut = 400
+        elif code:
             texte = "Sigma est connecte a Google. Tu peux fermer cet onglet."
             statut = 200
         elif erreur:
@@ -238,6 +260,8 @@ def _demarrer_serveur_oauth() -> str:
             _etat_oauth["thread"] = fil
         _etat_oauth["code"] = ""
         _etat_oauth["erreur"] = ""
+        _etat_oauth["state"] = secrets.token_urlsafe(24)
+        _etat_oauth["verifier"] = _base64url(secrets.token_bytes(48))
         return str(_etat_oauth["redirect"])
 
 
@@ -247,6 +271,8 @@ def arreter_attente_oauth() -> None:
         _etat_oauth["serveur"] = None
         _etat_oauth["thread"] = None
         _etat_oauth["redirect"] = ""
+        _etat_oauth["state"] = ""
+        _etat_oauth["verifier"] = ""
         _etat_oauth["code"] = ""
         _etat_oauth["erreur"] = ""
     if serveur is not None:
@@ -278,6 +304,9 @@ def effacer_code_oauth() -> None:
 
 def url_connexion() -> str:
     redirect = _demarrer_serveur_oauth()
+    with _etat_oauth["verrou"]:
+        state = str(_etat_oauth["state"])
+        challenge = defi_pkce(str(_etat_oauth["verifier"]))
     params = {
         "client_id": CLIENT_ID,
         "redirect_uri": redirect,
@@ -285,7 +314,9 @@ def url_connexion() -> str:
         "scope": " ".join(SCOPES),
         "access_type": "offline",
         "prompt": "consent",
-        "include_granted_scopes": "true",
+        "state": state,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
     }
     return OAUTH_AUTH + "?" + urllib.parse.urlencode(params)
 
@@ -313,16 +344,22 @@ def terminer_connexion(code: str) -> None:
         raise ColabErreur("Colle le code affiché par Google.")
     with _etat_oauth["verrou"]:
         redirect = str(_etat_oauth.get("redirect") or "")
+        verifier = str(_etat_oauth.get("verifier") or "")
     if not redirect:
         redirect = _demarrer_serveur_oauth()
+        with _etat_oauth["verrou"]:
+            verifier = str(_etat_oauth.get("verifier") or "")
+    champs = {
+        "client_id": CLIENT_ID,
+        "client_secret": CLIENT_SECRET,
+        "code": code,
+        "grant_type": "authorization_code",
+        "redirect_uri": redirect,
+    }
+    if verifier:
+        champs["code_verifier"] = verifier
     try:
-        reponse = _poster_formulaire(OAUTH_TOKEN, {
-            "client_id": CLIENT_ID,
-            "client_secret": CLIENT_SECRET,
-            "code": code,
-            "grant_type": "authorization_code",
-            "redirect_uri": redirect,
-        })
+        reponse = _poster_formulaire(OAUTH_TOKEN, champs)
     finally:
         arreter_attente_oauth()
     jeton = str(reponse.get("refresh_token", "") or "")

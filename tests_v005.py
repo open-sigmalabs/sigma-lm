@@ -1181,6 +1181,7 @@ class TestColab(unittest.TestCase):
     """Modele Colab gratuit : OAuth, etat local, MCP, lancement et reponse."""
 
     def test_url_connexion_google(self):
+        import urllib.error
         import urllib.parse
         import urllib.request
         import colab_sigma
@@ -1191,10 +1192,19 @@ class TestColab(unittest.TestCase):
         self.assertIn("access_type=offline", url)
         self.assertIn("colaboratory", url)
         self.assertNotIn("applicationdefaultauthcode", url)
+        self.assertNotIn("include_granted_scopes", url)
+        self.assertNotIn("token_usage", url)
         params = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
         redirect = params["redirect_uri"][0]
+        state = params["state"][0]
         self.assertTrue(redirect.startswith("http://127.0.0.1:"), redirect)
-        with urllib.request.urlopen(redirect + "/?code=code-local&state=abc", timeout=10) as rep:
+        self.assertEqual(params["code_challenge_method"][0], "S256")
+        self.assertTrue(params["code_challenge"][0])
+        with self.assertRaises(urllib.error.HTTPError) as mauvais:
+            urllib.request.urlopen(redirect + "/?code=vole&state=faux", timeout=10)
+        self.assertEqual(mauvais.exception.code, 400)
+        self.assertEqual(colab_sigma.code_oauth(), "")
+        with urllib.request.urlopen(redirect + "/?code=code-local&state=" + state, timeout=10) as rep:
             self.assertEqual(rep.status, 200)
         self.assertEqual(colab_sigma.code_oauth(), "code-local")
         colab_sigma.effacer_code_oauth()
@@ -1205,7 +1215,9 @@ class TestColab(unittest.TestCase):
         import colab_sigma
         self.addCleanup(colab_sigma.arreter_attente_oauth)
         url = colab_sigma.url_connexion()
-        redirect = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["redirect_uri"][0]
+        params = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        redirect = params["redirect_uri"][0]
+        challenge = params["code_challenge"][0]
         vus = []
         def faux(url_token, champs, timeout=30):
             vus.append((url_token, champs))
@@ -1217,6 +1229,7 @@ class TestColab(unittest.TestCase):
             colab_sigma.terminer_connexion("code-local")
         self.assertEqual(vus[0][1]["redirect_uri"], redirect)
         self.assertEqual(vus[0][1]["code"], "code-local")
+        self.assertEqual(colab_sigma.defi_pkce(vus[0][1]["code_verifier"]), challenge)
 
     def test_etat_et_jeton_protege(self):
         import colab_sigma
