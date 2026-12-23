@@ -5,6 +5,7 @@ import sys
 import transitions
 from PySide6.QtCore import (
     QAbstractNativeEventFilter,
+    QEvent,
     QPointF,
     QRectF,
     QVariantAnimation,
@@ -30,11 +31,9 @@ from PySide6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
 )
-from pathlib import (
-    Path,
-)
 
 from chemins import DOSSIER_RESSOURCES
+from design import RAYON_L, RAYON_M
 from theme import (
     SOMBRE,
     c,
@@ -92,8 +91,8 @@ H_BARRE = 72
 ECART = 10
 
 
-RAYON = 24             # arrondi des cartes
-RAYON_PUCE = 20        # puces en pilule
+RAYON = RAYON_L        # arrondi des cartes
+RAYON_PUCE = 18        # puces en pilule
 TRAIT = 1.8            # epaisseur unique des icones de la barre
 
 # palette Google (versions foncees sur fond clair, pour rester lisibles)
@@ -122,8 +121,8 @@ def degrade_google(r, phase=0.0, alpha=255):
     decalage = (phase * 60) % (2 * r.width())
     g = QLinearGradient(r.left() + decalage, r.top(), r.left() + decalage + r.width(), r.bottom())
     g.setSpread(QLinearGradient.ReflectSpread)
-    for position, teinte in ((0.0, "#4285f4"), (0.45, "#4285f4"), (0.62, "#34a853"),
-                             (0.8, "#fbbc05"), (1.0, "#ea4335")):
+    for position, teinte in ((0.0, "#3a6fd8"), (0.45, "#4285f4"), (0.75, "#7aa7ff"),
+                             (1.0, "#8b7cf6")):
         couleur = QColor(teinte)
         couleur.setAlpha(alpha)
         g.setColorAt(position, couleur)
@@ -134,7 +133,7 @@ def halo(p, r, rayon, phase, force):
     """Lueur multicolore autour d'une carte, a peindre avant son fond."""
     p.save()
     p.setBrush(Qt.NoBrush)
-    for largeur, alpha in ((22, 10), (16, 16), (11, 24), (7, 40), (3, 110)):
+    for largeur, alpha in ((12, 10), (7, 22), (3, 80)):
         a = int(alpha * force * (1.0 if SOMBRE else 0.7))
         p.setPen(QPen(QBrush(degrade_google(r, phase, min(255, a))), largeur))
         p.drawRoundedRect(r, rayon, rayon)
@@ -331,7 +330,7 @@ class MenuChoix(QFrame):
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(QPen(contour(), 1))
         p.setBrush(QColor("#1f2022" if SOMBRE else "#ffffff"))
-        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 20, 20)
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), RAYON_M, RAYON_M)
 
 
 def arrondir(menu):
@@ -547,6 +546,7 @@ class Saisie(QPlainTextEdit):
     def __init__(self, parent, envoyer, rappeler, aide=None):
         super().__init__(parent)
         self.envoyer, self.rappeler, self.aide = envoyer, rappeler, aide
+        self.palette_commandes = None   # branchee par la fenetre principale
         self.setPlaceholderText("Demande à Sigma")
         self.setFrameShape(QFrame.NoFrame)
         self.setTabChangesFocus(True)
@@ -575,7 +575,16 @@ class Saisie(QPlainTextEdit):
     def lignes(self):
         return max(1, int(self.document().size().height()))
 
+    def event(self, e):
+        # Tab sert au focus : la palette ouverte le prend avant
+        if (e.type() == QEvent.KeyPress and e.key() == Qt.Key_Tab
+                and self.palette_commandes is not None and self.palette_commandes.touche(e)):
+            return True
+        return super().event(e)
+
     def keyPressEvent(self, e):
+        if self.palette_commandes is not None and self.palette_commandes.touche(e):
+            return
         if e.key() in (Qt.Key_Return, Qt.Key_Enter):
             if e.modifiers() & Qt.ShiftModifier:
                 self.insertPlainText("\n")

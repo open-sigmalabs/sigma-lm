@@ -11,12 +11,12 @@ import re
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
-    QAbstractTextDocumentLayout, QBrush, QColor, QDesktopServices, QFont, QFontMetrics, QPixmap, QPainter, QPainterPath, QPalette,
+    QAbstractTextDocumentLayout, QColor, QDesktopServices, QFont, QFontMetrics, QPixmap, QPainter, QPainterPath, QPalette,
     QPen, QPolygonF, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument,
     QTextOption,
 )
 from PySide6.QtWidgets import (
-    QAbstractButton, QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QTextBrowser,
+    QAbstractButton, QApplication, QFrame, QLabel, QPushButton, QScrollArea, QTextBrowser,
     QVBoxLayout, QWidget,
 )
 
@@ -33,7 +33,7 @@ from bloc_carte import BlocCarte
 
 import langue
 import racines
-from theme import SOMBRE, c
+from theme import c
 
 TEXTE = c("#1f1f1f")
 DOUX = c("#686b6e")
@@ -1010,7 +1010,7 @@ class BlocGraphique(QWidget):
         p.setFont(f_pt)
         for pt_s in self.spec.get("points", []):
             px, py = tx(float(pt_s["x"])), ty(float(pt_s["y"]))
-            p.setPen(QPen(QColor(FOND_CARTE := c("#ffffff")), 1.5))
+            p.setPen(QPen(QColor(c("#ffffff")), 1.5))
             p.setBrush(QColor("#e53935"))
             p.drawEllipse(QPointF(px, py), 4.2, 4.2)
             lbl = joli(pt_s.get("label", ""))

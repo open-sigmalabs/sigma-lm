@@ -60,7 +60,9 @@ class TestFinitionsDesign(unittest.TestCase):
         self.assertEqual(interface.POLICE, "Segoe UI")
         self.assertEqual(demarrage.POLICE, "Segoe UI")
         for fichier in ("interface.py", "demarrage.py", "fenetre_dialogue.py",
-                        "fenetre_menu.py", "fenetre_reglages.py", "sigma.pyw"):
+                        "fenetre_menu.py", "fenetre_reglages.py", "sigma.pyw",
+                        "design.py", "palette.py", "dialogue_base.py", "dialogue_accueil.py",
+                        "dialogue_colab.py", "dialogue_statut.py", "barre_disposition.py", "barre_peinture.py", "barre_voix.py", "barre_envoi.py", "barre_reponse.py"):
             self.assertNotIn("Google Sans", (_ICI / fichier).read_text(encoding="utf-8"), fichier)
         self.assertNotIn("GoogleSans", (_ICI / "build_exe.ps1").read_text(encoding="utf-8"))
         self.assertFalse((_ICI / "fonts").exists())

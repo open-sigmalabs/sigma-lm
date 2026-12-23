@@ -84,14 +84,11 @@ def charger(reglages) -> str:
 # ---------------------------------------------------------------- traductions
 _EN = {
     # Fenetre principale / barre
-    "Nouvelle discussion": "New chat",
-    "Nouvelle discussion  (Ctrl+N)": "New chat  (Ctrl+N)",
     "Montrer la barre": "Show the bar",
     "Actions rapides": "Quick actions",
     "Résumer": "Summarize",
     "Corriger": "Fix",
     "Traduire": "Translate",
-    "Joindre une image…": "Attach an image…",
     "Joindre une image": "Attach an image",
     "Joindre une image…": "Attach an image…",
     "Joindre un document…  (Ctrl+O)": "Attach a document…  (Ctrl+O)",
@@ -111,7 +108,6 @@ _EN = {
     "Skill active : **": "Active skill: **",
     "Capturer une zone de l'écran…  (Ctrl+Maj+S)": "Capture a screen area…  (Ctrl+Shift+S)",
     "Capturer une zone de l'écran": "Capture a screen area",
-    "Capture d'écran": "Screenshot",
     "Exporter la conversation…": "Export the conversation…",
     "Exporter la conversation": "Export the conversation",
     "Export terminé": "Export complete",
@@ -129,7 +125,6 @@ _EN = {
     "Actions & Médias": "Actions & Media",
     "Modèle & Contexte": "Model & Context",
     "Web & Outils": "Web & Tools",
-    "Agent borné": "Bounded agent",
     "Standard": "Standard",
     "Coding": "Coding",
     "Apprentissage": "Learning",
@@ -157,7 +152,6 @@ _EN = {
     "Web et outils": "Web and tools",
     "Recherche web": "Web search",
     "Recherche web :": "Web search:",
-    "Automatique": "Automatic",
     "Toujours": "Always",
     "Jamais": "Never",
     "Appeler un outil MCP…  (/mcp)": "Call an MCP tool…  (/mcp)",
@@ -170,23 +164,14 @@ _EN = {
     "Quota NVIDIA": "NVIDIA quota",
     "Configurer la clé API NVIDIA…": "Set up the NVIDIA API key…",
     "Quitter": "Quit",
-    "Masquer l'envoi": "Hide the request",
-    "Voir l'envoi": "View the request",
-    "Voir l'envoi": "View the request",
-    "Cible : ": "Target: ",
     "Conversation": "Conversation",
-    "Demande à Sigma": "Ask Sigma",
-    "Pose ta question, ou appuie sur Entrée pour le faire résumer.":
-        "Ask your question, or press Enter to summarize it.",
     "Décris cette image en détail.": "Describe this image in detail.",
     "Zone capturée : ": "Captured area: ",
     " pixels. Pose ta question, ou appuie sur Entrée pour la faire décrire.":
         " pixels. Ask your question, or press Enter to have it described.",
-    "Résume ce document.": "Summarize this document.",
     "Image prête": "Image ready",
     "Image prête · appuie sur Entrée": "Image ready · press Enter",
     "Image non envoyée": "Image not sent",
-    "Image non envoyée.": "Image not sent.",
     "Image refusée": "Image refused",
     "Image illisible : ": "Unreadable image: ",
     "Image trop lourde (8 Mo maximum).": "Image too large (8 MB maximum).",
@@ -214,7 +199,6 @@ _EN = {
         "Ask your question, or press Enter to summarize it.",
     "Copier": "Copy",
     "Copié": "Copied",
-    "Copier la dernière réponse": "Copy the last answer",
     "Nouvelle discussion": "New chat",
     "Étapes": "Steps",
     "Réduire": "Collapse",
@@ -222,7 +206,6 @@ _EN = {
     "Fermer le menu": "Close the menu",
     "Pause": "Pause",
     "Reprendre": "Resume",
-    "Terminer": "Done",
     "En pause": "Paused",
     "S'adapte à ta question": "Adapts to your question",
     "Avant chaque envoi en ligne": "Before anything goes online",
@@ -239,8 +222,6 @@ _EN = {
     "Envoyer la question": "Send the question",
     "Arrêter (Échap)": "Stop (Escape)",
     "Arrêter, refermer la réponse, puis quitter": "Stop, close the answer, then quit",
-    "Fermer": "Close",
-    "Annuler": "Cancel",
     "OK": "OK",
     "Oui": "Yes",
     "Non": "No",
@@ -248,7 +229,6 @@ _EN = {
     "Confirmation requise": "Confirmation required",
     "Mettre à jour": "Update",
     "Plus tard": "Later",
-    "Appeler l'outil": "Call the tool",
     "Utiliser NVIDIA": "Use NVIDIA",
     "Mode standard": "Standard mode",
     "Utiliser NVIDIA?": "Use NVIDIA?",
@@ -256,9 +236,6 @@ _EN = {
     "Réponse vide.": "Empty answer.",
     "Nouvelle discussion  (Ctrl+N)": "New chat  (Ctrl+N)",
     "Quota atteint": "Quota reached",
-    "Quota atteint.": "Quota reached.",
-    "Réponse locale": "Local answer",
-    "Annulé": "Cancelled",
     "Annulé.": "Cancelled.",
     "Arrêté": "Stopped",
     "Arrêté.": "Stopped.",
@@ -287,7 +264,6 @@ _EN = {
         "This calculation gives a much too large number: I will not run it.",
     "Calculs corrigés": "Calculations fixed",
     "Aucun résultat de calcul.": "No calculation result.",
-    "Aucun résultat.": "No result.",
     "Aucun texte ciblé": "No selected text",
     "Échec du vérificateur de calculs": "The calculation checker failed",
     "Échec outil calcul de base": "Basic calculation tool failed",
@@ -349,7 +325,6 @@ _EN = {
     "Fichier refusé": "File refused",
     "Écriture annulée : rien n'a été modifié.": "Write cancelled: nothing was changed.",
     "Écrire": "Write",
-    "Écrire dans le dossier de coding ?": "Write in the coding folder?",
     "Dossier coding": "Coding folder",
     "Dossier de travail du mode coding": "Coding mode working folder",
     "Aucun dossier choisi": "No folder chosen",
@@ -383,7 +358,6 @@ _EN = {
         "No server in mcp.json. Copy mcp.exemple.json to mcp.json.",
     "Aucun serveur configuré pour l'instant.": "No server configured yet.",
     "Choisis un outil dans la liste.": "Choose a tool in the list.",
-    "Choisis un modèle local.": "Choose a local model.",
     "Choisis un serveur MCP local ou distant et un outil. L'appel ne part qu'après ta confirmation.":
         "Choose a local or remote MCP server and a tool. The call starts only after your confirmation.",
     "Ce serveur ne propose aucun outil autorisé.": "This server offers no allowed tool.",
@@ -394,10 +368,8 @@ _EN = {
         "MCP tools (optional). Servers are declared in `mcp.json` (template `mcp.exemple.json`), locally (stdio) or remotely (HTTPS with host allowlist). No server starts at launch; each call asks for your confirmation.",
     "Serveurs MCP locaux (stdio) ou distants (HTTPS, liste blanche d'hôtes). Aucun serveur n'est lancé au démarrage.\nChaque appel d'outil demande ta confirmation et est noté dans le journal local.":
         "Local (stdio) or remote (HTTPS, host allowlist) MCP servers. No server starts at launch.\nEach tool call asks for your confirmation and is logged locally.",
-    "Ouvrir la fenêtre MCP après l'accueil": "Open the MCP window after setup",
     "Serveur :": "Server:",
     "Outil :": "Tool:",
-    "Outil : ": "Tool: ",
     "Arguments (objet JSON) :": "Arguments (JSON object):",
     "Recharger": "Reload",
     "Actualiser": "Refresh",
@@ -428,7 +400,6 @@ _EN = {
     "Clé enregistrée.": "Key saved.",
     "Clé effacée.": "Key erased.",
     "Confidentialité": "Privacy",
-    "Confidentialité : ": "Privacy: ",
     "En local, rien ne quitte ta machine. En ligne, le filtre de données personnelles reste actif.":
         "Local: nothing leaves your machine. Online: the personal data filter stays active.",
     "Filtre de données personnelles : ": "Personal data filter: ",
@@ -504,7 +475,6 @@ _EN = {
     "Mettre le curseur dans le champ de saisie": "Put the cursor in the input field",
     "Rappeler la dernière question": "Recall the last question",
     "Copier la dernière réponse": "Copy the last answer",
-    "Ouvrir cette aide": "Open this help",
     "Touche ? dans le champ vide pour ouvrir cette liste.":
         "Press ? in the empty field to open this list.",
     "Leçons du mode Apprentissage ; /lecon <texte> en propose une, tu la valides":
@@ -661,7 +631,6 @@ _FRAGMENTS = {
     " n'est pas encore téléchargé (": " is not downloaded yet (",
     " est déjà installé et prêt.": " is already installed and ready.",
     " serveur(s) configuré(s).": " server(s) configured.",
-    " outil(s) disponible(s).": " tool(s) available.",
     " fichier(s) illisible(s) : /skill liste": " unreadable file(s): /skill liste",
     " · Échap pour arrêter": " · Escape to stop",
     " · mode standard": " · standard mode",
@@ -682,7 +651,6 @@ _FRAGMENTS = {
         ": selection → recent clipboard → input → last message",
     "Conversation exportée : **": "Conversation exported: **",
     "Export impossible : ": "Export failed: ",
-    "Erreur : ": "Error: ",
     "Exception : ": "Exception: ",
     "Impossible de lire les outils : ": "Could not read tools: ",
     "Échec du téléchargement : ": "Download failed: ",
@@ -710,7 +678,6 @@ _FRAGMENTS = {
     " — Raccourcis clavier": " — Keyboard shortcuts",
     " — Outil MCP": " — MCP tool",
     "**Service indisponible.**": "**Service unavailable.**",
-    "tous les outils (avec accord)": "all tools (with approval)",
     " est à jour (dépôt surveillé : `": " is up to date (watched repository: `",
     "Quota : **": "Quota: **",
     "**Premier envoi en mode automatique.** Désormais, ce qui n'est ni simple, ni personnel, ni un calcul exact part vers les grands modèles sans te redemander. Tu peux changer cela dans le menu → Modèle en ligne.":
@@ -903,7 +870,6 @@ def traduire_interface(racine):
 
 # Complement : textes d'interface restants (aide, reglages, accueil, MCP).
 _EN.update({
-    "Étapes de l'agent": "Agent steps",
     "Autoriser les leçons (Apprentissage)": "Allow lessons (Learning)",
     "Demander l'accord pour appeler": "Ask for approval to call",
     "Montrer ou cacher la barre (Windows, partout)": "Show or hide the bar (Windows, everywhere)",
@@ -978,8 +944,6 @@ _EN.update({
     "le choix du modèle local": "the local model choice",
     "absent": "missing",
     "abîmé": "damaged",
-    "Copier la réponse": "Copy the answer",
-    "Copier la réponse  (Ctrl+Maj+C)": "Copy the answer  (Ctrl+Shift+C)",
     "Copier  (Ctrl+Maj+C)": "Copy  (Ctrl+Shift+C)",
     "Copier la réponse": "Copy the answer",
     "Copier la réponse  (Ctrl+Maj+C)": "Copy the answer  (Ctrl+Shift+C)",
@@ -1147,3 +1111,47 @@ _EN.update({
     'Modèle Colab (gratuit)': 'Colab model (free)',
     'recommandé pour le T4 gratuit (15 Go de VRAM)': 'recommended for the free T4 (15 GB of VRAM)',
 })
+
+
+# Palette de commandes
+_EN.update({
+    'Forcer une recherche sur le web': 'Force a web search',
+    'Cette question reste sur la machine': 'This question stays on your machine',
+    "Créer une image à partir d'une description": 'Create an image from a description',
+    'Voir ou changer de mode': 'See or change the mode',
+    'Choisir ou lister les skills': 'Choose or list skills',
+    'Proposer une leçon à retenir': 'Propose a lesson to remember',
+    'Gérer les leçons': 'Manage lessons',
+    'Outils MCP connectés': 'Connected MCP tools',
+    'Mode coding : lister les fichiers': 'Coding mode: list files',
+    'Mode coding : lire un fichier': 'Coding mode: read a file',
+    'Mode coding : enregistrer le code': 'Coding mode: save the code',
+    'Commandes': 'Commands',
+    '/ (champ vide)': '/ (empty field)',
+    'Ouvrir la palette de commandes (Tab ou Entrée pour compléter)': 'Open the command palette (Tab or Enter to complete)',
+})
+
+# Rapport de support
+_EN.update({
+    "Exporter le rapport de support…": "Export the support report…",
+    "Contrôle d'installation et journal. Ni questions, ni réponses, ni clés.":
+        "Installation check and log. No questions, answers or keys.",
+    "Rapport enregistré": "Report saved",
+    "Écriture impossible": "Could not write the file",
+})
+
+# Journal des connexions sortantes
+_EN.update({
+    "Voir ce qui est sorti de la machine": "See what left this machine",
+    "Le journal des connexions n'est pas actif.": "The connection log is not active.",
+    "Connexions sortantes": "Outgoing connections",
+    "Aucune connexion externe enregistrée.": "No external connection recorded.",
+    "Destination": "Destination",
+    "Requêtes": "Requests",
+    "Envoyé": "Sent",
+    "Dernières": "Latest",
+    "Journal intact.": "Log intact.",
+    "Attention : le journal a été modifié ou abîmé.": "Warning: the log was changed or damaged.",
+    "Confidentialité": "Privacy",
+})
+_EN.update({"Voir les connexions sorties de la machine": "See the connections that left the machine"})

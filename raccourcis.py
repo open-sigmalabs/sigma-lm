@@ -13,6 +13,8 @@ RACCOURCIS = (
     ("? (champ vide)", "Ouvrir cette aide"),
     ("Ctrl+N", "Nouvelle discussion"),
     ("Ctrl+O", "Importer une image ou un document (png, jpg, txt, md, pdf, docx)"),
+    ("/ (champ vide)", "Ouvrir la palette de commandes (Tab ou Entrée pour compléter)"),
+    ("/reseau", "Voir les connexions sorties de la machine"),
     ("/mode", "Voir ou changer de mode (/mode coding) ; une confirmation est demandée"),
     ("/lecons liste", "Leçons du mode Apprentissage ; /lecon <texte> en propose une, tu la valides"),
     ("/fichiers, /lire, /ecrire", "Mode coding : lister, lire (en donnée non fiable), écrire avec diff"),

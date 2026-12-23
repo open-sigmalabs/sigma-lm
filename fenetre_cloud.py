@@ -268,7 +268,6 @@ class Cloud:
         if not ok:
             self._repli_local(attente, f"{etat.raison_blocage or 'Quota atteint'} · mode standard")
             return
-        categorie = "vision" if vision else "profond"  # 5.8 : tout texte en ligne passe par le 550B
         niveau = self._niveau()["libelle"]
         table = attente.get("table")
         self._note_routage = (

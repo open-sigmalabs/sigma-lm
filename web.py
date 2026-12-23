@@ -16,6 +16,7 @@ import urllib.parse
 import urllib.request
 
 import filtre_sensible
+import audit_reseau
 import reseau
 
 NB_RESULTATS = 4      # au-dela, un modele 1B se perd
@@ -142,6 +143,7 @@ def _bruts(q, nb=NB_RESULTATS):
     """Resultats bruts de DuckDuckGo (liste vide si la bibliotheque echoue)."""
     try:
         reseau.verifier("https://duckduckgo.com")   # ddgs n'utilise pas socket
+        audit_reseau.noter("https://duckduckgo.com", "GET", len(q))   # hors urllib
         from ddgs import DDGS
         return DDGS(timeout=DELAI).text(
             q, region="fr-fr", max_results=nb) or []

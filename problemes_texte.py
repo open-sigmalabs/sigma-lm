@@ -234,7 +234,6 @@ def _geometrie(question: str, q_s: str) -> str | None:
     perimetre = bool(re.search(r"\bp[eé]rim[eè]tre\b", q_s))
     if not (aire or perimetre):
         return None
-    grandeur = "aire" if aire else "périmètre"
 
     trouve = re.search(r"rectangle\D{0,12}(\d+(?:[.,]\d+)?)\s*(cm|m|mm|km)?\s*(?:sur|x|par)\s*(\d+(?:[.,]\d+)?)\s*(cm|m|mm|km)?", question, re.I)
     if trouve:

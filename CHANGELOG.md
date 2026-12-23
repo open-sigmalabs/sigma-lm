@@ -7,6 +7,13 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 
 ## Unreleased
 
+- `/reseau` shows what left the machine: host, time and size of each external request, never the content. The log is hash-chained.
+- Local log with rotation and crash capture. It never contains questions, answers, error messages or keys.
+- Settings → System → Export the support report (installation check and log, user name and keys masked).
+- Model choice moved to a tested pure function; settings dialogs split into modules; `ruff` runs on the whole repository in CI.
+- Command palette: type `/` to list the commands; arrows to move, Tab or Enter to complete, Escape to close.
+- Calmer interface: one blue accent, neutral shadows, focus ring on the input bar; the animated halo only shows while Sigma answers or listens.
+- Main window split into focused modules (see ARCHITECTURE.md); shared shadows and radii in `design.py`.
 - Model selector (bar button and menu → Modèle Sigma): choose **Auto** or a named Sigma model: **Sigma Nano 3** (Local), **Sigma Flex 4** (Colab), **Sigma Lite 3.5** (Nvidia), **Sigma Super 3.5** (Nvidia), or **Sigma Ultra 3** (Nvidia). The selector shows only the engine (Local, Nvidia, Colab), not the official model names. A named model is used for the next questions until you choose another one or Auto.
 - System prompts (local and online, French and English) now give each model its own name and editor (Sigma Nano 3 for Ling-3.0-tiny local, Sigma Flex 4 for Gemma 4 26B on Colab, Sigma Lite 3.5 for Nemotron Lite, Sigma Super 3.5 for Nemotron Super, Sigma Ultra 3 for Nemotron Ultra 550B, and Sigma for any other model). The assistant presents itself as a large language model trained by open-sigmalabs, and keeps the language, length and Markdown rules.
 - Local models: `serveur_local.py` now starts `llama-server.exe` with Swap-MoE expert streaming (`--expert-streaming --expert-prefetch`) when the installed binary supports these options (checked with `--help`). Routed expert weights stay on disk and are paged on demand, so large MoE models such as Ling-3.0-tiny use much less RAM while other applications run; older binaries still start as before. `Ling-3.0-tiny Q4_K_M` (about 4.8 GB, SHA-256 checked) is added to the model catalogue, the installer (`-Model ling-3.0-tiny` or `-Model 5`) and the README.

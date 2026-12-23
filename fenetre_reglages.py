@@ -28,7 +28,6 @@ import messages_erreur
 import routeur_nim
 import sauvegarde_donnees
 import securite
-import serveur_local
 import skills
 from config import (
     MODELES_SIGMA,
@@ -36,7 +35,6 @@ from config import (
     modele_sigma_valide,
 )
 from interface import (
-    DOSSIER,
     DOUX,
     ROUGE,
     arrondir,

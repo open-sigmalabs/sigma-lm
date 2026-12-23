@@ -5,7 +5,6 @@ import math
 import queue
 import threading
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QPointF, QRectF, QSettings, Qt, QTimer, Signal
@@ -28,6 +27,7 @@ import routeur_gemini
 import routeur_nim
 import securite
 import verificateur
+from design import RAYON_L, ombre_portee
 from theme import c
 
 
@@ -42,7 +42,7 @@ VERT = c("#137333")
 ROUGE = c("#b3261e")
 
 MARGE = 18
-RAYON = 24
+RAYON = RAYON_L
 from chemins import DOSSIER_RESSOURCES
 
 DOSSIER = DOSSIER_RESSOURCES
@@ -417,9 +417,7 @@ class EcranDemarrage(QWidget):
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         r = QRectF(self.rect()).adjusted(MARGE, MARGE, -MARGE, -MARGE)
         p.setPen(Qt.NoPen)
-        for i in range(12, 0, -1):
-            p.setBrush(QColor(20, 30, 60, 3))
-            p.drawRoundedRect(r.adjusted(-i, -i + 4, i, i + 4), RAYON + i, RAYON + i)
+        ombre_portee(p, r, RAYON)
         p.setBrush(QColor(FOND))
         p.setPen(QPen(QColor(BORD), 1))
         p.drawRoundedRect(r, RAYON, RAYON)

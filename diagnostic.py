@@ -23,7 +23,10 @@ import reseau
 
 OK, ATTENTION, ECHEC = "OK", "ATTENTION", "ECHEC"
 FICHIERS_CLES = ("sigma.pyw", "config.py", "interface.py", "mise_a_jour.py",
-                 "filtre_sensible.py", "en_ligne.py", "requirements.txt", "LICENSE")
+                 "filtre_sensible.py", "en_ligne.py", "design.py", "palette.py", "journal.py", "audit_reseau.py",
+                 "rapport_support.py", "choix_modele.py", "dialogue_base.py",
+                 "dialogue_accueil.py", "dialogue_colab.py", "dialogue_statut.py", "barre_texte.py",
+                 "barre_disposition.py", "barre_peinture.py", "barre_voix.py", "barre_envoi.py", "barre_reponse.py", "requirements.txt", "LICENSE")
 HOTES_RESEAU = (("api.github.com", "mises à jour"),)
 URL_LOCAL = "http://127.0.0.1:1234/v1/models"
 

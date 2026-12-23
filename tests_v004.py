@@ -553,7 +553,9 @@ class TestDesign(unittest.TestCase):
         import theme
         attendu = theme._NUIT["#3a6fd8"] if theme.SOMBRE else "#3a6fd8"
         self.assertEqual(interface.BLEU.lower(), attendu)
-        for fichier in ("interface.py", "fenetre_dialogue.py", "demarrage.py", "sigma.pyw"):
+        for fichier in ("interface.py", "fenetre_dialogue.py", "demarrage.py", "sigma.pyw",
+                        "design.py", "palette.py", "dialogue_base.py", "dialogue_accueil.py",
+                        "dialogue_colab.py", "dialogue_statut.py", "barre_disposition.py", "barre_peinture.py", "barre_voix.py", "barre_envoi.py", "barre_reponse.py"):
             texte = (_ICI / fichier).read_text(encoding="utf-8").lower()
             for ancien in ("#3186ff", "#1a6fe8", "#0b57d0", "#a8c7fa"):
                 self.assertNotIn(ancien, texte, (fichier, ancien))

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import transitions
-from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
@@ -15,10 +15,10 @@ import modes
 import theme
 from config import VERSION
 from fenetre_dialogue import _STYLE_REGLAGES
-from interface import DOSSIER, G_BLEU, G_JAUNE, G_ROUGE, G_VERT, POLICE
+from interface import DOSSIER, G_BLEU, POLICE
 
 LARGEUR_MENU = 424
-RAYON_FEUILLE = 28
+RAYON_FEUILLE = 20
 
 
 def _palette() -> dict:
@@ -249,8 +249,8 @@ class PanneauMenu(QFrame):
 
         self._rangee(dans, "Joindre une image ou un document…  (Ctrl+O)", "document",
                      "Joindre une image ou un document…", teinte=G_BLEU, raccourci="Ctrl+O")
-        self._rangee(dans, "Créer une image…", "image", teinte=G_JAUNE)
-        self._rangee(dans, "Rechercher sur le web", "globe", teinte=G_VERT)
+        self._rangee(dans, "Créer une image…", "image", teinte=G_BLEU)
+        self._rangee(dans, "Rechercher sur le web", "globe", teinte=G_BLEU)
         self._rangee(dans, "Capturer une zone de l'écran…  (Ctrl+Maj+S)", "capture",
                      "Capturer l'écran…", raccourci="Ctrl+Maj+S")
         self._rangee(dans, "Skill pour la prochaine question", "ampoule")

@@ -133,3 +133,32 @@ def activer_depuis_arguments(argv) -> bool:
         couper()
         return True
     return False
+
+
+def observer(fonction):
+    """Appelle `fonction(url, methode, octets)` avant chaque requete urllib externe.
+
+    Rend une fonction qui retire l'observateur. Rien n'est signale quand le reseau est
+    coupe : rien ne part.
+    """
+    origine = urllib.request.OpenerDirector.open
+    actif = [True]
+
+    def ouvrir(self, fullurl, data=None, *args, **kwargs):
+        if actif[0] and not coupe():
+            requete = hasattr(fullurl, "full_url")
+            url = fullurl.full_url if requete else str(fullurl)
+            corps = data if data is not None else (fullurl.data if requete else None)
+            methode = fullurl.get_method() if requete else ("POST" if corps else "GET")
+            taille = len(corps) if isinstance(corps, (bytes, bytearray)) else 0
+            fonction(url, methode, len(url) + taille)
+        return origine(self, fullurl, data, *args, **kwargs)
+
+    urllib.request.OpenerDirector.open = ouvrir
+
+    def retirer():
+        actif[0] = False
+        if urllib.request.OpenerDirector.open is ouvrir:
+            urllib.request.OpenerDirector.open = origine
+
+    return retirer
