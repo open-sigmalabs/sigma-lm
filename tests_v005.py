@@ -1187,7 +1187,8 @@ class TestColab(unittest.TestCase):
         import colab_sigma
         self.addCleanup(colab_sigma.arreter_attente_oauth)
         with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)):
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-test"}):
             params = urllib.parse.parse_qs(urllib.parse.urlparse(colab_sigma.url_connexion()).query)
             self.assertEqual(params["redirect_uri"][0], colab_sigma.REDIRECTION_DISTANTE)
             self.assertEqual(params["token_usage"][0], "remote")
@@ -1204,6 +1205,7 @@ class TestColab(unittest.TestCase):
         self.addCleanup(colab_sigma.arreter_attente_oauth)
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-test"}), \
                 mock.patch.object(colab_sigma.securite, "proteger", lambda s: "enc:" + s):
             params = urllib.parse.parse_qs(urllib.parse.urlparse(colab_sigma.url_connexion()).query)
             with mock.patch.object(colab_sigma, "_poster_formulaire",
@@ -1223,7 +1225,8 @@ class TestColab(unittest.TestCase):
     def test_port_fixe_du_client_personnel(self):
         import colab_sigma
         self.addCleanup(colab_sigma.arreter_attente_oauth)
-        with mock.patch.object(colab_sigma, "client_personnel", return_value=True):
+        with mock.patch.object(colab_sigma, "client_personnel", return_value=True), \
+                mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-test"}):
             for _ in range(2):
                 colab_sigma.url_connexion()
                 self.assertEqual(colab_sigma._etat_oauth["redirect"], "http://127.0.0.1:8765")
@@ -1233,6 +1236,7 @@ class TestColab(unittest.TestCase):
         import colab_sigma
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-test"}), \
                 mock.patch.object(colab_sigma.securite, "proteger",
                                   lambda s: "enc:" + base64.b64encode(s.encode()).decode()), \
                 mock.patch.object(colab_sigma.securite, "reveler",
@@ -1287,6 +1291,34 @@ class TestColab(unittest.TestCase):
             colab_sigma.definir_client_oauth("", "")
             self.assertFalse(colab_sigma.client_personnel())
             self.assertNotIn("secret-perso", colab_sigma.chemin_etat().read_text(encoding="utf-8"))
+
+    def test_secret_client_defaut_absent_puis_coffre(self):
+        import colab_sigma
+        self.addCleanup(colab_sigma.arreter_attente_oauth)
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)), \
+                mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": ""}), \
+                mock.patch.object(colab_sigma.securite, "proteger",
+                                  lambda s: "enc:" + base64.b64encode(s.encode()).decode()), \
+                mock.patch.object(colab_sigma.securite, "reveler",
+                                  lambda s: base64.b64decode(s[4:]).decode()):
+            # Secret absent : erreur claire, rien n'est ecrit en clair.
+            self.assertFalse(colab_sigma.client_personnel())
+            with self.assertRaises(colab_sigma.ColabErreur) as err:
+                colab_sigma.url_connexion()
+            self.assertIn("SIGMA_COLAB_CLIENT_SECRET", str(err.exception))
+            self.assertNotIn("d-FL95", colab_sigma.chemin_etat().read_text(encoding="utf-8")
+                             if colab_sigma.chemin_etat().exists() else "")
+            colab_sigma.definir_secret_client_defaut("secret-coffre")
+            self.assertEqual(colab_sigma._client_oauth(), (colab_sigma.CLIENT_ID, "secret-coffre"))
+            self.assertNotIn("secret-coffre", colab_sigma.chemin_etat().read_text(encoding="utf-8"))
+            colab_sigma.definir_secret_client_defaut("")
+            with self.assertRaises(colab_sigma.ColabErreur):
+                colab_sigma._client_oauth()
+            # Variable d'environnement prioritaire sur le coffre.
+            colab_sigma.definir_secret_client_defaut("secret-coffre")
+            with mock.patch.dict(os.environ, {"SIGMA_COLAB_CLIENT_SECRET": "secret-env"}):
+                self.assertEqual(colab_sigma._client_oauth()[1], "secret-env")
 
     def test_fenetre_colab_recoit_le_code_meme_si_deja_connecte(self):
         from PySide6.QtWidgets import QApplication

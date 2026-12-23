@@ -1,0 +1,35 @@
+# Configuration gitleaks de Sigma : scan des secrets en clair.
+# Usage : gitleaks git --config .gitleaks.toml --redact
+#         gitleaks dir --config .gitleaks.toml --redact .
+title = "Sigma"
+
+[extend]
+useDefault = true
+
+# Valeurs factices des tests et exemples : aucun secret reel.
+[allowlist]
+description = "Fichiers et valeurs de test"
+paths = [
+    '''tests_.*\.py$''',
+    '''tests_corpus\.tsv$''',
+    '''\.gitleaks\.toml$''',
+    '''^\.git/''',
+    '''^\.venv/''',
+    '''^build/''',
+    '''^dist/''',
+    '''^llama/''',
+    '''^modeles/''',
+    '''^Memoire/''',
+    '''\.zip$''',
+]
+# Faux positif : le hash SHA-256 du fichier tokenizer.json dans installer_filtre.py.
+regexTarget = "line"
+regexes = [
+    '''"tokenizer\.json": "[0-9a-f]{64}"''',
+]
+
+[[rules]]
+id = "sigma-client-secret"
+description = "Secret client OAuth Google ecrit dans le code"
+regex = '''CLIENT_SECRET\s*=\s*["'][A-Za-z0-9_-]{16,}["']'''
+tags = ["secret", "google", "oauth"]

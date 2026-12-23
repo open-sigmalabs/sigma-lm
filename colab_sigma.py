@@ -38,9 +38,15 @@ OAUTH_TOKEN = "https://oauth2.googleapis.com/token"
 # code a coller, avec token_usage=remote et toutes les permissions d'un coup.
 # Un client OAuth personnel utilise au contraire une adresse locale 127.0.0.1.
 CLIENT_ID = "764086051850-6qr4p6gpi6hn506pt8ejuq83di341hur.apps.googleusercontent.com"
-CLIENT_SECRET = "***REMOVED***"
 CLIENT_ID_DEFAUT = CLIENT_ID
-CLIENT_SECRET_DEFAUT = CLIENT_SECRET
+# Le secret client n'est jamais ecrit dans le code source. Ordre de lecture :
+# variable d'environnement, puis coffre local (.colab.json, chiffre par
+# securite.proteger : ML-KEM + DPAPI). Absent : erreur claire a la connexion.
+VARIABLE_SECRET = "SIGMA_COLAB_CLIENT_SECRET"
+CLE_COFFRE_SECRET = "secret_client_defaut"
+MANQUE_SECRET = (
+    "Secret client Google absent. Définis la variable d'environnement "
+    f"{VARIABLE_SECRET} ou enregistre ton propre client OAuth dans Réglages → Colab.")
 SCOPE_COLAB = "https://www.googleapis.com/auth/colaboratory"
 SCOPE_CLOUD = "https://www.googleapis.com/auth/cloud-platform"
 SCOPE_DRIVE = "https://www.googleapis.com/auth/drive.file"
@@ -168,23 +174,56 @@ def definir_modele(cle: str) -> None:
     _modifier(modele=cle)
 
 
-def _client_oauth() -> tuple[str, str]:
-    """Client OAuth actif : celui de l'utilisateur s'il est defini, sinon le client public."""
+def _secret_client_defaut() -> str:
+    """Secret du client Google par defaut : variable d'environnement, puis coffre local."""
+    env = str(os.environ.get(VARIABLE_SECRET, "") or "").strip()
+    if env:
+        return env
+    protege = str(_lire().get(CLE_COFFRE_SECRET, "") or "")
+    if not protege:
+        return ""
+    try:
+        return securite.reveler(protege).strip()
+    except Exception:
+        return ""
+
+
+def definir_secret_client_defaut(secret: str) -> None:
+    """Range (ou efface) le secret du client Google par defaut dans le coffre local."""
+    secret = (secret or "").strip()
+    if not secret:
+        _modifier(**{CLE_COFFRE_SECRET: None})
+        return
+    _modifier(**{CLE_COFFRE_SECRET: securite.proteger(secret)})
+
+
+def _client_personnel_enregistre() -> tuple[str, str]:
     donnees = _lire()
     identifiant = str(donnees.get("client_id", "") or "").strip()
     secret_chiffre = str(donnees.get("client_secret", "") or "")
-    if identifiant and secret_chiffre:
-        try:
-            secret = securite.reveler(secret_chiffre)
-        except Exception:
-            secret = ""
-        if secret:
-            return identifiant, secret
-    return CLIENT_ID, CLIENT_SECRET
+    if not (identifiant and secret_chiffre):
+        return "", ""
+    try:
+        secret = securite.reveler(secret_chiffre)
+    except Exception:
+        secret = ""
+    return (identifiant, secret) if secret else ("", "")
+
+
+def _client_oauth() -> tuple[str, str]:
+    """Client OAuth actif : celui de l'utilisateur s'il est defini, sinon le client public."""
+    identifiant, secret = _client_personnel_enregistre()
+    if identifiant and secret:
+        return identifiant, secret
+    secret = _secret_client_defaut()
+    if not secret:
+        raise ColabErreur(MANQUE_SECRET)
+    return CLIENT_ID, secret
 
 
 def client_personnel() -> bool:
-    return _client_oauth()[0] != CLIENT_ID_DEFAUT
+    identifiant, secret = _client_personnel_enregistre()
+    return bool(identifiant and secret and identifiant != CLIENT_ID_DEFAUT)
 
 
 def definir_client_oauth(client_id: str, client_secret: str) -> None:

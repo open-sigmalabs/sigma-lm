@@ -116,6 +116,8 @@ Never commit private keys (`*.pem`, `*.key` are ignored by git).
 ### Key Storage
 
 - The API key is encrypted with ML-KEM-1024 (FIPS 203), HKDF-SHA256, and AES-256-GCM. The ML-KEM key is sealed with DPAPI. The stored value uses the prefix `pq:`.
+- No OAuth client secret is kept in the source code. Sigma reads the Google Colab client secret from the `SIGMA_COLAB_CLIENT_SECRET` environment variable, or from the encrypted local vault (`.colab.json`, ML-KEM + DPAPI via `securite.py`). If no secret is found, sign-in stops with a clear message and asks for a personal OAuth client in Settings → Colab.
+- A secret scan (`gitleaks`, config `.gitleaks.toml`) runs in CI on the full git history and on the working tree. Any real secret found blocks the check.
 
 ### Updates
 

@@ -7,6 +7,7 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 
 ## Unreleased
 
+- Security (P0-1): the Google OAuth client secret is removed from the source code. Sigma reads it from the `SIGMA_COLAB_CLIENT_SECRET` environment variable, or from the local encrypted vault (`.colab.json`, ML-KEM + DPAPI via `securite.py`). If it is absent, sign-in shows a clear error message and asks for a personal OAuth client in Settings → Colab. Secret scan (gitleaks) now runs in CI on the full git history.
 - `/reseau` shows what left the machine: host, time and size of each external request, never the content. The log is hash-chained.
 - Local log with rotation and crash capture. It never contains questions, answers, error messages or keys.
 - Settings → System → Export the support report (installation check and log, user name and keys masked).
