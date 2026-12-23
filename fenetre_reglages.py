@@ -31,7 +31,9 @@ import securite
 import serveur_local
 import skills
 from config import (
+    MODELES_SIGMA,
     URL,
+    modele_sigma_valide,
 )
 from interface import (
     DOSSIER,
@@ -56,7 +58,7 @@ def modeles_disponibles():
 
 
 _CLES_USAGE = (
-    "x", "bas", "modele", "modele_nim", "web", "en_ligne", "niveau_contexte",
+    "x", "bas", "modele", "modele_nim", "modele_sigma", "web", "en_ligne", "niveau_contexte",
     "notes_en_ligne", "avis_en_ligne", "nim_api_key", "filtre_pii", "mots_prives",
     "dossier_notes", "maj_derniere", "maj_auto", "maj_ignoree",
 )
@@ -265,6 +267,17 @@ class Reglages:
         sous_lecons.addAction("Lister les leçons", lambda: self.commande_lecons("/lecons liste"))
         # Modele
         self._section(menu, "Modèle")
+        sous_sigma = menu.addMenu("Modèle Sigma")
+        arrondir(sous_sigma)
+        groupe_sigma = QActionGroup(sous_sigma)
+        courant_sigma = modele_sigma_valide(getattr(self, "modele_sigma", "auto"))
+        for cle, titre, _detail in MODELES_SIGMA:
+            action = sous_sigma.addAction(titre)
+            action.setCheckable(True)
+            action.setChecked(cle == courant_sigma)
+            groupe_sigma.addAction(action)
+            action.triggered.connect(
+                lambda _=False, c=cle: self.choisir_modele_sigma(c))
         sous = menu.addMenu("Modèle local")
         arrondir(sous)
         groupe = QActionGroup(sous)
@@ -473,6 +486,12 @@ class Reglages:
     def choisir_modele(self, nom):
         self.modele = nom
         self.reglages.setValue("modele", nom)
+
+    def choisir_modele_sigma(self, cle):
+        """Modele public choisi : Auto, Sigma Nano 3, Flex 4, Lite, Super ou Ultra."""
+        self.modele_sigma = modele_sigma_valide(cle)
+        self.reglages.setValue("modele_sigma", self.modele_sigma)
+        self.placer()
 
     def choisir_en_ligne(self, mode):
         self.mode_en_ligne = mode

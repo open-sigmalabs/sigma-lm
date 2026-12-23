@@ -98,7 +98,11 @@ from config import (
     NIVEAU_DEFAUT,
     NIVEAUX,
     SYSTEM,
+    CATEGORIES_NIM_SIGMA,
+    MODELES_SIGMA,
     avec_identite,
+    libelle_modele_sigma,
+    modele_sigma_valide,
     systeme as systeme_config,
     URL,
     VERSION,
@@ -216,6 +220,11 @@ def demander(messages, stop, modele, temperature=0.4):
         messages = avec_identite(messages, colab_sigma.MODELE_SERVI)
         yield from colab_sigma.demander(messages, stop, temperature)
         return
+    yield from _demander_local(messages, stop, modele, temperature)
+
+
+def _demander_local(messages, stop, modele, temperature=0.4):
+    """Genere la reponse morceau par morceau avec le serveur local seulement."""
     effectif = serveur_local.modele_servi(0.5) or modele
     messages = avec_identite(messages, effectif)
     body = json.dumps({
@@ -359,6 +368,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self._colab_consentement_propose = False
         self._etiquette_source = ""
         self._moteur_reponse = ""
+        self._sans_colab = False
+        self._categorie_nim = None
         self._ignore_clipboard = False
         self._clipboard_ts = 0.0
         self.sources = []
@@ -487,6 +498,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             target=memoire_obsidian.precharger, daemon=True).start()
         self.modele = self.reglages.value("modele", MODEL)
         self.modele_nim = self.reglages.value("modele_nim", "auto")
+        self.modele_sigma = modele_sigma_valide(
+            self.reglages.value("modele_sigma", "auto"))
         self.mode_web = self.reglages.value("web", "auto")
         mode = str(self.reglages.value("en_ligne", "auto"))
         self.mode_en_ligne = mode if mode in en_ligne.MODES else "auto"
@@ -711,15 +724,23 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
 
         yb = h - MARGE - self.h_barre     # haut de la barre
         bas = yb + self.h_barre           # les boutons restent en bas
+        interdit = self.en_ligne_interdit()
+        choix_sigma = modele_sigma_valide(getattr(self, "modele_sigma", "auto"))
+        if choix_sigma != "auto" and not interdit:
+            texte_choix = libelle_modele_sigma(choix_sigma)
+        else:
+            texte_choix = ("Local" if interdit or self.mode_en_ligne == "jamais"
+                           else "Demander" if self.mode_en_ligne == "demander" else "Auto")
+        police_choix = QFont(POLICE)
+        police_choix.setPixelSize(13)
+        extra = max(0, QFontMetrics(police_choix).horizontalAdvance(texte_choix) + 50 - 102)
         ligne = self.champ.fontMetrics().lineSpacing()
         haut_champ = self.h_barre - H_BARRE + ligne + 6
         self.champ.setGeometry(
             MARGE + 72, yb + (self.h_barre - haut_champ) // 2,
-            LARGEUR - 330, haut_champ)
-        interdit = self.en_ligne_interdit()
-        self.b_choix.setText("Local" if interdit or self.mode_en_ligne == "jamais"
-                             else "Demander" if self.mode_en_ligne == "demander" else "Auto")
-        self.b_choix.setGeometry(MARGE + LARGEUR - 254, bas - 54, 102, 36)
+            LARGEUR - 330 - extra, haut_champ)
+        self.b_choix.setText(texte_choix)
+        self.b_choix.setGeometry(MARGE + LARGEUR - 254 - extra, bas - 54, 102 + extra, 36)
         self.b_micro.setGeometry(MARGE + LARGEUR - 148, bas - 56, 40, 40)
         self.b_micro.setVisible(bool(self.dictee_active))
         x = MARGE + 14
@@ -946,16 +967,11 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
 
     # ---------- actions ----------
     def choisir_en_ligne_menu(self):
-        """Selecteur de la barre : memes choix que Menu → Modele en ligne."""
-        interdit = self.en_ligne_interdit()
-        mode = "jamais" if interdit else self.mode_en_ligne
-        lignes = [(cle, langue.t(titre), langue.t(detail), cle == mode,
-                   interdit and cle != "jamais")
-                  for cle, titre, detail in (
-                      ("auto", "Auto", "S'adapte à ta question"),
-                      ("demander", "Demander", "Avant chaque envoi en ligne"),
-                      ("jamais", "Local", "Aucun modèle en ligne"))]
-        self.menu_choix = MenuChoix(self, lignes, self.choisir_en_ligne)
+        """Selecteur de la barre : Auto ou un modele Sigma nomme."""
+        courant = modele_sigma_valide(getattr(self, "modele_sigma", "auto"))
+        lignes = [(cle, titre, detail, cle == courant, False)
+                  for cle, titre, detail in MODELES_SIGMA]
+        self.menu_choix = MenuChoix(self, lignes, self.choisir_modele_sigma)
         self.menu_choix.ferme.connect(lambda: self._chevron_choix(False))
         self._chevron_choix(True)
         self.menu_choix.ouvrir(self.b_choix)
@@ -1655,6 +1671,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self._colab_consentement_propose = False
         self._tour_document = None
         self._skill_utilisee = ""
+        self._sans_colab = False
+        self._categorie_nim = None
         self.demande = (systeme, contenu, avec_historique)
         self._locaux = None
         self._extraits = []
@@ -1832,6 +1850,39 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             pseudo=True,   # les donnees sensibles sont pseudonymisees, pas interdites
             entreprise_interdit=self.en_ligne_interdit(),
         )
+        # Choix explicite d'un modele Sigma dans la barre : Auto garde le routage ci-dessus.
+        choix_sigma = modele_sigma_valide(getattr(self, "modele_sigma", "auto"))
+        if choix_sigma == "nano_3":
+            action, motif = "local", "Sigma Nano 3 · local"
+            self._sans_colab = True
+        elif choix_sigma == "flex_4":
+            if reseau.coupe() or MODE_HORS_LIGNE or not colab_sigma.actif():
+                self.afficher(langue.t(
+                    "Sigma Flex 4 utilise la session Colab. Ouvre le menu → Modèle Colab "
+                    "(gratuit)… et démarre la session."), DOUX, statut="Colab non démarré")
+                return
+            action, motif = "local", "Sigma Flex 4 · Colab"
+        elif choix_sigma in CATEGORIES_NIM_SIGMA:
+            if self.en_ligne_interdit():
+                self.afficher(langue.t("L'envoi en ligne est interdit par ton entreprise."),
+                              DOUX, statut="Envoi interdit")
+                return
+            if reseau.coupe():
+                self.afficher(langue.t("Le réseau est coupé : impossible d'utiliser ce modèle."),
+                              DOUX, statut="Réseau coupé")
+                return
+            if not self.cle_nim():
+                self.afficher(langue.t(
+                    "Ce modèle demande la clé API NVIDIA : configure-la dans le menu → "
+                    "Configurer la clé API NVIDIA…"), DOUX, statut="Clé NVIDIA requise")
+                return
+            if self._cle_nim_invalide:
+                self.afficher(langue.t(
+                    "La clé API NVIDIA a été refusée. Configure une nouvelle clé dans le menu."),
+                    DOUX, statut="Clé NVIDIA refusée")
+                return
+            self._categorie_nim = CATEGORIES_NIM_SIGMA[choix_sigma]
+            action, motif = "en_ligne", ""
         if action == "local":
             if self._donnees_perso:
                 self._prive = True   # reponse locale : l'echange ne rejoint pas les envois
@@ -2019,7 +2070,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self._cloud_utilise = utiliser_cloud
         if utiliser_cloud:
             self._moteur_reponse = "Nvidia"
-        elif not MODE_HORS_LIGNE and colab_sigma.actif():
+        elif (not MODE_HORS_LIGNE and not getattr(self, "_sans_colab", False)
+              and colab_sigma.actif()):
             self._moteur_reponse = "Colab"
         else:
             self._moteur_reponse = "Local"
@@ -2095,8 +2147,11 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 choix = None if self.modele_nim in ("", "auto") else self.modele_nim
                 image = routeur_nim._a_image(sans_notes)
                 # 5.8 : le 550B, sauf vision ; repli generaliste garde pour la session
+                forcee = getattr(self, "_categorie_nim", None)
                 if image:
                     categorie = None
+                elif forcee:
+                    categorie = forcee
                 else:
                     categorie = "generaliste" if getattr(self, "_profond_secours", False) else "profond"
                 rein = pseudonymisation.Reinjecteur(table) if table is not None else None
@@ -2119,7 +2174,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                             r"HTTP (401|403)|Autorisation NVIDIA|API key", texte_exc))
                         if (essai < 2 and not texte_recu and not stop.is_set()
                                 and categorie == "profond" and not choix
-                                and not refus):
+                                and not forcee and not refus):
                             categorie = "generaliste"   # 550B degrade, absent ou en erreur
                             self._profond_secours = True
                             continue
@@ -2131,8 +2186,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                             continue
                         raise
             else:
-                for morceau in demander(
-                        messages, stop, self.modele, temperature):
+                flux = (_demander_local if getattr(self, "_sans_colab", False)
+                        else demander)
+                for morceau in flux(messages, stop, self.modele, temperature):
                     file.put(("texte", morceau))
             file.put(("fin", None))
         except Exception as e:
@@ -2140,6 +2196,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                       if table is not None else str(e)))
 
     def _flux_local(self, messages, stop):
+        if getattr(self, "_sans_colab", False):
+            return _demander_local(messages, stop, self.modele, 0.2)
         return demander(messages, stop, self.modele, 0.2)
 
     def lire(self):

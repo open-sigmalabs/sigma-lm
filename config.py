@@ -108,6 +108,33 @@ NOMS_MODELES = (
 NOM_MODELE_DEFAUT = "Sigma"
 EDITEUR_MODELE = "open-sigmalabs"
 
+# Choix du modele dans la barre et le menu : noms publics des modeles.
+MODELES_SIGMA = (
+    ("auto", "Auto", "S'adapte à la question"),
+    ("nano_3", "Sigma Nano 3", "Local · Ling-3.0-tiny"),
+    ("flex_4", "Sigma Flex 4", "Colab T4 · Gemma 4 26B"),
+    ("lite_3.5", "Sigma Lite 3.5", "NVIDIA · Nemotron Lite"),
+    ("super_3.5", "Sigma Super 3.5", "NVIDIA · Nemotron Super"),
+    ("ultra_3", "Sigma Ultra 3", "NVIDIA · Nemotron Ultra 550B"),
+)
+CATEGORIES_NIM_SIGMA = {"lite_3.5": "rapide", "super_3.5": "generaliste",
+                         "ultra_3": "profond"}
+
+
+def modele_sigma_valide(valeur):
+    """Cle de modele Sigma connue, sinon « auto »."""
+    texte = str(valeur or "auto").strip()
+    return texte if any(cle == texte for cle, _t, _d in MODELES_SIGMA) else "auto"
+
+
+def libelle_modele_sigma(valeur):
+    """Nom affiche sur le bouton du selecteur (Auto, Sigma Nano 3...)."""
+    cle = modele_sigma_valide(valeur)
+    for code, titre, _detail in MODELES_SIGMA:
+        if code == cle:
+            return titre
+    return "Auto"
+
 
 def nom_modele(modele=""):
     """Nom public du modele (Sigma Nano 3, Sigma Flex 4...), « Sigma » par defaut."""
