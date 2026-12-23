@@ -2658,12 +2658,12 @@ class TestAccueilGuide(unittest.TestCase):
                 dlg = fen.verifier_accueil()
                 self.assertIsNotNone(dlg)
                 self.assertEqual(list(dlg.ETAPES),
-                                 ["Mode", "Modèle", "Clé API", "Confidentialité", "Notes", "MCP"])
+                                 ["Mode", "Clé API", "Notes", "MCP"])
                 self.assertEqual(dlg.pages.count(), len(fen.etapes_accueil_utiles()))
                 self.assertEqual(dlg.bouton_passer.text(), "Passer")
                 self.assertIn(f"Étape 1 / {dlg.pages.count()} — Mode", dlg.label_etape.text())
-                self.assertTrue(dlg.choix_local.isChecked())
-                self.assertEqual(dlg.mode_choisi(), "jamais")
+                self.assertTrue(dlg.choix_auto.isChecked())
+                self.assertEqual(dlg.mode_choisi(), "auto")
                 from PySide6.QtCore import Qt
                 self.assertTrue(dlg.testAttribute(Qt.WA_TranslucentBackground))
                 self.assertTrue(bool(dlg.windowFlags() & Qt.FramelessWindowHint))
@@ -2688,17 +2688,16 @@ class TestAccueilGuide(unittest.TestCase):
                 dlg = fen.revoir_accueil()
                 self.assertEqual(dlg.pages.currentIndex(), 0)
                 self.assertFalse(dlg.bouton_precedent.isEnabled())
-                for attendu in (1, 2, 3, 4, 5):
+                for attendu in (1, 2, 3):
                     dlg.bouton_suivant.click()
                     self.assertEqual(dlg.pages.currentIndex(), attendu)
                     self.assertIn(dlg.ETAPES[attendu], dlg.label_etape.text())
                 self.assertEqual(dlg.bouton_suivant.text(), "Terminer")
                 dlg.bouton_precedent.click()
-                self.assertEqual(dlg.pages.currentIndex(), 4)
+                self.assertEqual(dlg.pages.currentIndex(), 2)
                 # des choix modifies ne doivent pas etre enregistres par « Passer »
                 dlg.choix_auto.setChecked(True)
                 dlg.champ_cle.setText("nvapi-cle-ignoree-0123456789")
-                dlg.case_filtre.setChecked(False)
                 dlg.champ_notes.setText(str(Path(tmp) / "notes"))
                 dlg.case_ouvrir_mcp.setChecked(True)
                 dlg.bouton_passer.click()
@@ -2720,7 +2719,6 @@ class TestAccueilGuide(unittest.TestCase):
                 dlg = fen.revoir_accueil()
                 dlg.choix_demander.setChecked(True)
                 dlg.champ_cle.setText("nvapi-test-0123456789abcdef")
-                dlg.case_filtre.setChecked(False)
                 dlg.champ_notes.setText(str(notes))
                 dlg.case_ouvrir_mcp.setChecked(False)
                 dlg.terminer()
@@ -2729,8 +2727,7 @@ class TestAccueilGuide(unittest.TestCase):
                 self.assertEqual(
                     securite.reveler(str(fen.reglages.value("nim_api_key"))),
                     "nvapi-test-0123456789abcdef")
-                self.assertEqual(str(fen.reglages.value("filtre_pii")).lower(), "false")
-                self.assertFalse(filtre_pii.actif())
+                self.assertFalse(fen.reglages.contains("filtre_pii"))
                 self.assertEqual(str(fen.reglages.value("dossier_notes")), str(notes))
                 self.assertEqual(memoire_obsidian.VAULT, notes)
                 self.assertEqual(str(fen.reglages.value("accueil_fait")).lower(), "true")
@@ -2738,15 +2735,23 @@ class TestAccueilGuide(unittest.TestCase):
             finally:
                 fen.close()
 
-    def test_mode_local_par_defaut(self):
+    def test_mode_par_defaut_et_hors_ligne(self):
         with tempfile.TemporaryDirectory() as tmp:
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
             try:
                 dlg = fen.revoir_accueil()
-                self.assertTrue(dlg.choix_local.isChecked())
+                self.assertTrue(dlg.choix_auto.isChecked())
                 dlg.terminer()
+                self.assertEqual(fen.mode_en_ligne, "auto")
+                self.assertEqual(str(fen.reglages.value("en_ligne")), "auto")
+                appels = []
+                fen.lancer_pack = lambda nom, suite=None, modele="gemma-3-1b-it": appels.append(nom)
+                dlg2 = fen.revoir_accueil()
+                with mock.patch("packs.hors_ligne_installe", return_value=False):
+                    dlg2.choix_local.setChecked(True)
+                    dlg2.terminer()
                 self.assertEqual(fen.mode_en_ligne, "jamais")
-                self.assertEqual(str(fen.reglages.value("en_ligne")), "jamais")
+                self.assertIn("hors_ligne", appels)
             finally:
                 fen.close()
 
@@ -2798,11 +2803,10 @@ class TestAccueilGuide(unittest.TestCase):
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp, {
                 "nim_api_key": cle, "filtre_pii": False, "dossier_notes": str(notes)})
             try:
-                import serveur_local
-                attendu = ["Mode"] + ([] if serveur_local.installe() else ["Modèle"]) + ["MCP"]
+                attendu = ["Mode", "MCP"]
                 self.assertEqual(fen.etapes_accueil_utiles(), attendu)
                 dlg = fen.revoir_accueil()
-                self.assertEqual(dlg.pages.count(), 6)
+                self.assertEqual(dlg.pages.count(), 4)
                 dlg.close()
                 from fenetre_dialogue import DialogueAccueil
                 dlg = DialogueAccueil(fen, etapes=fen.etapes_accueil_utiles())
@@ -2821,12 +2825,12 @@ class TestAccueilGuide(unittest.TestCase):
 
     def test_etape_modele_local(self):
         import modeles_locaux
+        from fenetre_dialogue import DialogueAccueil
         with tempfile.TemporaryDirectory() as tmp:
             fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
             try:
-                dlg = fen.revoir_accueil()
-                self.assertEqual(dlg.pages.count(), 6)
-                dlg.bouton_suivant.click()
+                dlg = DialogueAccueil(fen, etapes=["Modèle"])
+                self.assertEqual(dlg.pages.count(), 1)
                 self.assertIn("Modèle", dlg.label_etape.text())
                 self.assertTrue(hasattr(dlg, "btn_telecharger"))
                 self.assertEqual(len(dlg._choix_modeles), 4)
@@ -2852,10 +2856,10 @@ class TestAccueilGuide(unittest.TestCase):
                 "filtre_pii": False, "dossier_notes": str(notes)})
             try:
                 dlg = fen.revoir_accueil()
-                self.assertEqual(dlg.pages.count(), 6)
+                self.assertEqual(dlg.pages.count(), 4)
                 self.assertTrue(dlg.choix_demander.isChecked())
                 self.assertFalse(dlg.choix_local.isChecked())
-                self.assertFalse(dlg.case_filtre.isChecked())
+                self.assertFalse(hasattr(dlg, "case_filtre"))
                 self.assertEqual(dlg.champ_notes.text(), str(notes))
                 self.assertIn("déjà enregistrée", dlg.champ_cle.placeholderText())
                 dlg.passer()

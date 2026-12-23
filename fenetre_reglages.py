@@ -108,12 +108,8 @@ class Reglages:
         etapes = []
         if not reg.contains("en_ligne"):
             etapes.append("Mode")
-        if not serveur_local.installe():
-            etapes.append("Modèle")
         if not securite.reveler(str(reg.value("nim_api_key", "") or "")):
             etapes.append("Clé API")
-        if not reg.contains("filtre_pii"):
-            etapes.append("Confidentialité")
         notes_connues = bool(str(reg.value("dossier_notes", "") or "").strip())
         if not notes_connues:
             try:
@@ -309,6 +305,12 @@ class Reglages:
         notes.setCheckable(True)
         notes.setChecked(self.notes_en_ligne)
         notes.triggered.connect(lambda on: self.basculer_notes_en_ligne(bool(on)))
+        hors_ligne = menu.addAction("Mode hors-ligne (secours local ~850 Mo)")
+        hors_ligne.setCheckable(True)
+        hors_ligne.setChecked(bool(getattr(self, "mode_hors_ligne", False)))
+        hors_ligne.triggered.connect(lambda on: self.activer_hors_ligne(bool(on)))
+        menu.addAction("Installer le secours local (hors-ligne, ~850 Mo)…",
+                       lambda: self.lancer_pack("hors_ligne"))
         menu.addAction("Modèle Colab (gratuit)…", self.ouvrir_colab)
         menu.addAction("Réglages…", self.ouvrir_reglages)
         # Web et outils

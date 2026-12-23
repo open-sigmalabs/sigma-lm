@@ -77,6 +77,7 @@ import maths_numworks
 import mcp
 import memoire_obsidian
 import messages_erreur
+import packs
 import pseudonymisation
 import reseau
 import routage
@@ -200,9 +201,17 @@ def normaliser_messages(messages):
     return sortie
 
 
+MODE_HORS_LIGNE = False
+
+
+def _maj_mode_hors_ligne(actif: bool) -> None:
+    global MODE_HORS_LIGNE
+    MODE_HORS_LIGNE = bool(actif)
+
+
 def demander(messages, stop, modele, temperature=0.4):
     """Genere la reponse morceau par morceau (Colab si pret, sinon SSE local)."""
-    if colab_sigma.actif():
+    if not MODE_HORS_LIGNE and colab_sigma.actif():
         yield from colab_sigma.demander(messages, stop, temperature)
         return
     body = json.dumps({
@@ -333,6 +342,12 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self._detail = self._court = ""
         self._detail_ouvert = False
         self.attente = en_fond.Attente()
+        self._packs_en_cours = set()
+        self._packs_suites = {}
+        self._lecture_sans_pack = False
+        self._lecture_apres_pack = False
+        self._dictee_apres_pack = False
+        self.mode_hors_ligne = False
         self._modeles = []
         self._selection = None
         self._reessai_local = False
@@ -470,6 +485,9 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         self.mode_web = self.reglages.value("web", "auto")
         mode = str(self.reglages.value("en_ligne", "auto"))
         self.mode_en_ligne = mode if mode in en_ligne.MODES else "auto"
+        self.mode_hors_ligne = str(
+            self.reglages.value("hors_ligne", False)).lower() in ("true", "1")
+        _maj_mode_hors_ligne(self.mode_hors_ligne)
         self.charger_modes()  # modes + fichier entreprise (lu une fois) : l'entreprise prime
         self._rafraichir_mode()
         niveau = str(self.reglages.value("niveau_contexte", NIVEAU_DEFAUT))
@@ -966,6 +984,95 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         else:
             self.envoyer()
 
+    # ---------- packs optionnels ----------
+    def lancer_pack(self, nom, suite=None, modele="gemma-3-1b-it"):
+        """Installe un pack optionnel dans un fil, avec la progression dans la barre."""
+        if nom in self._packs_en_cours:
+            return
+        if not packs.est_installe(nom):
+            self._packs_en_cours.add(nom)
+            if suite is not None:
+                self._packs_suites[nom] = suite
+            titre = packs.TITRES.get(nom, nom)
+            self.statut = f"Téléchargement {titre}…"
+            self.update()
+
+            def progres(recu, total):
+                if total and total > 0:
+                    pourcentage = max(0, min(100, int(100 * recu / total)))
+                    self.file.put(("statut", f"{titre} : {pourcentage} %"))
+
+            def travail():
+                ok, message = True, ""
+                try:
+                    ok = bool(packs.installer(
+                        nom, progres=progres, journal=lambda _m: None,
+                        modele_cle=modele))
+                    if not ok:
+                        message = "Téléchargement incomplet ou vérification impossible."
+                except Exception as exc:
+                    ok, message = False, str(exc) or "Téléchargement impossible."
+                self.file.put(("pack_fini", (nom, ok, message)))
+
+            threading.Thread(target=travail, name=f"sigma-pack-{nom}",
+                             daemon=True).start()
+            return
+        if suite is not None:
+            suite(True, "")
+
+    def _pack_termine(self, valeur):
+        nom, ok, message = valeur
+        self._packs_en_cours.discard(nom)
+        self.statut = (f"{packs.TITRES.get(nom, nom)} installé." if ok
+                       else f"Pack non installé : {message}")
+        self.update()
+        suite = self._packs_suites.pop(nom, None)
+        if nom == "hors_ligne" and ok:
+            serveur_local.demarrer_en_fond()
+        if suite is not None:
+            suite(ok, message)
+        elif not ok:
+            self.afficher(f"**Téléchargement impossible.**\n\n{message}", ROUGE,
+                          statut="Pack indisponible")
+
+    def activer_hors_ligne(self, actif):
+        """Bascule le mode hors-ligne et telecharge le secours local si besoin."""
+        self.mode_hors_ligne = bool(actif)
+        self.reglages.setValue("hors_ligne", self.mode_hors_ligne)
+        self.reglages.sync()
+        _maj_mode_hors_ligne(self.mode_hors_ligne)
+        if self.mode_hors_ligne:
+            if packs.hors_ligne_installe():
+                serveur_local.demarrer_en_fond()
+                self.statut = "Mode hors-ligne : secours local prêt."
+                self.update()
+            else:
+                self.lancer_pack("hors_ligne")
+        else:
+            self.statut = "Mode hors-ligne désactivé."
+            self.update()
+
+    def _apres_pack_lire(self, ok, message):
+        self._lecture_apres_pack = False
+        if ok:
+            self.basculer_lecture()
+            return
+        self.statut = "Pack Voix indisponible : voix Windows utilisée."
+        self.update()
+        self._lecture_sans_pack = True
+        try:
+            self.basculer_lecture()
+        finally:
+            self._lecture_sans_pack = False
+
+    def _apres_pack_dictee(self, ok, message):
+        self._dictee_apres_pack = False
+        if ok:
+            self.basculer_dictee()
+        else:
+            self.afficher(f"**Pack Voix indisponible.**\n\n{message}", ROUGE,
+                          statut="Dictée indisponible")
+
     # ---------- voix ----------
     def maj_voix(self):
         """Reglages -> Voix : le bouton micro suit le reglage, la dictee s'arrete si coupee."""
@@ -981,6 +1088,13 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             self.arreter_dictee()
             return
         if not self.dictee_active:
+            return
+        if (self.voix._source is None and not self._dictee_apres_pack
+                and not packs.voix_installe()):
+            self._dictee_apres_pack = True
+            self.statut = "Téléchargement du pack Voix (~300 Mo)…"
+            self.update()
+            self.lancer_pack("voix", suite=self._apres_pack_dictee)
             return
         ok, raison = self.voix.disponible()
         if not ok:
@@ -1039,6 +1153,13 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             return
         texte = texte_a_copier(self.recu.strip())
         if not texte or self.busy:
+            return
+        if (not self._lecture_sans_pack and not self._lecture_apres_pack
+                and not packs.voix_installe()):
+            self._lecture_apres_pack = True
+            self.statut = "Téléchargement du pack Voix (~300 Mo)…"
+            self.update()
+            self.lancer_pack("voix", suite=self._apres_pack_lire)
             return
         ok, raison = voix.lecture_disponible()
         if not ok:
@@ -1559,7 +1680,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
             document, self.document = self.document, None
             self._lancer_document(systeme, contenu, document)
             return
-        forcer_local = False
+        forcer_local = bool(getattr(self, "mode_hors_ligne", False))
         trouve = re.match(r"(?is)/local\s+(.+)", contenu)
         if trouve:  # « /local ... » : cette question ne quitte pas la machine
             forcer_local = True
@@ -1741,7 +1862,7 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
         n'entre dans l'historique ni dans Memoire/ (nom du fichier + question).
         Un envoi en ligne demande toujours l'accord, meme en mode Automatique.
         """
-        forcer_local = False
+        forcer_local = bool(getattr(self, "mode_hors_ligne", False))
         trouve = re.match(r"(?is)/local\s+(.+)", contenu)
         if trouve:
             forcer_local, contenu = True, trouve.group(1).strip()
@@ -2023,6 +2144,8 @@ class Sigma(Modes, Reglages, Cloud, MiseAJour, QWidget):
                 self.sources = valeur
             elif genre == "hors_ligne":
                 self.hors_ligne = True
+            elif genre == "pack_fini":
+                self._pack_termine(valeur)
             elif genre == "agent_confirme":
                 self.confirmer_etape_agent(valeur)
             elif genre == "image":
@@ -2218,7 +2341,8 @@ if __name__ == "__main__":
     serveur = QLocalServer()
     serveur.listen(nom)
 
-    serveur_local.demarrer_en_fond()
+    if packs.hors_ligne_installe():
+        serveur_local.demarrer_en_fond()
 
     charger_police(app)
     app.setWindowIcon(QIcon(str(DOSSIER / "logo.ico")))

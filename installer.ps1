@@ -488,8 +488,9 @@ try {
     Test-CoreModules -VenvPython $venvPython
 
     $chosenModel = $null
-    if ($SkipModel) {
-        Write-Note 'llama.cpp and model downloads skipped (-SkipModel).'
+    if ($SkipModel -or -not $Model) {
+        Write-Note 'Local AI is optional: llama.cpp and GGUF models are not downloaded during installation.'
+        Write-Note 'Colab (Gemma 4 26B) and NVIDIA NIM work right away; Sigma can download the offline pack later.'
     } else {
         try {
             Install-LlamaCpp -Directory $targetDir
@@ -497,13 +498,11 @@ try {
             Write-Host "    [Warning] $($_.Exception.Message)" -ForegroundColor Yellow
             Write-Note 'Sigma can still use a local server already running at http://127.0.0.1:1234.'
         }
-        if ($Model) {
-            $chosenModel = Select-LocalModel -Directory $targetDir -Choice $Model
-            try {
-                Install-LocalModel -Directory $targetDir -ModelSpec $chosenModel
-            } catch {
-                Write-Host "    [Warning] $($_.Exception.Message)" -ForegroundColor Yellow
-            }
+        $chosenModel = Select-LocalModel -Directory $targetDir -Choice $Model
+        try {
+            Install-LocalModel -Directory $targetDir -ModelSpec $chosenModel
+        } catch {
+            Write-Host "    [Warning] $($_.Exception.Message)" -ForegroundColor Yellow
         }
     }
     $selectedFile = ''

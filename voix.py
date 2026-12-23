@@ -48,6 +48,43 @@ DOSSIER_MOSS = DOSSIER_CLONE / "moss"
 DOSSIER_PY_CLONE = DOSSIER_MOSS / "py"
 DOSSIER_MOSS_LM = DOSSIER_MOSS / "MOSS-TTS-Nano-100M-ONNX"
 DOSSIER_MOSS_CODEC = DOSSIER_MOSS / "MOSS-Audio-Tokenizer-Nano-ONNX"
+DOSSIER_VOIX_PY = DOSSIER_APP / "modeles" / "voix_py"
+_runtime_voix_prepare = False
+
+
+def preparer_runtime_voix_py() -> None:
+    """Rend le moteur du pack Voix importable (roues extraites dans modeles/voix_py)."""
+    global _runtime_voix_prepare
+    if not DOSSIER_VOIX_PY.is_dir() or _runtime_voix_prepare:
+        return
+    _runtime_voix_prepare = True
+    chemin = str(DOSSIER_VOIX_PY)
+    if chemin not in sys.path:
+        sys.path.insert(0, chemin)
+    if hasattr(os, "add_dll_directory"):
+        for dossier in [DOSSIER_VOIX_PY, *DOSSIER_VOIX_PY.rglob("*")]:
+            if not dossier.is_dir():
+                continue
+            try:
+                if any(p.suffix.lower() in (".pyd", ".dll") for p in dossier.iterdir()):
+                    os.add_dll_directory(str(dossier))
+            except Exception:
+                pass
+    try:
+        importlib.invalidate_caches()
+    except Exception:
+        pass
+
+
+def _whisper_present() -> bool:
+    return (DOSSIER_MODELE / "model.bin").is_file() and (DOSSIER_MODELE / "config.json").is_file()
+
+
+def pack_voix_pret() -> bool:
+    """Vrai si le pack Voix (Piper + faster-whisper + modeles) est complet."""
+    preparer_runtime_voix_py()
+    return bool(_piper_pret() and _whisper_present()
+                and importlib.util.find_spec("faster_whisper") is not None)
 
 # ------------------------------------------------------------ disponibilite
 def _audio_present() -> bool:
@@ -66,21 +103,20 @@ def _audio_present() -> bool:
 
 
 def disponibilite() -> tuple[bool, str]:
-    """La dictee locale peut-elle demarrer ? (module audio, faster-whisper, modele)."""
+    """La dictee locale peut-elle demarrer ? (module audio, pack Voix telecharge)."""
+    preparer_runtime_voix_py()
     if not _audio_present():
         return False, ("La dictée a besoin du module audio de PySide6 (QtMultimedia), "
                        "absent ici.")
-    if importlib.util.find_spec("faster_whisper") is None:
-        return False, ("La dictée est indisponible : installe la dépendance avec "
-                       "`pip install -r requirements-voix.txt`.")
-    if not DOSSIER_MODELE.is_dir() or not any(DOSSIER_MODELE.iterdir()):
-        return False, ("La dictée est indisponible : le modèle vocal est absent. "
-                       "Lance `python installer_voix.py` (une seule fois).")
+    if importlib.util.find_spec("faster_whisper") is None or not _whisper_present():
+        return False, ("La dictée a besoin du pack Voix (~300 Mo). Il se télécharge "
+                       "automatiquement au premier clic sur le micro.")
     return True, ""
 
 
 def _piper_pret() -> bool:
     """Voix neuronale locale installee (module piper_tts + modele fr_FR-siwis-medium) ?"""
+    preparer_runtime_voix_py()
     if importlib.util.find_spec("piper_tts") is None:
         return False
     return FICHIER_PIPER.is_file() and FICHIER_PIPER.with_suffix(".onnx.json").is_file()
@@ -148,18 +184,19 @@ def transcrire(donnees: bytes, langue: str = "fr") -> str:
     global _transcripteur
     if not donnees:
         return ""
+    preparer_runtime_voix_py()
     try:
         import numpy as np
         from faster_whisper import WhisperModel
     except Exception as exc:
         raise RuntimeError(
-            "La dictée est indisponible : installe la dépendance avec "
-            "`pip install -r requirements-voix.txt`.") from exc
+            "La dictée a besoin du pack Voix (~300 Mo). Il se télécharge "
+            "automatiquement au premier clic sur le micro.") from exc
     if _transcripteur is None:
-        if not DOSSIER_MODELE.is_dir():
+        if not _whisper_present():
             raise RuntimeError(
-                "La dictée est indisponible : le modèle vocal est absent. "
-                "Lance `python installer_voix.py` (une seule fois).")
+                "Le modèle vocal est absent : télécharge le pack Voix "
+                "(premier clic sur le micro ou Lire).")
         _transcripteur = WhisperModel(str(DOSSIER_MODELE), device="cpu", compute_type="int8")
     flottants = np.frombuffer(donnees[: len(donnees) // 2 * 2], dtype="<i2").astype("float32")
     flottants = flottants / 32768.0
@@ -624,6 +661,7 @@ def lire(texte: str) -> bool:
             target=_lire_moss, args=(texte, _arret_lecture), daemon=True)
         _fil_lecture.start()
         return True
+    preparer_runtime_voix_py()
     if _piper_pret():
         _arret_lecture = threading.Event()
         _fil_lecture = threading.Thread(

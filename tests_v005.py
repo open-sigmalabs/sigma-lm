@@ -246,12 +246,12 @@ class TestVoixDictee(unittest.TestCase):
         with mock.patch("voix.importlib.util.find_spec", return_value=None):
             ok, message = voix.disponibilite()
         self.assertFalse(ok)
-        self.assertIn("requirements-voix.txt", message)
+        self.assertIn("pack Voix", message)
         with mock.patch("voix.DOSSIER_MODELE", Path(tempfile.gettempdir()) / "absent_sigma_voix"):
             with mock.patch("voix.importlib.util.find_spec", return_value=object()):
                 ok, message = voix.disponibilite()
         self.assertFalse(ok)
-        self.assertIn("installer_voix.py", message)
+        self.assertIn("pack Voix", message)
 
     def test_lecture_windows_hors_ligne(self):
         import voix
@@ -417,7 +417,8 @@ class TestVoixDansLaBarre(unittest.TestCase):
                 fen.ouvert = True
                 fen.placer()
                 appels = []
-                with mock.patch("voix.lecture_disponible", return_value=(True, "")), \
+                with mock.patch("packs.voix_installe", return_value=True), \
+                        mock.patch("voix.lecture_disponible", return_value=(True, "")), \
                         mock.patch("voix.lire", side_effect=lambda t: appels.append(t) or True), \
                         mock.patch("voix.arreter_lecture"), \
                         mock.patch("voix.lecture_en_cours", return_value=False):
@@ -428,6 +429,59 @@ class TestVoixDansLaBarre(unittest.TestCase):
                     fen.arreter_lecture()
                 self.assertFalse(fen.lecture_active)
                 self.assertEqual(fen.b_lire.icone, "lire")
+            finally:
+                fen.close()
+
+    def test_lire_et_micro_telechargent_le_pack_voix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _source = self._fen(tmp)
+            try:
+                fen.recu = "Bonjour"
+                fen.ouvert = True
+                appels_pack = []
+                fen.lancer_pack = lambda nom, suite=None, modele="gemma-3-1b-it": appels_pack.append(nom)
+                with mock.patch("packs.voix_installe", return_value=False):
+                    fen.basculer_lecture()
+                self.assertEqual(appels_pack, ["voix"])
+                self.assertFalse(fen.lecture_active)
+                fen.voix._source = None
+                fen.dictee_active = True
+                with mock.patch("packs.voix_installe", return_value=False):
+                    fen.basculer_dictee()
+                self.assertEqual(appels_pack, ["voix", "voix"])
+            finally:
+                fen.close()
+
+    def test_mode_hors_ligne_et_packs(self):
+        import packs
+        from tests_assistant import _Isole
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            try:
+                appels = []
+                fen.lancer_pack = lambda nom, suite=None, modele="gemma-3-1b-it": appels.append((nom, modele))
+                with mock.patch("packs.hors_ligne_installe", return_value=False), \
+                        mock.patch("packs.voix_installe", return_value=False):
+                    self.assertFalse(packs.est_installe("hors_ligne", tmp))
+                    self.assertFalse(packs.est_installe("confidentialite", tmp))
+                    self.assertFalse(packs.est_installe("voix", tmp))
+                    fen.activer_hors_ligne(True)
+                    self.assertTrue(fen.mode_hors_ligne)
+                    self.assertEqual(str(fen.reglages.value("hors_ligne")).lower(), "true")
+                    self.assertEqual(appels, [("hors_ligne", "gemma-3-1b-it")])
+                    self.assertTrue(self.sigma_mod.MODE_HORS_LIGNE)
+                    fen.activer_hors_ligne(False)
+                    self.assertFalse(self.sigma_mod.MODE_HORS_LIGNE)
+                    with mock.patch.object(self.sigma_mod.colab_sigma, "actif", return_value=True), \
+                            mock.patch.object(self.sigma_mod.colab_sigma, "demander",
+                                              side_effect=AssertionError("Colab appelé hors-ligne")), \
+                            mock.patch.object(self.sigma_mod.urllib.request, "urlopen",
+                                              side_effect=AssertionError("réseau")):
+                        self.sigma_mod._maj_mode_hors_ligne(True)
+                        flux = self.sigma_mod.demander([], __import__("threading").Event(), "m", 0.4)
+                        with self.assertRaises(AssertionError):
+                            next(flux)
+                        self.sigma_mod._maj_mode_hors_ligne(False)
             finally:
                 fen.close()
 
@@ -456,6 +510,117 @@ def _empreinte_dossier(dossier):
         (p.relative_to(dossier).as_posix(), p.read_bytes() if p.is_file() else None)
         for p in dossier.rglob("*")
         if not any(part in (".sauvegarde", ".maj_staging") for part in p.parts))
+
+
+class TestPacks(unittest.TestCase):
+    """Packs optionnels : rien n'est telecharge sans demande explicite, SHA verifie."""
+
+    def test_archives_et_telechargements_surs(self):
+        import hashlib
+        import packs
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            contenu = b"contenu de test" * 100
+            sha = hashlib.sha256(contenu).hexdigest()
+            reponse = mock.MagicMock()
+            reponse.__enter__.return_value = reponse
+            reponse.headers = {"Content-Length": str(len(contenu))}
+            reponse.read.side_effect = [contenu, b""]
+            vus = []
+            with mock.patch("urllib.request.urlopen", return_value=reponse):
+                chemin = packs._telecharger("https://exemple.invalid/f", base / "f", sha,
+                                            progres=lambda r, t: vus.append((r, t)))
+            self.assertEqual(chemin.read_bytes(), contenu)
+            self.assertEqual(vus[-1], (len(contenu), len(contenu)))
+            with self.assertRaises(ValueError):
+                with mock.patch("urllib.request.urlopen", return_value=reponse):
+                    reps = mock.MagicMock()
+                    reps.__enter__.return_value = reps
+                    reps.headers = {"Content-Length": "3"}
+                    reps.read.side_effect = [b"abc", b""]
+                    with mock.patch("urllib.request.urlopen", return_value=reps):
+                        packs._telecharger("https://exemple.invalid/f", base / "g", "0" * 64)
+            with zipfile.ZipFile(base / "ok.zip", "w") as z:
+                z.writestr("llama-server.exe", "x")
+            packs._extraire_zip(base / "ok.zip", base / "llama")
+            self.assertTrue((base / "llama" / "llama-server.exe").is_file())
+            with zipfile.ZipFile(base / "bad.zip", "w") as z:
+                z.writestr("../evil.txt", "x")
+            with self.assertRaises(ValueError):
+                packs._extraire_zip(base / "bad.zip", base / "llama")
+            self.assertFalse((base / "evil.txt").exists())
+
+    def test_pack_hors_ligne_installe_llama_et_modele(self):
+        import packs
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            with zipfile.ZipFile(base / "llama.zip", "w") as z:
+                z.writestr("llama-server.exe", "exe")
+            appels = []
+            def faux_telecharger(url, destination, sha256="", progres=None, arret=None, timeout=120):
+                appels.append(url)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                if destination.suffix == ".zip":
+                    destination.write_bytes((base / "llama.zip").read_bytes())
+                else:
+                    destination.write_bytes(b"GGUF")
+                if progres:
+                    progres(10, 10)
+                return destination
+            def faux_modele(modele, dossier_modeles=None, progres=None, arret=None):
+                cible = Path(dossier_modeles) / modele.fichier
+                cible.write_bytes(b"GGUF")
+                if progres:
+                    progres(10, 10)
+                return cible
+            with mock.patch.object(packs, "_telecharger", side_effect=faux_telecharger), \
+                    mock.patch.object(packs.modeles_locaux, "telecharger", side_effect=faux_modele):
+                ok = packs.installer_hors_ligne(dossier=base, journal=lambda _m: None)
+            self.assertTrue(ok)
+            self.assertTrue((base / "llama" / "llama-server.exe").is_file())
+            self.assertTrue((base / "modeles" / "gemma-3-1b-it-Q4_K_M.gguf").is_file())
+            self.assertEqual(packs.modeles_locaux.lire_choix(base / "modeles"),
+                             "gemma-3-1b-it-Q4_K_M.gguf")
+            self.assertTrue(any("llama-b13523" in u for u in appels))
+            self.assertTrue(packs.hors_ligne_installe(base))
+
+    def test_pack_voix_extrait_les_roues_et_verifie_etat(self):
+        import hashlib
+        import packs
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            roue = base / "fausse.whl"
+            with zipfile.ZipFile(roue, "w") as z:
+                z.writestr("faster_whisper/__init__.py", "# ok")
+                z.writestr("piper_tts/__init__.py", "# ok")
+            sha = hashlib.sha256(roue.read_bytes()).hexdigest()
+            def faux_telecharger(url, destination, sha256="", progres=None, arret=None, timeout=120):
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(roue.read_bytes())
+                if progres:
+                    progres(5, 5)
+                return destination
+            def faux_whisper(destination=None, journal=print, progres=None, arret=None):
+                dossier = Path(destination) if destination else base / "w"
+                dossier.mkdir(parents=True, exist_ok=True)
+                (dossier / "model.bin").write_bytes(b"w")
+                (dossier / "config.json").write_bytes(b"{}")
+                return True
+            def faux_piper(destination=None, journal=print, progres=None, arret=None):
+                dossier = Path(destination) if destination else base / "p"
+                dossier.mkdir(parents=True, exist_ok=True)
+                (dossier / "fr_FR-siwis-medium.onnx").write_bytes(b"p")
+                (dossier / "fr_FR-siwis-medium.onnx.json").write_bytes(b"{}")
+                return True
+            with mock.patch.object(packs, "ROUES_VOIX", (("fausse.whl", "https://x", sha),)), \
+                    mock.patch.object(packs, "_telecharger", side_effect=faux_telecharger), \
+                    mock.patch.object(packs._installer_voix, "installer", side_effect=faux_whisper), \
+                    mock.patch.object(packs._installer_voix, "installer_piper", side_effect=faux_piper):
+                ok = packs.installer_voix(dossier=base, journal=lambda _m: None)
+            self.assertTrue(ok)
+            self.assertTrue((base / "modeles" / "voix_py" / "faster_whisper" / "__init__.py").is_file())
+            self.assertTrue((base / "modeles" / "voix_py" / "piper_tts" / "__init__.py").is_file())
+            self.assertTrue(packs.voix_installe(base))
 
 
 class TestAttaquesMiseAJour(unittest.TestCase):

@@ -55,6 +55,7 @@ import mcp
 import messages_erreur
 import memoire_obsidian
 import modeles_locaux
+import packs
 import raccourcis
 import routeur_nim
 import securite
@@ -531,6 +532,35 @@ class DialogueReglages(_DialogueCarte):
         form.addRow("Recherche web :", self.combo_web)
         page.addLayout(form)
 
+        packs_titre = QLabel("Packs optionnels (téléchargés seulement à la demande)")
+        packs_titre.setStyleSheet("font-weight: 600; margin-top: 8px;")
+        page.addWidget(packs_titre)
+        self.case_hors_ligne = QCheckBox(
+            "Mode hors-ligne (secours local : llama.cpp + gemma-3-1b-it, ~850 Mo)")
+        self.case_hors_ligne.setChecked(bool(getattr(self.fen, "mode_hors_ligne", False)))
+        self.case_hors_ligne.toggled.connect(
+            lambda actif: self.fen.activer_hors_ligne(bool(actif)))
+        page.addWidget(self.case_hors_ligne)
+        self.etat_pack_hors_ligne = QLabel(
+            "Secours local : installé." if packs.hors_ligne_installe()
+            else "Secours local : non installé (Colab et NVIDIA NIM fonctionnent sans lui).")
+        self.etat_pack_hors_ligne.setWordWrap(True)
+        page.addWidget(self.etat_pack_hors_ligne)
+        ligne_secours = QHBoxLayout()
+        self.btn_secours = self._bouton("Installer le secours local", "secondaire")
+        self.btn_secours.setEnabled(not packs.hors_ligne_installe())
+        self.btn_secours.clicked.connect(self._installer_secours)
+        ligne_secours.addWidget(self.btn_secours)
+        self.combo_pack_modele = QComboBox()
+        for modele in modeles_locaux.MODELES:
+            self.combo_pack_modele.addItem(f"{modele.nom} · {modele.taille}", modele.cle)
+        ligne_secours.addWidget(self.combo_pack_modele)
+        self.btn_pack_modele = self._bouton("Installer ce modèle local", "secondaire")
+        self.btn_pack_modele.setToolTip("Télécharge llama.cpp si besoin, puis le modèle choisi.")
+        self.btn_pack_modele.clicked.connect(self._installer_modele_local)
+        ligne_secours.addWidget(self.btn_pack_modele)
+        page.addLayout(ligne_secours)
+
         ligne = QHBoxLayout()
         self.btn_statut = self._bouton("Quota && statut NVIDIA…", "secondaire")
         self.btn_statut.clicked.connect(self._statut_nim)
@@ -547,20 +577,35 @@ class DialogueReglages(_DialogueCarte):
     # ---------- onglet 2 ----------
     def _page_confidentialite(self):
         page = QVBoxLayout()
-        etat = "actif (regex + modèle local piily-small)" if filtre_pii.disponible() \
-            else "regex seule (modèle local absent ou désactivé)"
+        etat = "regex + pack renforcé piily-small" if filtre_pii.disponible() \
+            else "regex seule (zéro Mo, toujours active)"
         info = QLabel(f"Filtre de données personnelles : {etat}.\n"
-                      "Le modèle est facultatif : lance `python installer_filtre.py` "
-                      "pour l'installer dans `modele_pii/`.")
+                      "La regex ne demande aucun téléchargement. Le pack renforcé "
+                      "est facultatif et se trouve ci-dessous, dans les réglages avancés.")
         info.setWordWrap(True)
         page.addWidget(info)
         self.case_filtre_pii = QCheckBox(
-            "Utiliser le modèle local en plus de la regex (noms, adresses, numéros)")
+            "Utiliser le pack renforcé en plus de la regex (noms, adresses, numéros)")
         self.case_filtre_pii.setChecked(
             str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
         self.case_filtre_pii.toggled.connect(
             lambda actif: self._basculer_filtre(bool(actif)))
         page.addWidget(self.case_filtre_pii)
+
+        avance = QLabel("Réglages avancés — pack Confidentialité renforcée (~107 Mo)")
+        avance.setStyleSheet("font-weight: 600; margin-top: 8px;")
+        page.addWidget(avance)
+        self.label_pack_pii = QLabel(
+            "Pack installé." if packs.confidentialite_installe()
+            else "Non installé : installe-le seulement si tu veux détecter les noms "
+                 "et adresses sans format (piily-small ONNX, ~107 Mo).")
+        self.label_pack_pii.setWordWrap(True)
+        page.addWidget(self.label_pack_pii)
+        self.btn_pack_pii = self._bouton(
+            "Installer le pack Confidentialité renforcée (~107 Mo)", "secondaire")
+        self.btn_pack_pii.setEnabled(not packs.confidentialite_installe())
+        self.btn_pack_pii.clicked.connect(self._installer_pack_pii)
+        page.addWidget(self.btn_pack_pii, alignment=Qt.AlignLeft)
 
         form = QFormLayout()
         self.champ_cle = QLineEdit()
@@ -585,6 +630,44 @@ class DialogueReglages(_DialogueCarte):
         self.fen.reglages.setValue("filtre_pii", bool(actif))
         import filtre_sensible
         filtre_sensible.activer_modele_pii(bool(actif))
+
+    def _installer_secours(self):
+        self.btn_secours.setEnabled(False)
+        self.etat_pack_hors_ligne.setText(
+            "Téléchargement lancé — suivi dans la barre d'état de Sigma.")
+        def fin(ok, message):
+            self.etat_pack_hors_ligne.setText(
+                "Secours local : installé." if ok else f"Échec : {message}")
+            self.btn_secours.setEnabled(not ok)
+        self.fen.lancer_pack("hors_ligne", suite=fin)
+
+    def _installer_modele_local(self):
+        cle = self.combo_pack_modele.currentData()
+        if not cle:
+            return
+        self.btn_pack_modele.setEnabled(False)
+        self.etat_pack_hors_ligne.setText(
+            "Téléchargement lancé — suivi dans la barre d'état de Sigma.")
+        def fin(ok, message):
+            self.etat_pack_hors_ligne.setText(
+                "Modèle local et llama.cpp installés." if ok else f"Échec : {message}")
+            self.btn_pack_modele.setEnabled(not ok)
+            self.btn_secours.setEnabled(not packs.hors_ligne_installe())
+        self.fen.lancer_pack("hors_ligne", suite=fin, modele=cle)
+
+    def _installer_pack_pii(self):
+        self.btn_pack_pii.setEnabled(False)
+        self.label_pack_pii.setText(
+            "Téléchargement lancé — suivi dans la barre d'état de Sigma.")
+        def fin(ok, message):
+            if ok:
+                self.label_pack_pii.setText("Pack Confidentialité renforcée installé.")
+                if self.case_filtre_pii.isChecked():
+                    self._basculer_filtre(True)
+            else:
+                self.label_pack_pii.setText(f"Échec : {message}")
+                self.btn_pack_pii.setEnabled(True)
+        self.fen.lancer_pack("confidentialite", suite=fin)
 
     def _enregistrer_cle(self):
         cle = self.champ_cle.text().strip()
@@ -657,6 +740,12 @@ class DialogueReglages(_DialogueCarte):
         self.etat_lecture = QLabel("Lecture : prête." if lecture_ok else raison_lecture)
         self.etat_lecture.setWordWrap(True)
         page.addWidget(self.etat_lecture)
+        etat_pack = ("Pack Voix : installé." if packs.voix_installe()
+                     else "Pack Voix (~300 Mo) : non installé. Il se télécharge "
+                          "automatiquement au premier clic sur Lire ou le micro.")
+        self.etat_pack_voix = QLabel(etat_pack)
+        self.etat_pack_voix.setWordWrap(True)
+        page.addWidget(self.etat_pack_voix)
         page.addStretch(1)
         return page
 
@@ -1103,7 +1192,7 @@ class DialogueStatut(_DialogueCarte):
 class DialogueAccueil(_DialogueCarte):
     """Accueil guidé au premier lancement, dans le style de la barre flottante."""
 
-    ETAPES = ("Mode", "Modèle", "Clé API", "Confidentialité", "Notes", "MCP")
+    ETAPES = ("Mode", "Clé API", "Notes", "MCP")
     _PAGES = {
         "Mode": "_page_mode",
         "Modèle": "_page_modele_local",
@@ -1178,22 +1267,29 @@ class DialogueAccueil(_DialogueCarte):
             "le menu → Modèle en ligne.")
         intro.setWordWrap(True)
         page.addWidget(intro)
-        self.choix_local = self._bouton_choix("Rester en local (recommandé)")
+        self.choix_auto = self._bouton_choix(
+            "Colab gratuit (Gemma 4 26B) et NVIDIA NIM automatiquement (recommandé)")
         self.choix_demander = self._bouton_choix("Utiliser un modèle en ligne après mon accord")
-        self.choix_auto = self._bouton_choix("Utiliser un modèle en ligne automatiquement")
+        self.choix_local = self._bouton_choix(
+            "Mode hors-ligne (installe le secours local ~850 Mo si besoin)")
         self._modes = {self.choix_local: "jamais", self.choix_demander: "demander",
                        self.choix_auto: "auto"}
         self._groupe_modes = QButtonGroup(self)
         self._groupe_modes.setExclusive(True)
-        mode = str(self.fen.reglages.value("en_ligne", "jamais"))
+        mode = str(self.fen.reglages.value("en_ligne", "auto"))
         if mode not in MODES:
-            mode = "jamais"
+            mode = "auto"
         for bouton, valeur in self._modes.items():
             self._groupe_modes.addButton(bouton)
             bouton.setChecked(valeur == mode)
             page.addWidget(bouton)
-        aide = QLabel("En local, rien ne quitte ta machine. En ligne, le filtre de "
-                      "données personnelles reste actif.")
+        lien_colab = self._bouton("Configurer Colab gratuit (Gemma 4 26B)…", "secondaire")
+        lien_colab.clicked.connect(
+            lambda: getattr(self.fen, "ouvrir_colab", lambda: None)())
+        page.addWidget(lien_colab, alignment=Qt.AlignLeft)
+        aide = QLabel("La base fonctionne tout de suite avec Colab gratuit et NVIDIA NIM, "
+                      "sans modèle local. Le filtre de données personnelles regex est actif "
+                      "(zéro Mo). En mode hors-ligne, le secours local est téléchargé.")
         aide.setWordWrap(True)
         page.addWidget(aide)
         page.addStretch(1)
@@ -1203,10 +1299,11 @@ class DialogueAccueil(_DialogueCarte):
         page = QVBoxLayout()
         page.setSpacing(8)
         intro = QLabel(
-            "Modèle local. Aucun modèle n'est installé : Sigma ne contient pas d'IA. "
-            "Choisis le modèle que tu veux, puis clique sur Installer : Sigma le "
-            "télécharge et vérifie le fichier. Tu pourras changer plus tard en "
-            "relançant l'installateur.")
+            "Secours local (optionnel). Aucun modèle local n'est nécessaire : Colab "
+            "gratuit (Gemma 4 26B) et NVIDIA NIM fonctionnent tout de suite. Choisis un "
+            "modèle pour le hors-ligne puis clique sur Installer le secours local : "
+            "Sigma télécharge llama.cpp et le modèle, et vérifie les fichiers. Tu peux "
+            "ignorer cette étape.")
         intro.setWordWrap(True)
         page.addWidget(intro)
         choisi = modeles_locaux.lire_choix()
@@ -1239,7 +1336,7 @@ class DialogueAccueil(_DialogueCarte):
         self.barre_modele.setValue(0)
         self.barre_modele.hide()
         page.addWidget(self.barre_modele)
-        self.btn_telecharger = self._bouton("Installer ce modèle", "secondaire")
+        self.btn_telecharger = self._bouton("Installer le secours local", "secondaire")
         self.btn_telecharger.clicked.connect(self._telecharger_modele)
         page.addWidget(self.btn_telecharger, alignment=Qt.AlignLeft)
         note_colab = QLabel(
@@ -1328,8 +1425,12 @@ class DialogueAccueil(_DialogueCarte):
 
         def travail():
             try:
-                modeles_locaux.telecharger(modele, progres=progres, arret=arret)
-                etat["ok"] = True
+                ok = packs.installer_hors_ligne(
+                    progres=progres, arret=arret, journal=lambda _m: None,
+                    modele_cle=modele.cle)
+                etat["ok"] = bool(ok)
+                if not ok:
+                    etat["erreur"] = "Installation incomplète."
             except Exception as exc:
                 etat["erreur"] = str(exc) or "Téléchargement impossible."
             finally:
@@ -1352,7 +1453,7 @@ class DialogueAccueil(_DialogueCarte):
             self.barre_modele.setValue(max(0, min(100, pourcentage)))
             self.label_modele.setText(
                 f"Téléchargement en cours : {pourcentage} % "
-                f"({etat['recu'] / (1024 ** 3):.1f} Go reçus)…")
+                f"({etat['recu'] / (1024 ** 2):.0f} Mo reçus)…")
         else:
             self.label_modele.setText("Téléchargement en cours : réception des données…")
         if not etat["fini"]:
@@ -1370,6 +1471,7 @@ class DialogueAccueil(_DialogueCarte):
             self.label_modele.setText(
                 "Téléchargement terminé : le modèle est vérifié et prêt.")
             self.btn_telecharger.setEnabled(False)
+            threading.Thread(target=serveur_local.demarrer_en_fond, daemon=True).start()
             modele = self.modele_selectionne()
             if modele is not None:
                 texte = f"{modele.nom} · {modele.taille}"
@@ -1414,28 +1516,18 @@ class DialogueAccueil(_DialogueCarte):
         page.setSpacing(8)
         intro = QLabel(
             "Filtre de données personnelles. La regex repère les e-mails, téléphones, "
-            "IBAN et adresses. Le modèle local optionnel ajoute les noms et adresses "
-            "sans format. Tout reste sur ta machine.")
+            "IBAN et adresses : elle est active tout de suite et ne prend aucun espace "
+            "disque. Le pack Confidentialité renforcée (~107 Mo) est facultatif : "
+            "installe-le seulement si tu veux, dans Réglages → Confidentialité "
+            "(réglages avancés). Tout reste sur ta machine.")
         intro.setWordWrap(True)
         page.addWidget(intro)
         self.case_filtre = self._bouton_choix(
-            "Utiliser le filtre renforcé (regex + modèle local si installé)")
+            "Utiliser le pack renforcé s'il est installé (noms, adresses, numéros)")
         self.case_filtre.setChecked(
             str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1"))
         page.addWidget(self.case_filtre)
-        self.label_pii = QLabel("")
-        self.label_pii.setWordWrap(True)
-        page.addWidget(self.label_pii)
-        self.barre_pii = BarreGoogle()
-        self.barre_pii.setRange(0, 100)
-        self.barre_pii.setValue(0)
-        self.barre_pii.hide()
-        page.addWidget(self.barre_pii)
-        self.btn_pii = self._bouton("Installer le petit modèle PII", "secondaire")
-        self.btn_pii.clicked.connect(self._installer_pii)
-        page.addWidget(self.btn_pii, alignment=Qt.AlignLeft)
         page.addStretch(1)
-        self._maj_pii()
         return page
 
     def _maj_pii(self):
@@ -1620,6 +1712,9 @@ class DialogueAccueil(_DialogueCarte):
                 else:
                     self.fen.reglages.setValue("en_ligne", mode)
                 self.fen.mode_en_ligne = mode
+                if (mode == "jamais" and not packs.hors_ligne_installe()
+                        and hasattr(self.fen, "lancer_pack")):
+                    self.fen.lancer_pack("hors_ligne")
         if hasattr(self, "champ_cle"):
             cle = self.champ_cle.text().strip()
             if cle:
