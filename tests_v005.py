@@ -1321,6 +1321,27 @@ class TestColab(unittest.TestCase):
             with self.assertRaises(colab_sigma.ColabErreur):
                 colab_sigma.appel_outil("execute_code")
 
+    def test_requete_mcp_reessaie_apres_429(self):
+        import urllib.error
+        import colab_sigma
+        echec = urllib.error.HTTPError(
+            colab_sigma.MCP_URL, 429, "Too Many", {"Retry-After": "1"}, None)
+        reponse = mock.MagicMock()
+        reponse.__enter__.return_value = reponse
+        reponse.read.return_value = b'{"jsonrpc":"2.0","id":1,"result":{"ok":true}}'
+        appels = []
+        def faux_urlopen(*a, **k):
+            appels.append(1)
+            if len(appels) == 1:
+                raise echec
+            return reponse
+        with mock.patch.object(colab_sigma.urllib.request, "urlopen", side_effect=faux_urlopen), \
+                mock.patch.object(colab_sigma.time, "sleep") as dormir:
+            resultat = colab_sigma._requete_mcp("tools/list", authentifie=False)
+        self.assertEqual(resultat, {"ok": True})
+        self.assertEqual(len(appels), 2)
+        dormir.assert_called_once_with(5)
+
     def test_lire_reponse_sse(self):
         import colab_sigma
         sse = 'event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n\n'

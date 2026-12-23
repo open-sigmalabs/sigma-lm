@@ -1803,8 +1803,10 @@ class DialogueColab(_DialogueCarte):
             "une fenêtre de navigation privée. Sinon, utilise ton propre client OAuth "
             "(gratuit) : <a href=\"https://console.cloud.google.com/apis/credentials\">"
             "API et services → Identifiants</a> → Créer des identifiants → ID client OAuth → "
-            "Application de bureau. Colle l'identifiant et le secret ci-dessous (ton compte "
-            "devra peut-être accepter l'avertissement « application non vérifiée »).")
+            "Application de bureau. Colle l'identifiant et le secret ci-dessous. Dans "
+            "<a href=\"https://console.cloud.google.com/auth/scopes\">Accès aux données</a>, "
+            "ajoute les permissions Colab, Cloud et Drive si Google les demande, et "
+            "accepte l'avertissement « application non vérifiée ».")
         aide_400.setWordWrap(True)
         aide_400.setOpenExternalLinks(True)
         aide_400.setTextInteractionFlags(Qt.TextBrowserInteraction)

@@ -658,22 +658,37 @@ def _requete_mcp(methode: str, params: dict | None = None,
             entetes["x-goog-user-project"] = projet
     requete = urllib.request.Request(
         MCP_URL, data=json.dumps(corps).encode("utf-8"), headers=entetes)
-    try:
-        with urllib.request.urlopen(requete, timeout=timeout) as reponse:
-            message = _lire_reponse_http(reponse.read().decode("utf-8", "replace"))
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")[:400]
-        if exc.code == 401:
-            raise ColabErreur("Connexion Google refusée : reconnecte-toi dans Réglages → Colab.") from None
-        if exc.code == 403:
-            raise ColabErreur(
-                "Google refuse l'accès (403). Vérifie l'ID de projet Google Cloud et que "
-                "l'API Colab est activée pour ce projet.") from None
-        if exc.code == 429:
-            raise ColabErreur("Limite de requêtes Colab atteinte : réessaie dans un instant.") from None
-        raise ColabErreur(f"Erreur Colab (HTTP {exc.code}) : {detail}") from None
-    except OSError as exc:
-        raise ColabErreur(f"Colab inaccessible (réseau) : {exc}") from None
+    for essai in range(5):
+        try:
+            with urllib.request.urlopen(requete, timeout=timeout) as reponse:
+                message = _lire_reponse_http(reponse.read().decode("utf-8", "replace"))
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429 and essai < 4:
+                try:
+                    delai = int(str(exc.headers.get("Retry-After", "") or "0"))
+                except (TypeError, ValueError):
+                    delai = 0
+                if delai <= 0:
+                    delai = 15 * (essai + 1)
+                time.sleep(min(90, max(5, delai)))
+                continue
+            detail = exc.read().decode("utf-8", "replace")[:400]
+            if exc.code == 401:
+                raise ColabErreur("Connexion Google refusée : reconnecte-toi dans Réglages → Colab.") from None
+            if exc.code == 403:
+                raise ColabErreur(
+                    "Google refuse l'accès (403). Vérifie l'ID de projet Google Cloud et que "
+                    "l'API Colab est activée pour ce projet.") from None
+            if exc.code == 429:
+                raise ColabErreur(
+                    "Google limite temporairement les requêtes Colab. Réessaie dans une minute.") from None
+            raise ColabErreur(f"Erreur Colab (HTTP {exc.code}) : {detail}") from None
+        except OSError as exc:
+            raise ColabErreur(f"Colab inaccessible (réseau) : {exc}") from None
+    else:
+        raise ColabErreur(
+            "Google limite temporairement les requêtes Colab. Réessaie dans une minute.")
     if "error" in message and message.get("error"):
         erreur = message["error"]
         texte = erreur.get("message") if isinstance(erreur, dict) else str(erreur)
@@ -928,14 +943,21 @@ def demarrer(progression=None, session_attendue: str = "") -> None:
     if cache and not drive_id:
         dire("Le modèle sera ensuite sauvegardé sur Google Drive pour les prochaines sessions.")
     debut = time.monotonic()
-    limite = 1500
+    limite = 2400
     while time.monotonic() - debut < limite:
         if session_attendue and session_attendue() is False:
             return
-        sortie = executer(
-            "import pathlib\n"
-            "p = pathlib.Path('/content/sigma/status')\n"
-            "print(p.read_text() if p.exists() else '')\n", timeout=90)
+        try:
+            sortie = executer(
+                "import pathlib\n"
+                "p = pathlib.Path('/content/sigma/status')\n"
+                "print(p.read_text() if p.exists() else '')\n", timeout=90)
+        except ColabErreur as exc:
+            if "limite" in str(exc).lower() or "429" in str(exc):
+                dire("Google limite les requêtes Colab : nouvelle tentative dans 30 s…")
+                time.sleep(30)
+                continue
+            raise
         etat = str(sortie.get("stdout", "") or "").strip()
         if etat.startswith("READY"):
             break
@@ -948,7 +970,7 @@ def demarrer(progression=None, session_attendue: str = "") -> None:
             raise ColabErreur(f"Échec du démarrage Colab : {etat}. {detail}".strip())
         minutes = int((time.monotonic() - debut) // 60)
         dire(f"Préparation en cours ({minutes} min) : téléchargement et chargement du modèle…")
-        time.sleep(5)
+        time.sleep(15)
     else:
         raise ColabErreur("La session Colab n'est pas prête après 25 minutes. Réessaie.")
     dire("Test du modèle…")
