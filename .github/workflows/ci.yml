@@ -195,7 +195,7 @@ jobs:
       - name: Installer les dependances
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python -m pip install -r requirements.txt coverage==7.18.0
 
       - name: Verifier que tout compile
         run: >
@@ -203,13 +203,16 @@ jobs:
           [py_compile.compile(str(p), doraise=True)
           for p in list(pathlib.Path('.').glob('*.py')) + list(pathlib.Path('tests').glob('*.py')) + [pathlib.Path('sigma.pyw')]]"
 
-      - name: Lancer les tests
+      - name: Lancer les tests avec coverage
         run: >-
-          python -m unittest -v
+          python -m coverage run -m unittest -v
           tests_assistant
           tests_architecture
           tests_audit
           tests_entreprise
+
+      - name: Afficher le rapport coverage et verifier le seuil
+        run: python -m coverage report --show-missing --fail-under=65
 
       - name: Verifier les regressions d'evaluation (> 2 %)
         run: python evals/eval_runner.py --check-regression

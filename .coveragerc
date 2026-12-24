@@ -1,0 +1,42 @@
+# Configuration coverage.py : mesure le code de Sigma, sans les tests ni les
+# modules externes (shibokensupport est un module synthetique de PySide6 dont
+# le faux __file__ declenche l'erreur "No source for code").
+[run]
+branch = True
+source = .
+omit =
+    tests
+    tests/*
+    tests_*.py
+    shibokensupport*
+    */shibokensupport/*
+    pyscript
+    */pyscript
+    signature_bootstrap.py
+    */signature_bootstrap.py
+    archive/*
+    llama/*
+    modeles/*
+    Memoire/*
+    evals/*
+    build/*
+    dist/*
+    build_hooks/*
+    .venv/*
+    __pycache__/*
+    */__pycache__/*
+    assets/*
+    locales/*
+    screenshots/*
+    skills/*
+    skills.exemple/*
+    temp_gl/*
+    .sauvegarde/*
+
+[report]
+show_missing = True
+precision = 1
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:
+    raise NotImplementedError

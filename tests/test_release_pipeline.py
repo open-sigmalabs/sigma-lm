@@ -220,6 +220,29 @@ class TestPipelineRelease(unittest.TestCase):
                 self.assertTrue(ligne.rstrip().endswith("\\"), f"ligne {i + 1} : hash non rattache")
                 self.assertTrue(lignes[i + 1].lstrip().startswith("--hash=sha256:"), i + 1)
 
+    def test_coverage_configure_et_seuil_ci(self):
+        coveragerc = (ROOT / ".coveragerc").read_text(encoding="utf-8")
+        for motif in (
+            "tests/*",
+            "tests_*.py",
+            "shibokensupport*",
+            "*/shibokensupport/*",
+            "pyscript",
+            "signature_bootstrap.py",
+            "evals/*",
+            "llama/*",
+            "archive/*",
+            "build/*",
+            "dist/*",
+        ):
+            self.assertIn(motif, coveragerc, motif)
+        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("coverage==", ci)
+        self.assertIn("-m coverage run", ci)
+        self.assertIn("-m coverage report", ci)
+        self.assertIn("--show-missing", ci)
+        self.assertIn("--fail-under=65", ci)
+
 
 if __name__ == "__main__":
     unittest.main()
