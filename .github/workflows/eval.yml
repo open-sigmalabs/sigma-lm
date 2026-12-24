@@ -1,0 +1,67 @@
+name: Evaluation
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: eval-nightly
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    name: Benchmark nightly (routage, maths, PII)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Installer les dependances
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Lancer le benchmark et verifier les regressions (> 2 %)
+        run: python evals/eval_runner.py --check-regression --rapport eval_report.json
+
+      - name: Publier le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: |
+            eval_report.json
+            eval_report.md
+          if-no-files-found: ignore
+
+      - name: Ouvrir une alerte CI en cas de regression
+        if: failure()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $titre = "Alerte evaluation : regression > 2 %"
+          $ouvertes = gh issue list --state open --search $titre --json title --jq '.[].title'
+          if ($ouvertes -contains $titre) {
+            Write-Host "Alerte deja ouverte : $titre"
+          } elseif (Test-Path eval_report.md) {
+            gh issue create --title $titre --body-file eval_report.md
+          } else {
+            gh issue create --title $titre --body "Le benchmark nightly a echoue. Voir le journal du workflow."
+          }

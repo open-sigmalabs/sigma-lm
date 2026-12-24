@@ -328,6 +328,7 @@ et avec une chaîne de hachage.
     python -m ruff format --check .
     python -m ruff check .
     python -m mypy
+    python evals/eval_runner.py --check-regression
     python -m unittest tests_assistant tests_architecture tests_entreprise tests_audit
 
 mypy vérifie en mode strict les modules cœur listés dans `[tool.mypy]` de

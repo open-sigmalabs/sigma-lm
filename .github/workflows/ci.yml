@@ -112,3 +112,6 @@ jobs:
           tests_architecture
           tests_audit
           tests_entreprise
+
+      - name: Verifier les regressions d'evaluation (> 2 %)
+        run: python evals/eval_runner.py --check-regression

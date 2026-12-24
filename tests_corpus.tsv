@@ -162,3 +162,340 @@ modele	Résume le dossier de Paul Durand et son salaire de 2500 euros
 modele	Analyse le fichier C:\Users\Simon\Documents\paie.xlsx
 modele	Explique pourquoi mon salaire de 3000 euros est imposé
 devise	3000 euros en dollars
+commande	/mode apprentissage
+commande	/lire src/app.py
+commande	/lire rapport.txt
+commande	/lire todo.txt
+commande	/lire config.json
+commande	/ecrire test.py
+commande	/ecrire notes.md
+commande	/ecrire main.py
+commande	/ecrire script.py
+commande	/fichiers tests
+commande	/fichiers docs
+commande	/fichiers data
+commande	/fichiers scripts
+commande	/fichiers evals
+commande	/lire document_1.md
+commande	/lire document_2.md
+commande	/lire document_3.md
+commande	/lire document_4.md
+commande	/lire document_5.md
+commande	/lire document_6.md
+commande	/lire document_7.md
+commande	/lire document_8.md
+commande	/lire document_9.md
+commande	/lire document_10.md
+commande	/lire document_11.md
+commande	/lire document_12.md
+commande	/lire document_13.md
+commande	/lire document_14.md
+commande	/lire document_15.md
+commande	/lire document_16.md
+commande	/lire document_17.md
+commande	/lire document_18.md
+commande	/lire document_19.md
+commande	/lire document_20.md
+commande	/ecrire fichier_1.py
+commande	/ecrire fichier_2.py
+commande	/ecrire fichier_3.py
+carte	itinéraire de Nantes à Toulouse
+carte	où est Nantes ?
+carte	où se trouve Nantes
+carte	carte de Nantes
+carte	montre-moi la carte de Nantes
+carte	distance entre Nantes et Toulouse
+carte	comment aller à Nantes
+carte	trajet de Nantes à Toulouse en voiture
+carte	Nantes -> Toulouse
+carte	restaurants près de Nantes
+carte	boulangerie à Nantes
+carte	trouve-moi un hôtel à Nantes
+carte	pharmacie autour de Nantes
+carte	restaurant italien près de Nantes
+carte	itinéraire de Angers à Lille
+carte	où est Angers ?
+carte	où se trouve Angers
+carte	carte de Angers
+carte	montre-moi la carte de Angers
+carte	distance entre Angers et Lille
+carte	comment aller à Angers
+carte	itinéraire vers Angers
+carte	trajet de Angers à Lille en voiture
+carte	Angers -> Lille
+carte	restaurants près de Angers
+carte	boulangerie à Angers
+carte	trouve-moi un hôtel à Angers
+carte	pharmacie autour de Angers
+carte	restaurant italien près de Angers
+carte	itinéraire de Rennes à Strasbourg
+carte	où est Rennes ?
+carte	où se trouve Rennes
+carte	carte de Rennes
+carte	montre-moi la carte de Rennes
+carte	distance entre Rennes et Strasbourg
+carte	comment aller à Rennes
+carte	itinéraire vers Rennes
+carte	trajet de Rennes à Strasbourg en voiture
+carte	Rennes -> Strasbourg
+carte	restaurants près de Rennes
+carte	boulangerie à Rennes
+carte	trouve-moi un hôtel à Rennes
+carte	pharmacie autour de Rennes
+carte	restaurant italien près de Rennes
+carte	itinéraire de Bordeaux à Nice
+carte	où est Bordeaux ?
+carte	où se trouve Bordeaux
+carte	carte de Bordeaux
+carte	montre-moi la carte de Bordeaux
+carte	distance entre Bordeaux et Nice
+carte	comment aller à Bordeaux
+carte	itinéraire vers Bordeaux
+carte	trajet de Bordeaux à Nice en voiture
+carte	Bordeaux -> Nice
+carte	restaurants près de Bordeaux
+carte	boulangerie à Bordeaux
+carte	trouve-moi un hôtel à Bordeaux
+carte	pharmacie autour de Bordeaux
+devise	convertis 1 euros en dollars
+devise	combien font 1 dollars en euros
+devise	convertis 1 euros en livres sterling
+devise	combien font 1 livres sterling en euros
+devise	convertis 1 euros en yens
+devise	combien font 1 yens en euros
+devise	convertis 1 euros en francs suisses
+devise	combien font 1 francs suisses en euros
+devise	convertis 1 dollars en yens
+devise	combien font 1 yens en dollars
+devise	convertis 1 euros en yuans
+devise	combien font 1 yuans en euros
+devise	combien font 2 euros en dollars
+devise	convertis 2 dollars en euros
+devise	combien font 2 euros en livres sterling
+devise	convertis 2 livres sterling en euros
+devise	combien font 2 euros en yens
+devise	convertis 2 yens en euros
+devise	combien font 2 euros en francs suisses
+devise	convertis 2 francs suisses en euros
+devise	combien font 2 dollars en yens
+devise	convertis 2 yens en dollars
+devise	combien font 2 euros en yuans
+devise	convertis 2 yuans en euros
+devise	convertis 3 euros en dollars
+devise	combien font 3 dollars en euros
+devise	convertis 3 euros en livres sterling
+devise	combien font 3 livres sterling en euros
+devise	convertis 3 euros en yens
+devise	combien font 3 yens en euros
+devise	convertis 3 euros en francs suisses
+maths	Combien font 2+1*1 ?
+maths	Combien font 2+1*2 ?
+maths	Combien font 2+1*3 ?
+maths	Combien font 2+2*1 ?
+maths	Combien font 2+2*2 ?
+maths	Combien font 2+3*1 ?
+maths	Combien font 2+3*2 ?
+maths	Combien font 2+3*3 ?
+maths	Combien font 2+4*1 ?
+maths	Combien font 2+4*2 ?
+maths	Combien font 2+4*3 ?
+maths	Combien font 2+5*1 ?
+maths	Combien font 2+5*2 ?
+maths	Combien font 2+5*3 ?
+maths	Combien font 2+6*1 ?
+maths	Combien font 2+6*2 ?
+maths	Combien font 2+6*3 ?
+maths	Combien font 2+7*1 ?
+maths	Combien font 2+7*2 ?
+maths	Combien font 2+7*3 ?
+maths	Combien font 2+8*1 ?
+maths	Combien font 2+8*2 ?
+maths	Combien font 2+8*3 ?
+maths	Combien font 3+1*1 ?
+maths	Combien font 3+1*2 ?
+maths	Combien font 3+1*3 ?
+maths	Combien font 3+2*1 ?
+maths	Combien font 3+2*2 ?
+maths	Combien font 3+2*3 ?
+maths	Combien font 3+3*1 ?
+maths	Combien font 3+3*2 ?
+maths	Combien font 3+3*3 ?
+maths	Combien font 3+4*1 ?
+maths	Combien font 3+4*2 ?
+maths	Combien font 3+4*3 ?
+maths	Combien font 3+5*1 ?
+maths	Combien font 3+5*2 ?
+maths	Combien font 3+5*3 ?
+maths	Combien font 3+6*1 ?
+maths	Combien font 3+6*2 ?
+maths	Combien font 3+6*3 ?
+maths	Combien font 3+7*1 ?
+maths	Combien font 3+7*2 ?
+maths	Combien font 3+7*3 ?
+maths	Combien font 3+8*1 ?
+maths	Combien font 3+8*2 ?
+maths	Combien font 3+8*3 ?
+maths	Combien font 4+1*1 ?
+maths	Combien font 4+1*2 ?
+maths	Combien font 4+1*3 ?
+maths	Combien font 4+2*1 ?
+maths	Combien font 4+2*2 ?
+maths	Combien font 4+2*3 ?
+maths	Combien font 4+3*1 ?
+maths	Combien font 4+3*2 ?
+maths	Combien font 4+3*3 ?
+maths	Combien font 4+4*1 ?
+maths	Combien font 4+4*2 ?
+maths	Combien font 4+4*3 ?
+maths	Combien font 4+5*1 ?
+maths	Combien font 4+5*2 ?
+maths	Combien font 4+5*3 ?
+maths	Combien font 4+6*1 ?
+outils	5% de 80
+outils	combien font 5% de 80 ?
+outils	5% de 120
+outils	combien font 5% de 120 ?
+outils	5% de 150
+outils	combien font 5% de 150 ?
+outils	5% de 200
+outils	combien font 5% de 200 ?
+outils	5% de 250
+outils	combien font 5% de 250 ?
+outils	5% de 300
+outils	combien font 5% de 300 ?
+outils	5% de 400
+outils	combien font 5% de 400 ?
+outils	5% de 500
+outils	combien font 5% de 500 ?
+outils	10% de 80
+outils	combien font 10% de 80 ?
+outils	10% de 120
+outils	combien font 10% de 120 ?
+outils	10% de 150
+outils	combien font 10% de 150 ?
+outils	10% de 200
+outils	combien font 10% de 200 ?
+outils	10% de 250
+outils	combien font 10% de 250 ?
+outils	10% de 300
+outils	combien font 10% de 300 ?
+outils	10% de 400
+outils	combien font 10% de 400 ?
+outils	10% de 500
+outils	combien font 10% de 500 ?
+probleme	Un train roule à 60 km/h pendant 1h, quelle distance ?
+probleme	Un train roule à 60 km/h pendant 2h, quelle distance ?
+probleme	Un train roule à 60 km/h pendant 3h, quelle distance ?
+probleme	Un train roule à 60 km/h pendant 4h, quelle distance ?
+probleme	Un train roule à 60 km/h pendant 5h, quelle distance ?
+probleme	Un train roule à 70 km/h pendant 1h, quelle distance ?
+probleme	Un train roule à 70 km/h pendant 2h, quelle distance ?
+probleme	Un train roule à 70 km/h pendant 3h, quelle distance ?
+probleme	Un train roule à 70 km/h pendant 4h, quelle distance ?
+probleme	Un train roule à 70 km/h pendant 5h, quelle distance ?
+probleme	Un train roule à 80 km/h pendant 1h, quelle distance ?
+probleme	Un train roule à 80 km/h pendant 2h, quelle distance ?
+probleme	Un train roule à 80 km/h pendant 3h, quelle distance ?
+probleme	Un train roule à 80 km/h pendant 4h, quelle distance ?
+probleme	Un train roule à 80 km/h pendant 5h, quelle distance ?
+probleme	Un train roule à 90 km/h pendant 1h, quelle distance ?
+probleme	Un train roule à 90 km/h pendant 2h, quelle distance ?
+probleme	Un train roule à 90 km/h pendant 3h, quelle distance ?
+probleme	Un train roule à 90 km/h pendant 4h, quelle distance ?
+refus	calcule 2^1000000
+refus	calcule 2^2000000
+refus	calcule 2^5000000
+refus	calcule 2^9999999
+refus	calcule 2^10000000
+refus	factorielle de 10000
+refus	factorielle de 50000
+refus	factorielle de 99999
+refus	factorielle de 200000
+refus	calcule 9^999999
+refus	calcule 9^1000000
+refus	calcule 9^5000000
+refus	calcule 10^999999
+app	ouvre le bloc-notes
+app	ouvre firefox
+app	ouvre chrome
+app	ouvre notepad
+app	ouvre paint
+app	ouvre le terminal
+app	ouvre edge
+app	ouvre vscode
+app	ouvre le gestionnaire des taches
+app	ouvre les parametres
+app	ouvre la calculatrice Windows
+app	ouvre Microsoft Edge
+app	ouvre Google Chrome
+app	ouvre le bloc notes
+app	ouvre notepad.exe
+app	ferme la calculatrice
+app	ferme le bloc-notes
+app	ferme firefox
+app	ferme chrome
+app	ferme notepad
+app	ferme paint
+app	ferme le terminal
+modele	Explique-moi la photosynthèse simplement
+modele	Raconte-moi une anecdote sur la photosynthèse
+modele	Quels sont les avantages de la photosynthèse ?
+modele	Quelle est l'histoire de la photosynthèse ?
+modele	Pourquoi la photosynthèse est intéressant ?
+modele	Donne-moi des idées autour de la photosynthèse
+modele	Comment débuter avec la photosynthèse ?
+modele	Quelles sont les erreurs à éviter avec la photosynthèse ?
+modele	Résume les grands principes de la photosynthèse
+modele	Compare deux approches de la photosynthèse
+modele	Explique-moi la cuisine italienne simplement
+modele	Raconte-moi une anecdote sur la cuisine italienne
+modele	Quels sont les avantages de la cuisine italienne ?
+modele	Quelle est l'histoire de la cuisine italienne ?
+modele	Pourquoi la cuisine italienne est intéressant ?
+modele	Donne-moi des idées autour de la cuisine italienne
+modele	Comment débuter avec la cuisine italienne ?
+modele	Quelles sont les erreurs à éviter avec la cuisine italienne ?
+modele	Résume les grands principes de la cuisine italienne
+modele	Compare deux approches de la cuisine italienne
+modele	Explique-moi le jazz simplement
+modele	Raconte-moi une anecdote sur le jazz
+modele	Quels sont les avantages de le jazz ?
+modele	Quelle est l'histoire de le jazz ?
+modele	Pourquoi le jazz est intéressant ?
+modele	Donne-moi des idées autour de le jazz
+modele	Comment débuter avec le jazz ?
+modele	Quelles sont les erreurs à éviter avec le jazz ?
+modele	Résume les grands principes de le jazz
+modele	Compare deux approches de le jazz
+modele	Explique-moi l'intelligence artificielle simplement
+modele	Raconte-moi une anecdote sur l'intelligence artificielle
+modele	Quels sont les avantages de l'intelligence artificielle ?
+modele	Quelle est l'histoire de l'intelligence artificielle ?
+modele	Pourquoi l'intelligence artificielle est intéressant ?
+modele	Donne-moi des idées autour de l'intelligence artificielle
+modele	Comment débuter avec l'intelligence artificielle ?
+modele	Quelles sont les erreurs à éviter avec l'intelligence artificielle ?
+modele	Résume les grands principes de l'intelligence artificielle
+modele	Compare deux approches de l'intelligence artificielle
+modele	Explique-moi la peinture impressionniste simplement
+modele	Raconte-moi une anecdote sur la peinture impressionniste
+modele	Quels sont les avantages de la peinture impressionniste ?
+modele	Quelle est l'histoire de la peinture impressionniste ?
+modele	Pourquoi la peinture impressionniste est intéressant ?
+modele	Donne-moi des idées autour de la peinture impressionniste
+modele	Comment débuter avec la peinture impressionniste ?
+modele	Quelles sont les erreurs à éviter avec la peinture impressionniste ?
+modele	Résume les grands principes de la peinture impressionniste
+modele	Compare deux approches de la peinture impressionniste
+modele	Explique-moi les abeilles simplement
+modele	Raconte-moi une anecdote sur les abeilles
+modele	Quels sont les avantages de les abeilles ?
+modele	Quelle est l'histoire de les abeilles ?
+modele	Pourquoi les abeilles est intéressant ?
+modele	Donne-moi des idées autour de les abeilles
+modele	Comment débuter avec les abeilles ?
+modele	Quelles sont les erreurs à éviter avec les abeilles ?
+modele	Résume les grands principes de les abeilles
+modele	Compare deux approches de les abeilles
+modele	Explique-moi le chocolat simplement
+modele	Raconte-moi une anecdote sur le chocolat

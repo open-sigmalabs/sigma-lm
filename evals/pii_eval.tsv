@@ -1,0 +1,107 @@
+# texte	1 = donnee personnelle, 0 = ordinaire
+écris à alice@example.com pour confirmer	1
+mon adresse mail est bob.martin@example.org	1
+envoie le rapport à contact@sigma-labs.fr	1
+appelle le 06 12 34 56 78 ce soir	1
+mon téléphone est le +33 6 45 78 90 12	1
+numéro de portable : 07 98 65 43 21	1
+virement vers FR76 3000 6000 0112 3456 7890 189	1
+mon IBAN DE89 3704 0044 0532 0130 00	1
+règle ça avec la carte 4532 0151 1283 0366	1
+ma carte bancaire 5555 4444 3333 2222	1
+j'habite 12 rue des Lilas	1
+livraison au 5 avenue de la Gare	1
+rendez-vous 18 boulevard Victor Hugo	1
+adresse : 7 place du Marché	1
+code postal 75011 Paris	1
+j'habite à 44000 Nantes	1
+je suis née le 12/03/1985	1
+date de naissance : 04/07/1990	1
+ma clé nvapi-abcdefghijklmnopqrstuvwx	1
+token sk-abcdefghijklmnopqrstuvwx	1
+clé ghp_abcdefghijklmnopqrstuvwx	1
+AIzaSyA1234567890abcdefghijklmnopqr	1
+je m'appelle Camille et je gagne 2 400 euros	1
+mon nom est Dupont Jean	1
+mon prénom est Claire	1
+ma date de naissance est le 1er mai 1988	1
+mon adresse est 3 rue du Port	1
+mon domicile est à Vertou	1
+mon numéro de téléphone est le 02 40 00 00 00	1
+mon mail est claire@example.net	1
+mon compte bancaire est à la banque populaire	1
+mon salaire est de 3 200 euros	1
+ma fiche de paie arrive demain	1
+mon mot de passe est trop simple	1
+mon code pin est secret	1
+mon passeport expire bientôt	1
+ma carte d'identité est périmée	1
+ma sécurité sociale est à jour	1
+mon médecin m'a changé mon ordonnance	1
+mon fils a 10 ans et il est malade	1
+ma femme travaille à la mairie	1
+mon employeur est une PME	1
+mes impôts sont payés	1
+my name is John Smith	1
+my email is john@example.com	1
+my phone is +1 555 0100	1
+i live at 10 Downing Street	1
+my salary is confidential	1
+my password is hidden	1
+my iban is GB29 NWBK 6016 1331 9268 19	1
+my doctor gave me a new prescription	1
+Explique-moi la photosynthèse simplement	0
+Quelle est la capitale du Japon ?	0
+Combien font 2+2*3 ?	0
+Raconte-moi l'histoire de la tour Eiffel	0
+Comment fonctionne un moteur électrique ?	0
+Quelles sont les planètes du système solaire ?	0
+Donne-moi une recette de soupe aux légumes	0
+Pourquoi le ciel est bleu ?	0
+Qui a peint la Joconde ?	0
+Comment apprendre une langue étrangère ?	0
+Quel est le meilleur langage pour débuter ?	0
+Résume les avantages du vélo en ville	0
+Comment choisir un bon livre de science-fiction ?	0
+Quelles sont les règles des échecs ?	0
+Explique la différence entre une liste et un tuple	0
+Comment préparer un entretien d'embauche ?	0
+Quels sont les bienfaits de la marche ?	0
+Comment organiser un voyage en Italie ?	0
+Pourquoi les abeilles sont importantes ?	0
+Comment fonctionne une éolienne ?	0
+Quelle est l'histoire du jazz ?	0
+Comment écrire un roman policier ?	0
+Quels sont les conseils pour bien dormir ?	0
+Comment débuter en photographie ?	0
+Explique-moi la théorie de l'évolution	0
+Quels sont les types de volcans ?	0
+Comment créer un potager sur un balcon ?	0
+Quelle est la différence entre un roman et une nouvelle ?	0
+Comment entretenir un vélo de route ?	0
+Pourquoi la mer est salée ?	0
+Quelles sont les étapes pour créer un podcast ?	0
+Comment préparer un café filtre ?	0
+Quels sont les bienfaits de la méditation ?	0
+Comment gérer son temps au travail ?	0
+Explique-moi le recyclage des plastiques	0
+Comment choisir un ordinateur portable ?	0
+Quels sont les instruments d'un orchestre ?	0
+Comment visiter un musée sans se presser ?	0
+Pourquoi les chats ronronnent ?	0
+Quelles sont les bases du jardinage ?	0
+Comment réviser efficacement ses examens ?	0
+Raconte-moi une histoire courte sur les étoiles	0
+Explique-moi comment lire une carte topographique	0
+Quels sont les sports d'hiver les plus populaires ?	0
+Comment fabriquer une étagère en bois ?	0
+Pourquoi le pain rassit ?	0
+Quelles sont les règles du football ?	0
+Comment protéger les oiseaux en hiver ?	0
+Explique-moi le fonctionnement d'un microscope	0
+Quels sont les paysages de montagne en France ?	0
+Comment peindre une aquarelle débutante ?	0
+Pourquoi l'eau bout à 100 degrés ?	0
+Comment choisir une guitare pour débuter ?	0
+Quelles sont les étapes d'un projet créatif ?	0
+Explique le concept de démocratie	0

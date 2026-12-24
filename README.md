@@ -295,7 +295,9 @@ The suite contains 397 tests. It covers solvers, n-th roots, security, the PII f
 
 The `.github/workflows/ci.yml` workflow compiles all files and runs the suite on `windows-latest` on every push to `main` and on every pull request. The file `sigma.pyw` runs as a script, and `build_exe.ps1` builds the single-file executable in `dist\Sigma.exe`.
 
-`tests_corpus.tsv` lists sample sentences and the expected tool. When a sentence is misrouted, add it to the corpus before fixing the routing.
+`tests_corpus.tsv` lists 500 sample sentences and the expected tool. When a sentence is misrouted, add it to the corpus before fixing the routing.
+
+The evaluation harness `evals/eval_runner.py` runs a nightly benchmark: routing exactness on `tests_corpus.tsv`, maths exact match (EM) via `maths_numworks`/`calcul.py` on `evals/maths_eval.tsv`, and PII F1 on `evals/pii_eval.tsv` through `filtre_sensible.py`/`filtre_pii.py`. It compares the results with `evals/baseline.json` and raises an alert when a metric drops by more than 2 percentage points (`python evals/eval_runner.py --check-regression`). The workflow `.github/workflows/eval.yml` runs it every night, publishes the report and opens an issue on regression.
 
 `verif_windows.py` checks encryption, `pythonw`, application closing, capture, and rendering.
 
