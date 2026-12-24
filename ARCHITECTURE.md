@@ -29,6 +29,7 @@ Trois règles structurent le code :
 | Module | Rôle |
 | --- | --- |
 | `sigma.pyw` | fenêtre `Sigma`, état, câblage des widgets, fil de génération, point d'entrée |
+| `sigma_demande.py` | helpers de `sigma.pyw` : messages, demande locale en flux, police |
 | `barre_disposition.py` | tailles, positions, visibilité, transitions, déplacement |
 | `barre_peinture.py` | dessin de la barre, de la carte de réponse et de l'écran d'écoute |
 | `barre_envoi.py` | pièces jointes, saisie, commandes `/`, aiguillage d'une demande |
@@ -57,7 +58,7 @@ Trois règles structurent le code :
 | `routeur_nim.py` | envoi vers NVIDIA NIM (clé chiffrée, quota, catégories) |
 | `routeur_gemini.py` | envoi vers Gemini, quota Google, repli local |
 | `serveur_local.py` | démarrage de `llama-server.exe` et modèle servi |
-| `colab_sigma.py` | session Colab T4 gratuite (OAuth Google, MCP Colab), secret hors du code |
+| `colab_sigma.py`, `colab_oauth.py`, `colab_mcp.py`, `colab_moteur.py` | session Colab T4 gratuite : façade, auth OAuth et Google Cloud, transport MCP, moteur d'exécution ; secret hors du code |
 | `ia.py`, `modeles_locaux.py`, `packs.py`, `voix.py`, `installer_voix.py` | modèle local simple, catalogue de modèles, packs optionnels, voix |
 | `web.py`, `image_web.py` | recherche web et création d'image |
 | `mcp.py` | client MCP : serveurs locaux (stdio) et distants (HTTPS), accord obligatoire |
@@ -69,7 +70,7 @@ Trois règles structurent le code :
 | `mise_a_jour.py`, `cles_maj.py`, `sbom.py` | mise à jour signée Ed25519, trousseau et rotation des clés, SBOM |
 | `migration.py`, `sauvegarde_donnees.py`, `export_md.py`, `etapes.py`, `apercu.py` | migration des anciennes versions, sauvegarde, export, étapes, aperçu d'envoi |
 | `capture.py`, `carte_statique.py`, `bloc_carte.py`, `formules.py` | capture d'écran, cartes statiques et blocs de rendu |
-| `markdown_vue.py` | découpage et rendu Markdown : texte, blocs carte, formules, graphiques |
+| `markdown_vue.py`, `markdown_parser.py`, `markdown_styles.py`, `markdown_blocs.py`, `markdown_renderer.py` | façade, parser, styles, blocs et renderer Markdown : texte, blocs carte, formules, graphiques |
 | `demarrage.py`, `verificateur.py`, `verif_windows.py` | contrôles de démarrage et vérification Windows |
 
 ## Diagramme de séquence : une demande de bout en bout
@@ -176,7 +177,8 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `apps_controle.py` | — |
 | `audit_reseau.py` | `journal`, `reseau` |
 | `barre_disposition.py` | `config`, `interface`, `langue`, `theme`, `transitions` |
-| `barre_envoi.py` | `audit_reseau`, `calcul`, `capture`, `choix_modele`, `colab_sigma`, `config`, `devises`, `documents`, `en_fond`, `en_ligne`, `filtre_sensible`, `image_web`, `interface`, `journal`, `langue`, `maths_numworks`, `mcp`, `memoire_obsidian`, `messages_erreur`, `reseau`, `routage`, `skills` |
+| `barre_envoi.py` | `audit_reseau`, `barre_envoi_pieces`, `calcul`, `choix_modele`, `colab_sigma`, `config`, `devises`, `documents`, `en_fond`, `en_ligne`, `filtre_sensible`, `image_web`, `interface`, `journal`, `langue`, `maths_numworks`, `mcp`, `memoire_obsidian`, `messages_erreur`, `reseau`, `routage`, `skills` |
+| `barre_envoi_pieces.py` | `capture`, `config`, `documents`, `interface`, `skills` |
 | `barre_peinture.py` | `design`, `interface`, `langue` |
 | `barre_reponse.py` | `barre_texte`, `colab_sigma`, `config`, `etapes`, `interface`, `langue`, `memoire_obsidian`, `messages_erreur`, `securite`, `verificateur` |
 | `barre_telechargement.py` | `theme` |
@@ -191,7 +193,10 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `choix_modele.py` | `config` |
 | `cles_maj.py` | — |
 | `coding.py` | — |
-| `colab_sigma.py` | `chemins`, `securite` |
+| `colab_mcp.py` | `colab_oauth` |
+| `colab_moteur.py` | `colab_mcp`, `colab_oauth` |
+| `colab_oauth.py` | `chemins`, `securite` |
+| `colab_sigma.py` | `colab_mcp`, `colab_moteur`, `colab_oauth` |
 | `config.py` | `langue` |
 | `demarrage.py` | `apps_controle`, `cartes`, `chemins`, `design`, `fenetre_dialogue`, `maths_numworks`, `outils`, `problemes_texte`, `routeur_gemini`, `routeur_nim`, `securite`, `theme`, `verificateur` |
 | `design.py` | `theme` |
@@ -200,6 +205,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `dialogue_accueil.py` | `barre_telechargement`, `chemins`, `config`, `dialogue_base`, `en_ligne`, `filtre_pii`, `filtre_sensible`, `installer_filtre`, `interface`, `langue`, `mcp`, `memoire_obsidian`, `modeles_locaux`, `packs`, `securite`, `serveur_local` |
 | `dialogue_base.py` | `design`, `icones`, `interface`, `langue`, `theme`, `transitions` |
 | `dialogue_colab.py` | `colab_sigma`, `config`, `dialogue_base`, `interface`, `langue`, `theme`, `widgets_ui` |
+| `dialogue_extras.py` | `config`, `dialogue_base`, `interface`, `langue`, `mcp`, `raccourcis`, `securite`, `theme` |
 | `dialogue_statut.py` | `config`, `dialogue_base`, `en_fond`, `interface`, `langue`, `messages_erreur`, `routeur_nim`, `widgets_ui` |
 | `documents.py` | `filtre_sensible` |
 | `en_fond.py` | — |
@@ -208,7 +214,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `etapes.py` | — |
 | `export_md.py` | — |
 | `fenetre_cloud.py` | `apercu`, `apps_controle`, `config`, `filtre_sensible`, `interface`, `langue`, `memoire_obsidian`, `pseudonymisation`, `routeur_gemini`, `routeur_nim` |
-| `fenetre_dialogue.py` | `barre_telechargement`, `chemins`, `colab_sigma`, `config`, `design`, `dialogue_accueil`, `dialogue_base`, `dialogue_colab`, `dialogue_statut`, `en_fond`, `en_ligne`, `filtre_pii`, `filtre_sensible`, `icones`, `installer_filtre`, `interface`, `journal`, `langue`, `mcp`, `memoire_obsidian`, `messages_erreur`, `modeles_locaux`, `modes`, `packs`, `raccourcis`, `rapport_support`, `routeur_nim`, `securite`, `serveur_local`, `theme`, `transitions`, `voix`, `widgets_ui` |
+| `fenetre_dialogue.py` | `barre_telechargement`, `chemins`, `colab_sigma`, `config`, `design`, `dialogue_accueil`, `dialogue_base`, `dialogue_colab`, `dialogue_extras`, `dialogue_statut`, `en_fond`, `en_ligne`, `filtre_pii`, `filtre_sensible`, `icones`, `installer_filtre`, `interface`, `journal`, `langue`, `mcp`, `memoire_obsidian`, `messages_erreur`, `modeles_locaux`, `modes`, `packs`, `raccourcis`, `rapport_support`, `routeur_nim`, `securite`, `serveur_local`, `theme`, `transitions`, `voix`, `widgets_ui` |
 | `fenetre_maj.py` | `chemins`, `config`, `en_fond`, `interface`, `mise_a_jour`, `securite` |
 | `fenetre_menu.py` | `config`, `fenetre_dialogue`, `icones`, `interface`, `langue`, `modes`, `theme`, `transitions`, `widgets_ui` |
 | `fenetre_modes.py` | `agent`, `coding`, `documents`, `entreprise`, `fenetre_dialogue`, `filtre_sensible`, `interface`, `maths_numworks`, `mcp`, `memoire_obsidian`, `modes`, `pseudonymisation`, `securite`, `skills`, `web` |
@@ -223,15 +229,23 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `installer_voix.py` | `chemins` |
 | `interface.py` | `chemins`, `design`, `theme`, `transitions` |
 | `journal.py` | — |
-| `langue.py` | `chemins` |
-| `markdown_vue.py` | `bloc_carte`, `formules`, `langue`, `racines`, `theme` |
-| `maths_algebre.py` | `maths_base`, `racines` |
-| `maths_analyse.py` | `maths_base` |
+| `langue.py` | `chemins`, `langue_textes` |
+| `langue_textes.py` | — |
+| `markdown_blocs.py` | `markdown_parser`, `markdown_styles`, `theme` |
+| `markdown_parser.py` | `racines` |
+| `markdown_renderer.py` | `bloc_carte`, `formules`, `langue`, `markdown_blocs`, `markdown_parser`, `markdown_styles`, `theme` |
+| `markdown_styles.py` | `theme` |
+| `markdown_vue.py` | `bloc_carte`, `formules`, `markdown_blocs`, `markdown_parser`, `markdown_renderer`, `markdown_styles` |
+| `maths_algebre.py` | `maths_arith`, `maths_base` |
+| `maths_analyse.py` | `maths_base`, `maths_etude` |
+| `maths_arith.py` | `maths_base`, `racines` |
 | `maths_base.py` | `racines` |
 | `maths_donnees.py` | `maths_base` |
+| `maths_etude.py` | `maths_base` |
 | `maths_numworks.py` | `maths_algebre`, `maths_analyse`, `maths_base`, `maths_donnees` |
 | `mcp.py` | `chemins`, `config` |
-| `memoire_obsidian.py` | `chemins` |
+| `memoire_obsidian.py` | `chemins`, `memoire_texte` |
+| `memoire_texte.py` | — |
 | `messages_erreur.py` | `langue`, `modeles_locaux` |
 | `migration.py` | — |
 | `mise_a_jour.py` | `cles_maj` |
@@ -254,6 +268,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `sbom.py` | `config` |
 | `securite.py` | — |
 | `serveur_local.py` | `chemins` |
+| `sigma_demande.py` | `config`, `interface`, `serveur_local`, `theme` |
 | `skills.py` | `chemins` |
 | `theme.py` | — |
 | `transitions.py` | — |
@@ -262,10 +277,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `voix.py` | `chemins` |
 | `web.py` | `audit_reseau`, `filtre_sensible`, `reseau` |
 | `widgets_ui.py` | `theme` |
-| `sigma.pyw` | `audit_reseau`, `barre_disposition`, `barre_envoi`, `barre_peinture`, `barre_reponse`, `barre_voix`, `calcul`, `chemins`, `colab_sigma`, `config`, `demarrage`, `diagnostic`, `en_fond`, `en_ligne`, `fenetre_cloud`, `fenetre_maj`, `fenetre_modes`, `fenetre_reglages`, `filtre_pii`, `filtre_sensible`, `interface`, `journal`, `langue`, `markdown_vue`, `memoire_obsidian`, `migration`, `packs`, `palette`, `pseudonymisation`, `reseau`, `routeur_nim`, `serveur_local`, `theme`, `transitions`, `voix`, `web` |
-
-Les fichiers `tests_*.py` ne font pas partie du contrat : ils peuvent importer
-n'importe quel module pour vérifier son comportement.
+| `sigma.pyw` | `audit_reseau`, `barre_disposition`, `barre_envoi`, `barre_peinture`, `barre_reponse`, `barre_voix`, `calcul`, `chemins`, `colab_sigma`, `config`, `demarrage`, `diagnostic`, `en_fond`, `en_ligne`, `fenetre_cloud`, `fenetre_maj`, `fenetre_modes`, `fenetre_reglages`, `filtre_pii`, `filtre_sensible`, `interface`, `journal`, `langue`, `markdown_vue`, `memoire_obsidian`, `migration`, `packs`, `palette`, `pseudonymisation`, `reseau`, `routeur_nim`, `serveur_local`, `sigma_demande`, `theme`, `transitions`, `voix`, `web` |
 
 ## Règles de dépendance
 

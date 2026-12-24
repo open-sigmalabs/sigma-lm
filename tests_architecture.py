@@ -120,6 +120,15 @@ class TestArchitecture(unittest.TestCase):
         for nom, deps in reels.items():
             self.assertEqual(documentes[nom], deps, nom)
 
+    def test_fichiers_de_logique_sous_800_lignes(self):
+        """Decoupage P1-2 : aucun fichier de logique ne depasse 800 lignes."""
+        racine = Path(__file__).resolve().parent
+        fichiers = sorted(p for p in racine.glob("*.py") if not p.name.startswith("tests_"))
+        fichiers.append(racine / "sigma.pyw")
+        for p in fichiers:
+            lignes = len(p.read_text(encoding="utf-8-sig").splitlines())
+            self.assertLessEqual(lignes, 800, f"{p.name} : {lignes} lignes")
+
     def test_fichiers_de_test_sous_1000_lignes(self):
         """Suite decoupee : chaque fichier de test reste sous 1000 lignes."""
         racine = Path(__file__).resolve().parent

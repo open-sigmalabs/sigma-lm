@@ -9,14 +9,12 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import os
 import re
 import sqlite3
 import threading
-import unicodedata
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -48,123 +46,20 @@ ENTETE_CONTEXTE = "Extraits de ma memoire"
 ENTETE_NOTES_EN_LIGNE = "Extraits des notes de l'utilisateur (autorises pour cet envoi)"
 MARQUE_PRIVE = "[privé] "  # titre des notes issues d'un echange /local ou personnel
 
-_MOTS_VIDES = {
-    "a",
-    "ai",
-    "au",
-    "aux",
-    "avec",
-    "ce",
-    "ces",
-    "cet",
-    "cette",
-    "dans",
-    "de",
-    "des",
-    "du",
-    "elle",
-    "en",
-    "est",
-    "et",
-    "eu",
-    "fait",
-    "faire",
-    "fois",
-    "il",
-    "ils",
-    "je",
-    "la",
-    "le",
-    "les",
-    "leur",
-    "lui",
-    "ma",
-    "mais",
-    "me",
-    "mes",
-    "moi",
-    "mon",
-    "ne",
-    "nos",
-    "notre",
-    "nous",
-    "on",
-    "ou",
-    "par",
-    "pas",
-    "peu",
-    "pour",
-    "pourquoi",
-    "que",
-    "quel",
-    "quelle",
-    "qui",
-    "sa",
-    "se",
-    "ses",
-    "si",
-    "son",
-    "sont",
-    "sur",
-    "ta",
-    "te",
-    "tes",
-    "toi",
-    "ton",
-    "tu",
-    "un",
-    "une",
-    "vos",
-    "votre",
-    "vous",
-    "y",
-    "the",
-    "and",
-    "comment",
-    "combien",
-    "quand",
-    "donne",
-    "donner",
-    "peux",
-    "veux",
-    "veut",
-    "svp",
-    "merci",
-    "stp",
-    "sil",
-    "plait",
-    "aide",
-    "aider",
-    "explique",
-}
-
-_DECHETS = (
-    "service indisponible",
-    "reponse vide",
-    "arrete.",
-    "aucun texte cible",
-    "aucun texte ciblé",
-    "quota gemini",
-    "erreur :",
+from memoire_texte import (  # noqa: E402,F401
+    _sans_accents,
+    _racine,
+    jetons,
+    _titre,
+    _empreinte,
+    _est_dechet,
+    _valeur,
 )
 
-_SUFFIXES = (
-    "issements",
-    "issement",
-    "ations",
-    "ation",
-    "euses",
-    "eux",
-    "ee",
-    "es",
-    "s",
-    "e",
-    "er",
-    "ez",
-    "ant",
-)
 
 _CACHE: dict[str, object] = {"cle": None, "ids": None, "mat": None}
+
+
 _VERROU = threading.Lock()
 
 
@@ -180,34 +75,6 @@ def regler_dossier(chemin=None) -> None:
     BASE = VAULT / ".memoire.db"
     CORBEILLE = VAULT / ".corbeille.md"
     _CACHE.update({"cle": None, "ids": None, "mat": None})
-
-
-# ---------------------------------------------------------------- utilitaires
-def _sans_accents(texte: str) -> str:
-    retour = unicodedata.normalize("NFD", texte)
-    return "".join(c for c in retour if unicodedata.category(c) != "Mn")
-
-
-def _racine(mot: str) -> str:
-    """Racine grossiere : derivee/deriver -> deriv, puissances/puissance -> puissanc."""
-    for suffixe in _SUFFIXES:
-        if mot.endswith(suffixe) and len(mot) - len(suffixe) >= 4:
-            return mot[: -len(suffixe)]
-    return mot
-
-
-def jetons(texte: str) -> list[str]:
-    """Mots significatifs normalises (sans accents, sans mots vides, racines)."""
-    brut = _sans_accents(texte.lower())
-    trouve = re.findall(r"[a-z]{3,}[a-z0-9]*|[0-9]{2,}", brut)
-    return [_racine(mot) for mot in trouve if mot not in _MOTS_VIDES]
-
-
-def _titre(question: str, maximum: int = 70) -> str:
-    propre = " ".join(question.split())
-    if len(propre) > maximum:
-        propre = propre[: maximum - 1].rstrip() + "…"
-    return propre or "(question vide)"
 
 
 def _nettoyer_reponse(reponse: str) -> str:
@@ -241,26 +108,6 @@ def _extrait(texte: str, maximum: int = LONGUEUR_EXTRAIT) -> str:
     return plat
 
 
-def _empreinte(titre: str, extrait: str) -> str:
-    return hashlib.sha1(f"{titre}\x1f{extrait}".encode("utf-8")).hexdigest()
-
-
-def _est_dechet(texte: str) -> bool:
-    plat = _sans_accents(texte.lower()).strip()
-    if len(plat) < 24:
-        return True
-    return any(_sans_accents(mot) in plat for mot in _DECHETS)
-
-
-def _valeur(corps: str, usages: int) -> float:
-    """Importance approximative : contenu, chiffres, reutilisation."""
-    note = 0.55 * min(1.0, len(jetons(corps)) / 40.0)
-    note += 0.25 if re.search(r"\d", corps) else 0.0
-    note += 0.20 * min(1.0, usages / 5.0)
-    return note
-
-
-# ------------------------------------------------------------------ embeddings
 def _embeddings(textes: list[str], delai: float = 25) -> list[list[float]] | None:
     """Vecteurs locaux via le serveur d'embeddings ; None si le service ne repond pas."""
     corps = json.dumps({"model": EMB_MODELE, "input": [t[:EMB_MAX_CAR] for t in textes]}).encode(
@@ -284,7 +131,6 @@ def serveur_embeddings() -> bool:
     return _embeddings(["test"]) is not None
 
 
-# --------------------------------------------------------------------- SQLite
 def _connexion() -> sqlite3.Connection | None:
     try:
         VAULT.mkdir(parents=True, exist_ok=True)
@@ -449,7 +295,6 @@ def _maj(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-# -------------------------------------------------------------------- vecteurs
 def _matrice(conn: sqlite3.Connection):
     """Matrice normalisee des vecteurs disponibles, alignee sur les ids de docs."""
     try:
@@ -490,7 +335,6 @@ def _vecteur_question(question: str):
     return vecteur / norme if norme > 1e-9 else None
 
 
-# ------------------------------------------------------------------ recherche
 def _scores_lexicaux(conn: sqlite3.Connection, mots: list[str]) -> dict[int, float]:
     if not mots:
         return {}
@@ -633,7 +477,6 @@ def sans_notes(messages: list[dict]) -> list[dict]:
     ]
 
 
-# ---------------------------------------------------------------- consolidation
 def _completer_vecteurs(conn: sqlite3.Connection, limite: int) -> int:
     """Calcule les vecteurs manquants (par lots) quand Sigma est au repos."""
     manquants = conn.execute(
@@ -816,7 +659,6 @@ def resume() -> str:
         conn.close()
 
 
-# ------------------------------------------------- reprise des questions courtes
 _MOTIFS_SUITE = (
     "derive",
     "primitiv",
@@ -843,6 +685,7 @@ _MOTIFS_SUITE = (
     "pgcd",
     "ppcm",
 )
+
 
 _AMORCES = (
     "et",
