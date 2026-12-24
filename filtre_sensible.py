@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable
+from typing import Any
 
 import filtre_pii
 
@@ -172,7 +174,7 @@ def normaliser(texte: str) -> str:
 _MOTS_PRIVES: tuple[str, ...] = ()
 
 
-def regler_mots_prives(mots) -> None:
+def regler_mots_prives(mots: Iterable[str] | None) -> None:
     """Mots ou expressions choisis par l'utilisateur : toute question qui en
     contient un reste en local (noms de projets, de clients, de proches...)."""
     global _MOTS_PRIVES
@@ -285,7 +287,7 @@ def masquer(texte: str) -> str:
     return texte
 
 
-def epurer(messages: list[dict]) -> list[dict]:
+def epurer(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Retire de l'historique les echanges qui contiennent une donnee personnelle.
 
     La consigne systeme et la demande en cours restent : la demande est verifiee
@@ -295,9 +297,10 @@ def epurer(messages: list[dict]) -> list[dict]:
     """
     if len(messages) < 2:
         return list(messages)
-    propres, tour = [], []
+    propres: list[dict[str, Any]] = []
+    tour: list[dict[str, Any]] = []
 
-    def vider():
+    def vider() -> None:
         if not any(detecter(str(m.get("content", "")))[0] for m in tour):
             propres.extend(tour)
         tour.clear()

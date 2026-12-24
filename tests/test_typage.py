@@ -13,6 +13,7 @@ MODULES_COEUR = (
     "mcp.py",
     "securite.py",
     "filtre_pii.py",
+    "filtre_sensible.py",
 )
 
 
@@ -29,3 +30,14 @@ class TestTypage(unittest.TestCase):
         ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("mypy==", ci)
         self.assertIn("python -m mypy", ci)
+
+    def test_type_ignore_justifies_dans_les_modules_sensibles(self):
+        sensibles = ("securite.py", "filtre_sensible.py", "filtre_pii.py", "mcp.py", "agent.py")
+        for nom in sensibles:
+            for numero, ligne in enumerate(
+                (ROOT / nom).read_text(encoding="utf-8").splitlines(), 1
+            ):
+                if "type: ignore" not in ligne:
+                    continue
+                apres = ligne.split("type: ignore", 1)[1]
+                self.assertIn("#", apres, f"{nom}:{numero} : type: ignore sans justification")

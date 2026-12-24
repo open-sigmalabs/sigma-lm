@@ -25,6 +25,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -385,9 +386,9 @@ class _Session:
 class _RedirectionMcp(urllib.request.HTTPRedirectHandler):
     """Chaque redirection doit rester en HTTPS sur un hote de la liste blanche."""
 
-    def __init__(self, hotes: object) -> None:
+    def __init__(self, hotes: Iterable[str] | None) -> None:
         super().__init__()
-        self.hotes = list(hotes or [])  # type: ignore[call-overload]
+        self.hotes = list(hotes or [])
 
     def redirect_request(
         self,
@@ -409,7 +410,7 @@ def _contexte_tls() -> ssl.SSLContext:
     return contexte
 
 
-def _ouvrir_http(req: urllib.request.Request, timeout: float, hotes: object) -> Any:
+def _ouvrir_http(req: urllib.request.Request, timeout: float, hotes: Iterable[str] | None) -> Any:
     ouvreur = urllib.request.build_opener(
         urllib.request.HTTPSHandler(context=_contexte_tls()),
         _RedirectionMcp(hotes),

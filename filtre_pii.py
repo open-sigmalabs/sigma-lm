@@ -92,7 +92,7 @@ def _charger() -> Any:
         try:
             from piily_onnx import PiiLy
 
-            _modele = PiiLy(  # type: ignore[no-untyped-call]
+            _modele = PiiLy(  # type: ignore[no-untyped-call]  # PiiLy (piily_onnx) nest pas type
                 str(DOSSIER_MODELE), onnx_file=FICHIER_ONNX
             )
         except Exception:
