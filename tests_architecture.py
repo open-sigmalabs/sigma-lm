@@ -1,7 +1,9 @@
-"""Garde-fous du decoupage de la fenetre principale en mixins."""
+"""Garde-fous du decoupage de la fenetre principale en mixins et contrat d'architecture."""
 
+import ast
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from PySide6.QtWidgets import QApplication
@@ -58,6 +60,65 @@ class TestArchitecture(unittest.TestCase):
                 self.assertEqual(fen.champ.text(), "/")
             finally:
                 fen.close()
+
+    def test_architecture_document_long_et_chaine_complete(self):
+        """ARCHITECTURE.md : 250 lignes ou plus, diagramme de sequence complet."""
+        texte = (Path(__file__).resolve().parent / "ARCHITECTURE.md").read_text(encoding="utf-8")
+        self.assertGreaterEqual(len(texte.splitlines()), 250)
+        debut = texte.index("## Diagramme de séquence")
+        fin = texte.index("## Contrat des imports")
+        diagramme = texte[debut:fin]
+        self.assertIn("```mermaid", diagramme)
+        for module in (
+            "filtre_pii.py",
+            "filtre_sensible.py",
+            "routage.py",
+            "routeur_gemini.py",
+            "routeur_nim.py",
+            "serveur_local.py",
+            "outils.py",
+            "mcp.py",
+            "markdown_vue.py",
+        ):
+            self.assertIn(module, diagramme, module)
+
+    def test_contrat_imports_aligné_sur_le_code(self):
+        """La table des imports d'ARCHITECTURE.md est identique aux imports reels."""
+        racine = Path(__file__).resolve().parent
+        texte = (racine / "ARCHITECTURE.md").read_text(encoding="utf-8")
+        debut = texte.index("## Contrat des imports")
+        fin = texte.index("## Règles de dépendance")
+        documentes = {}
+        for ligne in texte[debut:fin].splitlines():
+            if not ligne.startswith("| `"):
+                continue
+            cellules = [c.strip() for c in ligne.strip().strip("|").split("|")]
+            nom = cellules[0].strip("` ")
+            deps = set()
+            if cellules[1] != "—":
+                deps = {d.strip("` ") for d in cellules[1].split(",")}
+            documentes[nom] = deps
+        fichiers = sorted(p for p in racine.glob("*.py") if not p.name.startswith("tests_"))
+        fichiers.append(racine / "sigma.pyw")
+        locaux = {p.stem for p in racine.glob("*.py")}
+        reels = {}
+        for p in fichiers:
+            arbre = ast.parse(p.read_text(encoding="utf-8-sig"))
+            deps = set()
+            for noeud in ast.walk(arbre):
+                if isinstance(noeud, ast.Import):
+                    for a in noeud.names:
+                        racine_nom = a.name.split(".")[0]
+                        if racine_nom in locaux:
+                            deps.add(racine_nom)
+                elif isinstance(noeud, ast.ImportFrom) and noeud.module and noeud.level == 0:
+                    racine_nom = noeud.module.split(".")[0]
+                    if racine_nom in locaux:
+                        deps.add(racine_nom)
+            reels[p.name] = deps
+        self.assertEqual(sorted(documentes), sorted(reels), "liste des modules")
+        for nom, deps in reels.items():
+            self.assertEqual(documentes[nom], deps, nom)
 
     def test_methodes_des_mixins_sans_doublon(self):
         vues = {}
