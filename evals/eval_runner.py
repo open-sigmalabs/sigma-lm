@@ -22,6 +22,7 @@ MESURES = (
     "filtre_pii_f1",
     "cascade_decision_accuracy",
     "cascade_cloud_reduction",
+    "memoire_recall_at_5",
 )
 SEUIL_REGRESSION_DEFAUT = 2.0  # points de pourcentage
 
@@ -268,6 +269,85 @@ def evaluer_cascade(chemin: Path | None = None) -> dict:
     }
 
 
+def _mots_simples(texte: str) -> set[str]:
+    """Recherche textuelle simple : mots exacts, sans racine ni sens."""
+    import unicodedata
+
+    plat = unicodedata.normalize("NFD", (texte or "").lower())
+    plat = "".join(c for c in plat if unicodedata.category(c) != "Mn")
+    return set(re.findall(r"[a-z0-9]{3,}", plat))
+
+
+def recherche_textuelle_simple(documents: list[dict], question: str, k: int = 5) -> list[str]:
+    """Classement simple par nombre de mots exacts communs."""
+    mots = _mots_simples(question)
+    classement = []
+    for index, doc in enumerate(documents):
+        communs = mots & _mots_simples(str(doc.get("titre", "")) + " " + str(doc.get("texte", "")))
+        if communs:
+            classement.append((-len(communs), index, str(doc.get("titre", ""))))
+    classement.sort()
+    return [titre for _score, _index, titre in classement[:k]]
+
+
+def evaluer_memoire(chemin: Path | None = None) -> dict:
+    """Recall@5 de la memoire hybride (BM25 + dense + RRF) contre texte simple."""
+    import tempfile
+
+    import memoire_obsidian
+    import memoire_recherche
+
+    chemin = Path(chemin) if chemin else ROOT / "evals" / "memoire_rag_eval.json"
+    donnees = json.loads(chemin.read_text(encoding="utf-8"))
+    documents = donnees.get("documents", [])
+    requetes = donnees.get("requetes", [])
+    rappel_hybride = []
+    rappel_simple = []
+    details = []
+    ancien_vault = memoire_obsidian.VAULT
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            memoire_obsidian.regler_dossier(tmp)
+            vault = Path(tmp)
+            for index, doc in enumerate(documents):
+                nom = f"doc{index:02d}.md"
+                texte = f"# Notes\n\n## {doc['titre']}\n\n{doc['texte']}\n"
+                (vault / nom).write_text(texte, encoding="utf-8", newline="\n")
+            with patch("memoire_recherche._embeddings", return_value=None):
+                memoire_obsidian.precharger()
+                for requete in requetes:
+                    question = str(requete.get("question", ""))
+                    pertinents = set(str(t) for t in requete.get("pertinents", []))
+                    hybrides = [str(r["titre"]) for r in memoire_obsidian.chercher(question, k=5)]
+                    simples = recherche_textuelle_simple(documents, question, k=5)
+                    rh = len(pertinents & set(hybrides)) / len(pertinents) if pertinents else 0.0
+                    rs = len(pertinents & set(simples)) / len(pertinents) if pertinents else 0.0
+                    rappel_hybride.append(rh)
+                    rappel_simple.append(rs)
+                    details.append(
+                        {
+                            "question": question,
+                            "rappel_hybride": round(rh, 4),
+                            "rappel_simple": round(rs, 4),
+                            "hybride": hybrides,
+                            "simple": simples,
+                        }
+                    )
+        finally:
+            memoire_obsidian.regler_dossier(ancien_vault)
+            memoire_recherche.reinitialiser_cache()
+    total = len(requetes)
+    moyenne_hybride = sum(rappel_hybride) / total if total else 0.0
+    moyenne_simple = sum(rappel_simple) / total if total else 0.0
+    return {
+        "total_requetes": total,
+        "memoire_recall_at_5": moyenne_hybride,
+        "recall_at_5_textuel_simple": moyenne_simple,
+        "gain_recall_at_5": moyenne_hybride - moyenne_simple,
+        "details": details,
+    }
+
+
 def verifier_regression(
     courant: dict, baseline: dict, seuil: float = SEUIL_REGRESSION_DEFAUT
 ) -> list[dict]:
@@ -293,12 +373,19 @@ def verifier_regression(
 
 
 def evaluer(
-    corpus=None, maths=None, pii=None, cascade=None, *, moteur_maths: str = "calcul"
+    corpus=None,
+    maths=None,
+    pii=None,
+    cascade=None,
+    memoire=None,
+    *,
+    moteur_maths: str = "calcul",
 ) -> dict:
     routage = evaluer_routage(corpus)
     resultat_maths = evaluer_maths(maths, moteur=moteur_maths)
     resultat_pii = evaluer_pii(pii)
     resultat_cascade = evaluer_cascade(cascade)
+    resultat_memoire = evaluer_memoire(memoire)
     return {
         "routing_accuracy": routage["routing_accuracy"],
         "maths_em": resultat_maths["maths_em"],
@@ -306,11 +393,13 @@ def evaluer(
         "filtre_pii_f1": resultat_pii["filtre_pii_f1"],
         "cascade_decision_accuracy": resultat_cascade["cascade_decision_accuracy"],
         "cascade_cloud_reduction": resultat_cascade["cascade_cloud_reduction"],
+        "memoire_recall_at_5": resultat_memoire["memoire_recall_at_5"],
         "details": {
             "routage": routage,
             "maths": resultat_maths,
             "pii": resultat_pii,
             "cascade": resultat_cascade,
+            "memoire": resultat_memoire,
         },
     }
 
@@ -350,6 +439,7 @@ def main(argv=None) -> int:
     parser.add_argument("--maths", default=str(ROOT / "evals" / "maths_eval.tsv"))
     parser.add_argument("--pii", default=str(ROOT / "evals" / "pii_eval.tsv"))
     parser.add_argument("--cascade", default=str(ROOT / "evals" / "cascade_eval.tsv"))
+    parser.add_argument("--memoire", default=str(ROOT / "evals" / "memoire_rag_eval.json"))
     parser.add_argument("--baseline", default=str(ROOT / "evals" / "baseline.json"))
     parser.add_argument("--moteur-maths", choices=("calcul", "direct"), default="calcul")
     parser.add_argument("--seuil-regression", type=float, default=SEUIL_REGRESSION_DEFAUT)
@@ -359,7 +449,12 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     resultat = evaluer(
-        args.corpus, args.maths, args.pii, args.cascade, moteur_maths=args.moteur_maths
+        args.corpus,
+        args.maths,
+        args.pii,
+        args.cascade,
+        args.memoire,
+        moteur_maths=args.moteur_maths,
     )
     mesures = {nom: resultat[nom] for nom in MESURES}
     regressions: list[dict] = []
@@ -391,6 +486,7 @@ def main(argv=None) -> int:
         print(f"Filtre PII local F1 : {mesures['filtre_pii_f1'] * 100:.2f} %")
     print(f"Cascade justesse : {mesures['cascade_decision_accuracy'] * 100:.2f} %")
     print(f"Cascade baisse appels cloud : {mesures['cascade_cloud_reduction'] * 100:.2f} %")
+    print(f"Mémoire Recall@5 : {mesures['memoire_recall_at_5'] * 100:.2f} %")
     if args.rapport:
         chemin_rapport = Path(args.rapport)
         chemin_rapport.write_text(

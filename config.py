@@ -23,6 +23,15 @@ MEMOIRE = 0  # echanges envoyes au modele (0 = aucun : tout passe par la memoire
 
 MEMOIRE_LOCALE = 8  # echanges gardes en memoire vive (actions rapides, export, envoi en ligne)
 
+# P2-3 : RAG hybride sur la memoire locale (BM25 + embeddings denses locaux, fusion RRF).
+MEMOIRE_HYBRIDE = True  # False : classement BM25 seul, sans embeddings denses
+MEMOIRE_BM25_K1 = 1.5
+MEMOIRE_BM25_B = 0.75
+MEMOIRE_RRF_K = 60
+MEMOIRE_SEUIL_DENSE = 0.06
+MEMOIRE_RAM_MAX_MB = 64  # budget RAM de la matrice dense en cache (SIGMA_MEMOIRE_RAM_MB)
+MEMOIRE_LAZY_LOADING = True  # charge la matrice dense au premier besoin, pas au prechargement
+
 
 # Niveaux de contexte du modele EN LIGNE (le petit modele local garde ses limites).
 #  echanges/caracteres : historique filtre joint ; resultats/extrait/pages/passage/liens :

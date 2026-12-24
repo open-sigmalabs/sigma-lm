@@ -243,7 +243,8 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `maths_etude.py` | `maths_base` |
 | `maths_numworks.py` | `maths_algebre`, `maths_analyse`, `maths_base`, `maths_donnees` |
 | `mcp.py` | `chemins`, `config` |
-| `memoire_obsidian.py` | `chemins`, `memoire_texte` |
+| `memoire_obsidian.py` | `chemins`, `config`, `memoire_recherche`, `memoire_texte` |
+| `memoire_recherche.py` | `config`, `memoire_texte` |
 | `memoire_texte.py` | — |
 | `messages_erreur.py` | `langue`, `modeles_locaux` |
 | `migration.py` | — |

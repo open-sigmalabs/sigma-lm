@@ -1,0 +1,98 @@
+{
+  "documents": [
+    {
+      "titre": "Facture et paiement",
+      "texte": "La facture détaille le montant à payer. Le paiement se fait par virement bancaire."
+    },
+    {
+      "titre": "Cuisine des plats",
+      "texte": "Pour bien cuire un plat, surveiller le feu et remuer dans la casserole."
+    },
+    {
+      "titre": "Progression physique",
+      "texte": "S'entraîner chaque semaine pour progresser et rester en forme durablement."
+    },
+    {
+      "titre": "Travaux de prise",
+      "texte": "Un électricien installe une prise et vérifie le tableau avant la mise en service."
+    },
+    {
+      "titre": "Jardin potager",
+      "texte": "Le jardin demande des tomates plantées au printemps et un arrosage régulier."
+    },
+    {
+      "titre": "Produits ménagers",
+      "texte": "Nettoyer la salle de bain avec un produit doux protège les surfaces."
+    },
+    {
+      "titre": "Apprentissage du métier",
+      "texte": "Se former au métier de boulanger demande de la pratique et de la patience."
+    },
+    {
+      "titre": "Repas sains",
+      "texte": "Manger des aliments frais et boire de l'eau chaque jour aide le corps."
+    },
+    {
+      "titre": "Déplacements en ville",
+      "texte": "Les déplacements en ville se font à vélo ou à pied pour éviter les embouteillages."
+    },
+    {
+      "titre": "Prudence sur la route",
+      "texte": "Prévenir les accidents sur la route et respecter les priorités sauve des vies."
+    },
+    {
+      "titre": "Calcul de pourcentage",
+      "texte": "Pour trouver un pourcentage, multiplier la valeur par le taux puis diviser par cent."
+    },
+    {
+      "titre": "Crêpes faciles",
+      "texte": "Mélanger la farine, les œufs et le lait puis cuire la pâte dans une poêle chaude."
+    },
+    {
+      "titre": "Guide de la cave",
+      "texte": "Conserver le vin à l'abri de la lumière et garder une température stable."
+    },
+    {
+      "titre": "Conseils de lecture",
+      "texte": "Choisir un livre court pour commencer et lire quelques pages chaque soir."
+    },
+    {
+      "titre": "Guide du sommeil",
+      "texte": "Dormir sept heures par nuit et éviter les écrans avant le coucher."
+    },
+    {
+      "titre": "Conseils de rangement",
+      "texte": "Ranger les outils dans une boîte claire et ranger les papiers par date."
+    },
+    {
+      "titre": "Pratique du piano",
+      "texte": "Jouer une gamme lente chaque matin et répéter les mêmes mesures."
+    },
+    {
+      "titre": "Guide du vélo",
+      "texte": "Vérifier les freins et gonfler les pneus avant une sortie à vélo."
+    },
+    {
+      "titre": "Conseils de cuisine",
+      "texte": "Préparer les ingrédients avant de commencer et goûter pendant la cuisson."
+    },
+    {
+      "titre": "Pratique du dessin",
+      "texte": "Dessiner un objet simple tous les jours et observer les ombres."
+    }
+  ],
+  "requetes": [
+    {"question": "facturation client", "pertinents": ["Facture et paiement"]},
+    {"question": "cuisson des aliments", "pertinents": ["Cuisine des plats"]},
+    {"question": "entraînement sportif", "pertinents": ["Progression physique"]},
+    {"question": "installation électrique", "pertinents": ["Travaux de prise"]},
+    {"question": "conseils de jardinage", "pertinents": ["Jardin potager"]},
+    {"question": "nettoyage de la maison", "pertinents": ["Produits ménagers"]},
+    {"question": "formation professionnelle", "pertinents": ["Apprentissage du métier"]},
+    {"question": "alimentation équilibrée", "pertinents": ["Repas sains"]},
+    {"question": "déplacement urbain", "pertinents": ["Déplacements en ville"]},
+    {"question": "sécurité routière", "pertinents": ["Prudence sur la route"]},
+    {"question": "calculer un pourcentage", "pertinents": ["Calcul de pourcentage"]},
+    {"question": "recette de crêpes", "pertinents": ["Crêpes faciles"]}
+  ]
+}

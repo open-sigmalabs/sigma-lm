@@ -2,25 +2,23 @@
 
 - chaque echange est ajoute a la note du jour (Markdown lisible dans Obsidian) ;
 - l'index garde les mots-cles (avec racines) et les vecteurs (embeddings locaux, serveur compatible OpenAI) ;
-- la recherche combine les deux : rapide, sans appeler le gros modele ;
+- la recherche hybride combine BM25 et embeddings denses locaux par fusion RRF ;
+- la matrice dense est chargee paresseusement avec un budget RAM configurable ;
 - `consolider()` fait le menage au repos : vecteurs manquants, doublons,
   reponses inutiles, notes trop longues. Tout part dans `.corbeille.md`.
 """
 
 from __future__ import annotations
 
-import json
-import math
 import os
 import re
 import sqlite3
-import threading
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 
+import config
 from chemins import DOSSIER_APP
 
 # SIGMA_MEMOIRE place le coffre hors du dossier du code (notes a l'abri d'un partage du depot)
@@ -31,10 +29,6 @@ VAULT = (
 )
 BASE = VAULT / ".memoire.db"
 CORBEILLE = VAULT / ".corbeille.md"
-EMB_URL = "http://127.0.0.1:1234/v1/embeddings"
-EMB_MODELE = "text-embedding-nomic-embed-text-v1.5"
-EMB_LOT = 8
-EMB_MAX_CAR = 1500
 SEUIL_DOUBLON = 0.965
 SEUIL_COMBINE = 0.50
 SEUIL_SEMANTIQUE_SEUL = 0.78
@@ -46,6 +40,27 @@ ENTETE_CONTEXTE = "Extraits de ma memoire"
 ENTETE_NOTES_EN_LIGNE = "Extraits des notes de l'utilisateur (autorises pour cet envoi)"
 MARQUE_PRIVE = "[privé] "  # titre des notes issues d'un echange /local ou personnel
 
+from memoire_recherche import (  # noqa: E402,F401
+    EMB_LOT,
+    EMB_MAX_CAR,
+    EMB_MODELE,
+    EMB_URL,
+    _CACHE,
+    _VERROU,
+    _embeddings,
+    _matrice,
+    _scores_bm25,
+    _scores_lexicaux,
+    _scores_semantiques,
+    _vecteur_question,
+    budget_octets,
+    chercher as _chercher_hybride,
+    embedding_dense_local,
+    fusion_rrf,
+    reinitialiser_cache,
+    serveur_embeddings,
+    taille_cache_octets,
+)
 from memoire_texte import (  # noqa: E402,F401
     _sans_accents,
     _racine,
@@ -55,12 +70,6 @@ from memoire_texte import (  # noqa: E402,F401
     _est_dechet,
     _valeur,
 )
-
-
-_CACHE: dict[str, object] = {"cle": None, "ids": None, "mat": None}
-
-
-_VERROU = threading.Lock()
 
 
 def regler_dossier(chemin=None) -> None:
@@ -74,7 +83,7 @@ def regler_dossier(chemin=None) -> None:
         VAULT = DOSSIER_APP / "Memoire"
     BASE = VAULT / ".memoire.db"
     CORBEILLE = VAULT / ".corbeille.md"
-    _CACHE.update({"cle": None, "ids": None, "mat": None})
+    reinitialiser_cache()
 
 
 def _nettoyer_reponse(reponse: str) -> str:
@@ -108,29 +117,6 @@ def _extrait(texte: str, maximum: int = LONGUEUR_EXTRAIT) -> str:
     return plat
 
 
-def _embeddings(textes: list[str], delai: float = 25) -> list[list[float]] | None:
-    """Vecteurs locaux via le serveur d'embeddings ; None si le service ne repond pas."""
-    corps = json.dumps({"model": EMB_MODELE, "input": [t[:EMB_MAX_CAR] for t in textes]}).encode(
-        "utf-8"
-    )
-    requete = urllib.request.Request(
-        EMB_URL, data=corps, headers={"Content-Type": "application/json"}
-    )
-    try:
-        with urllib.request.urlopen(requete, timeout=delai) as reponse:
-            data = json.load(reponse)
-        vecteurs = [item["embedding"] for item in data["data"]]
-        if len(vecteurs) != len(textes) or not vecteurs:
-            return None
-        return vecteurs
-    except Exception:
-        return None
-
-
-def serveur_embeddings() -> bool:
-    return _embeddings(["test"]) is not None
-
-
 def _connexion() -> sqlite3.Connection | None:
     try:
         VAULT.mkdir(parents=True, exist_ok=True)
@@ -153,9 +139,20 @@ def _migration(conn: sqlite3.Connection) -> None:
             conn.execute(f"DROP TABLE IF EXISTS {table}")
     conn.execute(
         "CREATE TABLE IF NOT EXISTS docs(id INTEGER PRIMARY KEY, fichier TEXT, pos INTEGER, "
-        "titre TEXT, extrait TEXT, cle TEXT, sigma INTEGER DEFAULT 1, usages INTEGER DEFAULT 0)"
+        "titre TEXT, extrait TEXT, cle TEXT, sigma INTEGER DEFAULT 1, usages INTEGER DEFAULT 0, "
+        "longueur INTEGER DEFAULT 0)"
     )
-    conn.execute("CREATE TABLE IF NOT EXISTS mots(doc_id INTEGER, mot TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS mots(doc_id INTEGER, mot TEXT, tf INTEGER DEFAULT 1)")
+    colonnes_m = {ligne[1] for ligne in conn.execute("PRAGMA table_info(mots)")}
+    if "tf" not in colonnes_m:
+        conn.execute("ALTER TABLE mots ADD COLUMN tf INTEGER DEFAULT 1")
+    colonnes_d = {ligne[1] for ligne in conn.execute("PRAGMA table_info(docs)")}
+    if "longueur" not in colonnes_d:
+        conn.execute("ALTER TABLE docs ADD COLUMN longueur INTEGER DEFAULT 0")
+    conn.execute(
+        "UPDATE docs SET longueur = (SELECT COALESCE(SUM(tf), 0) FROM mots WHERE mots.doc_id = docs.id) "
+        "WHERE longueur IS NULL OR longueur = 0"
+    )
     conn.execute("CREATE INDEX IF NOT EXISTS i_mots ON mots(mot)")
     conn.execute("CREATE INDEX IF NOT EXISTS i_doc ON mots(doc_id)")
     conn.execute("CREATE TABLE IF NOT EXISTS fichiers(nom TEXT PRIMARY KEY, mtime REAL)")
@@ -176,14 +173,21 @@ def _inserer_doc(conn: sqlite3.Connection, fichier: str, pos: int, titre: str, c
     cle = _empreinte(_titre(titre), extrait)
     # seules les entrees ecrites par Sigma pourront etre supprimees par la consolidation
     sigma = 1 if "#sigma" in corps else 0
+    liste = jetons(_titre(titre) + " " + corps[:4000])
+    compte: dict[str, int] = {}
+    for mot in liste:
+        compte[mot] = compte.get(mot, 0) + 1
     curseur = conn.execute(
-        "INSERT INTO docs(fichier, pos, titre, extrait, cle, sigma, usages) "
-        "VALUES (?, ?, ?, ?, ?, ?, 0)",
-        (fichier, pos, _titre(titre), extrait, cle, sigma),
+        "INSERT INTO docs(fichier, pos, titre, extrait, cle, sigma, usages, longueur) "
+        "VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+        (fichier, pos, _titre(titre), extrait, cle, sigma, len(liste)),
     )
     doc_id = curseur.lastrowid
-    mots = sorted(set(jetons(_titre(titre) + " " + corps[:4000])))[:120]
-    conn.executemany("INSERT INTO mots(doc_id, mot) VALUES (?, ?)", [(doc_id, mot) for mot in mots])
+    mots = sorted(compte.items())[:120]
+    conn.executemany(
+        "INSERT INTO mots(doc_id, mot, tf) VALUES (?, ?, ?)",
+        [(doc_id, mot, tf) for mot, tf in mots],
+    )
 
 
 def _indexer_fichier(conn: sqlite3.Connection, chemin: Path) -> None:
@@ -295,97 +299,15 @@ def _maj(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-def _matrice(conn: sqlite3.Connection):
-    """Matrice normalisee des vecteurs disponibles, alignee sur les ids de docs."""
-    try:
-        cle = tuple(conn.execute("SELECT COUNT(*), COALESCE(MAX(dim), 0) FROM vecteurs").fetchone())
-    except Exception:
-        return None, None
-    with _VERROU:
-        if _CACHE["cle"] == cle and _CACHE["mat"] is not None:
-            return _CACHE["ids"], _CACHE["mat"]
-
-    ids, lignes = [], []
-    for doc_id, dim, data in conn.execute(
-        "SELECT d.id, v.dim, v.data FROM docs d JOIN vecteurs v ON v.cle = d.cle"
-    ):
-        try:
-            lignes.append(np.frombuffer(data, dtype=np.float32, count=dim))
-            ids.append(int(doc_id))
-        except Exception:
-            continue
-    if not lignes:
-        with _VERROU:
-            _CACHE.update({"cle": cle, "ids": None, "mat": None})
-        return None, None
-    matrice = np.vstack(lignes).astype(np.float32)
-    normes = np.linalg.norm(matrice, axis=1, keepdims=True)
-    matrice = matrice / np.maximum(normes, 1e-9)
-    with _VERROU:
-        _CACHE.update({"cle": cle, "ids": np.array(ids), "mat": matrice})
-    return np.array(ids), matrice
-
-
-def _vecteur_question(question: str):
-    vecteurs = _embeddings([question], delai=2.5)
-    if not vecteurs:
-        return None
-    vecteur = np.asarray(vecteurs[0], dtype=np.float32)
-    norme = float(np.linalg.norm(vecteur))
-    return vecteur / norme if norme > 1e-9 else None
-
-
-def _scores_lexicaux(conn: sqlite3.Connection, mots: list[str]) -> dict[int, float]:
-    if not mots:
-        return {}
-    total = conn.execute("SELECT COUNT(*) FROM docs").fetchone()[0]
-    if not total:
-        return {}
-    marques = ",".join("?" * len(mots))
-    frequences = dict(
-        conn.execute(
-            f"SELECT mot, COUNT(DISTINCT doc_id) FROM mots WHERE mot IN ({marques}) GROUP BY mot",
-            mots,
-        )
-    )
-    if not frequences:
-        return {}
-    scores: dict[int, float] = {}
-    for doc_id, liste in conn.execute(
-        f"SELECT doc_id, GROUP_CONCAT(mot) FROM mots WHERE mot IN ({marques}) GROUP BY doc_id",
-        mots,
-    ):
-        vus = set(str(liste).split(","))
-        scores[int(doc_id)] = sum(
-            math.log(1.0 + total / max(frequences.get(mot, 1), 1))
-            for mot in vus
-            if mot in frequences
-        )
-    return scores
-
-
-def _scores_semantiques(conn: sqlite3.Connection, question: str) -> dict[int, float] | None:
-    ids, matrice = _matrice(conn)
-    if matrice is None or ids is None:
-        return None
-    vecteur = _vecteur_question(question)
-    if vecteur is None or vecteur.shape[0] != matrice.shape[1]:
-        return None
-    similarites = matrice @ vecteur
-    return {int(doc_id): float(sim) for doc_id, sim in zip(ids, similarites)}
-
-
 def precharger() -> bool:
-    """Charge notes et matrice de vecteurs avant la premiere question.
-
-    Sans cela, le premier echange payait le cout de l'index (environ 2 s).
-    """
+    """Indexe les notes ; la matrice dense n'est chargee qu'au premier besoin (P2-3)."""
     conn = _connexion()
     if conn is None:
         return False
     try:
         _maj(conn)
-        _matrice(conn)
+        if not bool(getattr(config, "MEMOIRE_LAZY_LOADING", True)):
+            _matrice(conn)
         return True
     except Exception:
         return False
@@ -394,59 +316,13 @@ def precharger() -> bool:
 
 
 def chercher(question: str, k: int = MAX_CARTES) -> list[dict]:
-    """Notes les plus proches, par mots-cles et par sens ; sans appeler le gros modele."""
+    """Recherche hybride BM25 + dense avec fusion RRF ; sans appeler le gros modele."""
     conn = _connexion()
     if conn is None:
         return []
     try:
         _maj(conn)
-        if not conn.execute("SELECT COUNT(*) FROM docs").fetchone()[0]:
-            return []
-        lexicaux = _scores_lexicaux(conn, jetons(question))
-        semantiques = _scores_semantiques(conn, question)
-        meilleur_lex = max(lexicaux.values()) if lexicaux else 0.0
-
-        candidats: list[tuple[float, int]] = []
-        if semantiques is None:
-            # pas d'embeddings : on reste sur les mots-cles
-            for doc_id, score in lexicaux.items():
-                if score >= 1.2:
-                    candidats.append((score / max(meilleur_lex, 1e-9), doc_id))
-        else:
-            for doc_id in set(lexicaux) | {
-                i for i, s in semantiques.items() if s >= SEUIL_SEMANTIQUE_SEUL
-            }:
-                score_sem = semantiques.get(doc_id, 0.0)
-                score_lex = (lexicaux.get(doc_id, 0.0) / meilleur_lex) if meilleur_lex else 0.0
-                score = 0.65 * score_sem + 0.35 * score_lex
-                if score_sem >= SEUIL_SEMANTIQUE_SEUL or score >= SEUIL_COMBINE:
-                    candidats.append((score, doc_id))
-        if not candidats:
-            return []
-
-        candidats.sort(reverse=True)
-        gardes = candidats[:k]
-        resultats = []
-        for score, doc_id in gardes:
-            ligne = conn.execute(
-                "SELECT titre, extrait, fichier FROM docs WHERE id = ?", (doc_id,)
-            ).fetchone()
-            if not ligne:
-                continue
-            resultats.append(
-                {
-                    "titre": ligne[0],
-                    "extrait": ligne[1],
-                    "fichier": ligne[2],
-                    "score": round(score, 2),
-                }
-            )
-        conn.executemany(
-            "UPDATE docs SET usages = COALESCE(usages, 0) + 1 WHERE id = ?",
-            [(doc_id,) for _score, doc_id in gardes],
-        )
-        conn.commit()
-        return resultats
+        return _chercher_hybride(conn, question, k)
     except Exception:
         return []
     finally:
@@ -629,8 +505,7 @@ def consolider(limite_vecteurs: int = 240, max_entrees: int = MAX_ENTREES_NOTE) 
         )
         conn.commit()
         rapport["echanges"] = conn.execute("SELECT COUNT(*) FROM docs").fetchone()[0]
-        with _VERROU:
-            _CACHE.update({"cle": None, "ids": None, "mat": None})
+        reinitialiser_cache()
         return rapport
     except Exception:
         return rapport

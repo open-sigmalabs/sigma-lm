@@ -4,5 +4,6 @@
   "pii_f1": 1.0,
   "filtre_pii_f1": null,
   "cascade_decision_accuracy": 1.0,
-  "cascade_cloud_reduction": 0.4444444444444444
+  "cascade_cloud_reduction": 0.4444444444444444,
+  "memoire_recall_at_5": 1.0
 }
