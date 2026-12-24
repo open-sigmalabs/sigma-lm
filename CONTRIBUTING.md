@@ -101,7 +101,7 @@ Rules:
 - Pure logic goes in modules without Qt (`outils.py`, `modes.py`, `routage.py`,
   `securite.py`, `mise_a_jour.py`, etc.). UI code stays in `sigma.pyw` and the
   `fenetre_*.py` files.
-- Dependencies are frozen in `requirements.lock`; run `python sbom.py --check` after changing `requirements.txt`. To update the lock, run pip `--dry-run --report` (Windows x64, CPython 3.12) and copy the versions and SHA-256 hashes.
+- Dependencies are frozen in `requirements.lock`; run `python sbom.py --check` after changing `requirements.txt` (also `python sbom.py --cyclonedx` and `python sbom.py --spdx` for the SBOMs). To update the lock, run pip `--dry-run --report` (Windows x64, CPython 3.12) and copy the versions and SHA-256 hashes.
 - User-facing source strings are in French; English translations are in `langue.py` (English is the default interface language). Comments and docstrings may be in French.
 - `README.md`, `SECURITY.md`, `CHANGELOG.md` and this file are in English.
 - Keep the style of the existing code: short functions, clear names.
@@ -123,8 +123,13 @@ Rules:
 1. Update `VERSION` in `config.py`, add the release notes in `CHANGELOG.md`, and put the new version in `assets/badges/version.svg` (and `ci.svg` if the CI status changes).
 2. Commit and push to `main`.
 3. Create and push the tag (for example `v0.0.3`).
-4. Build the standalone executable (`build_exe.ps1`) and attach `dist\Sigma.exe` to the release
-   as a release asset.
+4. The `Release Windows` workflow (`.github/workflows/release.yml`) builds and signs `Sigma.exe`
+   and `Sigma-Setup-<version>.exe`, generates `Sigma.cdx.json` (CycloneDX 1.5) and
+   `Sigma.spdx.json` (SPDX 2.3) with `sbom.py`, writes `SHA256SUMS` and attaches the assets to the
+   release. The secrets `SIGMA_SIGNING_PFX_BASE64` and `SIGMA_SIGNING_PFX_PASSWORD` hold the
+   code-signing certificate. For a manual build, run `build_exe.ps1 -Repro -RequireSign` and
+   `build_setup.ps1 -RequireSign`; the unsigned build must keep the same SHA-256 on two runs
+   (`SOURCE_DATE_EPOCH` is set from the git commit timestamp).
 5. Download the zipball GitHub creates for that tag and compute its SHA-256:
 
    ```bat

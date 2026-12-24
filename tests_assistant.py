@@ -17,6 +17,7 @@ from tests.test_cascade import *  # noqa: E402,F401,F403
 from tests.test_memoire_hybride import *  # noqa: E402,F401,F403
 from tests.test_permissions import *  # noqa: E402,F401,F403
 from tests.test_resilience import *  # noqa: E402,F401,F403
+from tests.test_release_pipeline import *  # noqa: E402,F401,F403
 from tests.test_maths import *  # noqa: E402,F401,F403
 from tests.test_securite import *  # noqa: E402,F401,F403
 from tests.test_routage import *  # noqa: E402,F401,F403

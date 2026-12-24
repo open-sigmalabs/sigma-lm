@@ -173,7 +173,7 @@ You can also run `installer.ps1` inside a local clone: it then installs in the c
 py -3.12 -m pip install -r requirements.txt
 ```
 
-Core dependencies: `PySide6`, `pygments`, `ddgs`, `sympy`, `numpy`, `psutil`, `cryptography`, `onnxruntime`, `tokenizers`, `sounddevice` (see `requirements.txt`). For reproducible installs, `requirements.lock` pins exact versions and SHA-256 hashes; use `installer.ps1 -Locked` or `pip install --require-hashes --only-binary=:all: -r requirements.lock`. `python sbom.py --check` verifies the lock and `python sbom.py --cyclonedx [file]` writes a CycloneDX SBOM.
+Core dependencies: `PySide6`, `pygments`, `ddgs`, `sympy`, `numpy`, `psutil`, `cryptography`, `onnxruntime`, `tokenizers`, `sounddevice` (see `requirements.txt`). For reproducible installs, `requirements.lock` pins exact versions and SHA-256 hashes; use `installer.ps1 -Locked` or `pip install --require-hashes --only-binary=:all: -r requirements.lock`. `python sbom.py --check` verifies the lock, `python sbom.py --cyclonedx [file]` writes a CycloneDX 1.5 SBOM and `python sbom.py --spdx [file]` writes an SPDX 2.3 SBOM. Set `SOURCE_DATE_EPOCH` to get the same SBOM bytes.
 
 ### Optional: enhanced PII filter
 
@@ -280,7 +280,7 @@ Requests are routed in the following order:
 | `sauvegarde_donnees.py` | Verified `.sauvegarde/` snapshots and restore-after-consent |
 | `cles_maj.py` | Update signing key ring, rotation and revocation |
 | `migration.py` | Migration of Gemma 5.x / Sigma 0.0.1 settings and memory |
-| `sbom.py`, `requirements.lock` | Frozen dependencies check and CycloneDX SBOM |
+| `sbom.py`, `requirements.lock` | Frozen dependencies check and CycloneDX/SPDX SBOMs |
 | `devises.py`, `capture.py`, `apercu.py`, `etapes.py`, `en_fond.py` | Exchange rates, capture, preview, collapsible details, background tasks |
 | `raccourcis.py`, `messages_erreur.py` | Shortcut registry and readable error messages |
 | `tests_assistant.py`, `tests/`, `tests_corpus.tsv` | Test suite entry point, themed suites and routing corpus |
@@ -293,7 +293,7 @@ py -3.12 -m unittest tests_assistant
 
 The suite contains 397 tests. It covers solvers, n-th roots, security, the PII filter (regex and simulated or real model), local and simulated remote MCP, guided setup, document extraction and limits, skills and lessons, modes, coding path confinement, the bounded agent, enterprise policy, routing, quota, vision, web search, context levels, history, startup, offscreen rendering, free image creation, and updates.
 
-The `.github/workflows/ci.yml` workflow compiles all files and runs the suite on `windows-latest` on every push to `main` and on every pull request. The file `sigma.pyw` runs as a script, and `build_exe.ps1` builds the single-file executable in `dist\Sigma.exe`.
+The `.github/workflows/ci.yml` workflow compiles all files, runs the test suite and builds the Windows artifacts with their SBOMs and SHA-256 hashes on `windows-latest` on every push to `main` and on every pull request. The workflow `.github/workflows/release.yml` runs on `v*` tags and manual dispatch: it builds the executable twice unsigned to check reproducibility (`build_exe.ps1 -Repro`), generates `Sigma.cdx.json` and `Sigma.spdx.json`, signs `Sigma.exe` and `Sigma-Setup-<version>.exe`, verifies the Authenticode signatures, writes `SHA256SUMS` and publishes the release assets. Signing uses the `SIGMA_SIGNING_PFX_BASE64` and `SIGMA_SIGNING_PFX_PASSWORD` repository secrets; a tag release fails if the certificate secret is missing. The file `sigma.pyw` runs as a script, and `build_exe.ps1` builds the single-file executable in `dist\Sigma.exe`.
 
 `tests_corpus.tsv` lists 500 sample sentences and the expected tool. When a sentence is misrouted, add it to the corpus before fixing the routing.
 
@@ -313,7 +313,7 @@ Sigma queries `api.github.com` (repository set by `DEPOT_GITHUB` in `config.py`)
 
 Each release also attaches `Sigma-Setup-<version>.exe` (the recommended lightweight Windows installer, about 0.3 MB, no Python needed, which downloads `Sigma.exe` from the release) and `Sigma.exe` (the single-file executable). The release notes give their SHA-256 and Ed25519 signatures on lines `Sigma-Setup.exe SHA256: <64 hex characters>`, `Sigma-Setup.exe SIGNATURE: <base64>`, `Sigma.exe SHA256: <64 hex characters>` and `Sigma.exe SIGNATURE: <base64>`. These prefixed lines do not interfere with the automatic update check, which reads the `SHA256:` and `SIGNATURE:` lines of the zipball.
 
-To publish a release, create a tag (for example `v0.0.3`) higher than `VERSION`, build `dist\Sigma.exe` with `build_exe.ps1` and `dist\Sigma-Setup-<version>.exe` with `build_setup.ps1`, attach both to the release, then add the zipball lines `SHA256: <64 hex characters>` and `SIGNATURE: <base64>` and the `Sigma-Setup.exe` and `Sigma.exe` lines to the release notes. The zipball hash is computed with `certutil -hashfile archive.zip SHA256` or `sha256sum archive.zip`. Both signatures use the maintainer's Ed25519 private key. `CONTRIBUTING.md` gives the exact commands. Published versions are listed in the [releases](https://github.com/open-sigmalabs/sigma-lm/releases) page.
+To publish a release, create a tag (for example `v0.0.5`) higher than `VERSION`. The `Release Windows` workflow builds `Sigma.exe` and `Sigma-Setup-<version>.exe`, signs both executables, attaches them with their CycloneDX/SPDX SBOMs, `SHA256SUMS` and `build-manifest.json`, and creates the release. Signing requires the repository secrets `SIGMA_SIGNING_PFX_BASE64` and `SIGMA_SIGNING_PFX_PASSWORD`. Then add the zipball lines `SHA256: <64 hex characters>` and `SIGNATURE: <base64>` and the `Sigma-Setup.exe` and `Sigma.exe` lines to the release notes; the zipball hash is computed with `certutil -hashfile archive.zip SHA256` or `sha256sum archive.zip`. Those Ed25519 signatures use the maintainer's private key. `CONTRIBUTING.md` gives the exact commands. Published versions are listed in the [releases](https://github.com/open-sigmalabs/sigma-lm/releases) page.
 
 ## Known Limitations
 

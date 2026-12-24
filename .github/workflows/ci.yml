@@ -76,6 +76,85 @@ jobs:
       - name: Scanner l'historique git
         run: gitleaks git --config .gitleaks.toml --redact --no-banner .
 
+  build:
+    name: Build Windows, SBOM et SHA-256
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dependances figees
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --only-binary=:all: -r requirements.lock
+          python -m pip install pyinstaller==6.22.3 altgraph==0.17.5 pefile==2024.8.26 pywin32-ctypes==0.2.3 pyinstaller-hooks-contrib==2026.11
+
+      - name: Verifier les dependances figees
+        run: python sbom.py --check
+
+      - name: Generer les SBOM (CycloneDX et SPDX)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          python sbom.py --cyclonedx dist\Sigma.cdx.json
+          if ($LASTEXITCODE -ne 0) { throw 'Generation CycloneDX impossible.' }
+          python sbom.py --spdx dist\Sigma.spdx.json
+          if ($LASTEXITCODE -ne 0) { throw 'Generation SPDX impossible.' }
+
+      - name: Construire Sigma.exe
+        shell: pwsh
+        run: .\build_exe.ps1 -SkipInstall -SkipSign
+
+      - name: Construire Sigma-Setup
+        shell: pwsh
+        run: .\build_setup.ps1 -SkipSign
+
+      - name: Calculer les SHA-256
+        shell: pwsh
+        run: |
+          $fichiers = @()
+          $fichiers += Get-Item -LiteralPath 'dist\Sigma.exe'
+          $fichiers += Get-ChildItem dist\Sigma-Setup-*.exe
+          $fichiers += Get-Item -LiteralPath 'dist\Sigma.cdx.json'
+          $fichiers += Get-Item -LiteralPath 'dist\Sigma.spdx.json'
+          $fichiers += Get-Item -LiteralPath 'dist\build-manifest.json'
+          $lignes = foreach ($f in $fichiers) {
+            $hash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($f.Name)"
+          }
+          [System.IO.File]::WriteAllLines(
+            (Join-Path (Get-Location) 'dist\SHA256SUMS'),
+            [string[]]$lignes,
+            (New-Object System.Text.UTF8Encoding($false))
+          )
+          Get-Content -LiteralPath 'dist\SHA256SUMS'
+
+      - name: Publier les artefacts du build
+        uses: actions/upload-artifact@v4
+        with:
+          name: sigma-windows-build
+          path: |
+            dist/Sigma.exe
+            dist/Sigma-Setup-*.exe
+            dist/Sigma.cdx.json
+            dist/Sigma.spdx.json
+            dist/SHA256SUMS
+            dist/build-manifest.json
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 14
+
   tests:
     name: Tests (Windows, Python 3.12)
     runs-on: windows-latest

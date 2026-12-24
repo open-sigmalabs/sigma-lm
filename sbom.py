@@ -2,6 +2,7 @@
 
     python sbom.py --check               echoue (code 1) si une dependance n'est pas figee
     python sbom.py --cyclonedx [fichier]  ecrit un SBOM CycloneDX 1.5 (JSON) ; stdout sans fichier
+    python sbom.py --spdx [fichier]       ecrit un SBOM SPDX 2.3 (JSON) ; stdout sans fichier
 
 `requirements.txt` dit ce que Sigma accepte (bornes) ; `requirements.lock` dit ce qui est
 installe (versions exactes + SHA-256 des archives, pour `pip --require-hashes`). Le SBOM
@@ -208,6 +209,97 @@ def cyclonedx(
     }
 
 
+def spdx(paquets: list[Paquet], version: str | None = None, horodatage: str | None = None) -> dict:
+    """SBOM SPDX 2.3 (JSON) deterministe a partir du fichier lock."""
+    version = version or _version_sigma()
+    tries = sorted(paquets, key=lambda x: (normaliser(x.nom), x.version))
+    packages = [
+        {
+            "SPDXID": "SPDXRef-Package-sigma",
+            "name": "Sigma",
+            "versionInfo": version,
+            "downloadLocation": "NOASSERTION",
+            "filesAnalyzed": False,
+            "licenseConcluded": "MIT",
+            "licenseDeclared": "MIT",
+            "copyrightText": "NOASSERTION",
+            "supplier": "Organization: open-sigmalabs",
+        }
+    ]
+    relationships = [
+        {
+            "spdxElementId": "SPDXRef-DOCUMENT",
+            "relationshipType": "DESCRIBES",
+            "relatedSpdxElement": "SPDXRef-Package-sigma",
+        }
+    ]
+    vus: dict[str, int] = {}
+    for p in tries:
+        nom = normaliser(p.nom)
+        slug = re.sub(r"[^A-Za-z0-9.-]+", "-", f"{nom}-{p.version}")
+        base = f"SPDXRef-Package-{slug}"
+        vus[base] = vus.get(base, 0) + 1
+        identifiant = base if vus[base] == 1 else f"{base}-{vus[base]}"
+        purl = f"pkg:pypi/{nom}@{p.version}"
+        paquet: dict[str, object] = {
+            "SPDXID": identifiant,
+            "name": nom,
+            "versionInfo": p.version,
+            "downloadLocation": "NOASSERTION",
+            "filesAnalyzed": False,
+            "licenseConcluded": "NOASSERTION",
+            "licenseDeclared": "NOASSERTION",
+            "copyrightText": "NOASSERTION",
+            "supplier": "NOASSERTION",
+            "externalRefs": [
+                {
+                    "referenceCategory": "PACKAGE-MANAGER",
+                    "referenceType": "purl",
+                    "referenceLocator": purl,
+                }
+            ],
+        }
+        if p.hashes:
+            paquet["checksums"] = [
+                {"algorithm": "SHA256", "checksumValue": h} for h in sorted(set(p.hashes))
+            ]
+        packages.append(paquet)
+        relationships.append(
+            {
+                "spdxElementId": "SPDXRef-Package-sigma",
+                "relationshipType": "DEPENDS_ON",
+                "relatedSpdxElement": identifiant,
+            }
+        )
+    graine = json.dumps(
+        {
+            "version": version,
+            "packages": [
+                {"name": normaliser(p.nom), "version": p.version, "hashes": sorted(set(p.hashes))}
+                for p in tries
+            ],
+        },
+        sort_keys=True,
+    )
+    empreinte = hashlib.sha256(graine.encode()).hexdigest()
+    return {
+        "spdxVersion": "SPDX-2.3",
+        "dataLicense": "CC0-1.0",
+        "SPDXID": "SPDXRef-DOCUMENT",
+        "name": f"Sigma-{version}",
+        "documentNamespace": (
+            f"https://github.com/open-sigmalabs/sigma-lm/sbom/spdx/{version}/{empreinte}"
+        ),
+        "creationInfo": {
+            "created": horodatage or _horodatage(),
+            "creators": ["Tool: sbom.py (Sigma)"],
+        },
+        "documentDescribes": ["SPDXRef-Package-sigma"],
+        "packages": packages,
+        "relationships": relationships,
+    }
+
+
 def main(argv=None, racine=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     racine = Path(racine) if racine else ICI
@@ -230,17 +322,25 @@ def main(argv=None, racine=None) -> int:
             action="ok",
         )
         return 0
+    fichiers = [a for a in argv if not a.startswith("--")]
     if "--cyclonedx" in argv:
         bom = cyclonedx(paquets)
         texte = json.dumps(bom, ensure_ascii=False, indent=2) + "\n"
-        fichiers = [a for a in argv if not a.startswith("--") and a != "--cyclonedx"]
+        if fichiers:
+            Path(fichiers[0]).write_text(texte, encoding="utf-8")
+        else:
+            sys.stdout.write(texte)
+        return 0
+    if "--spdx" in argv or "--spdx-json" in argv:
+        bom = spdx(paquets)
+        texte = json.dumps(bom, ensure_ascii=False, indent=2) + "\n"
         if fichiers:
             Path(fichiers[0]).write_text(texte, encoding="utf-8")
         else:
             sys.stdout.write(texte)
         return 0
     journal.console(
-        "usage : python sbom.py --check | --cyclonedx [fichier]",
+        "usage : python sbom.py --check | --cyclonedx [fichier] | --spdx [fichier]",
         module="sbom",
         action="usage",
     )

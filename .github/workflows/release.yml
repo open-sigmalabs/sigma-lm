@@ -1,0 +1,183 @@
+name: Release Windows
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build Windows signe, SBOM et release
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dependances figees
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --only-binary=:all: -r requirements.lock
+          python -m pip install pyinstaller==6.22.3 altgraph==0.17.5 pefile==2024.8.26 pywin32-ctypes==0.2.3 pyinstaller-hooks-contrib==2026.11
+
+      - name: Verifier les dependances figees
+        run: python sbom.py --check
+
+      - name: Generer les SBOM (CycloneDX et SPDX)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          python sbom.py --cyclonedx dist\Sigma.cdx.json
+          if ($LASTEXITCODE -ne 0) { throw 'Generation CycloneDX impossible.' }
+          python sbom.py --spdx dist\Sigma.spdx.json
+          if ($LASTEXITCODE -ne 0) { throw 'Generation SPDX impossible.' }
+          foreach ($f in @('dist\Sigma.cdx.json', 'dist\Sigma.spdx.json')) {
+            if (-not (Test-Path -LiteralPath $f)) { throw "SBOM absent : $f" }
+          }
+
+      - name: Importer le certificat de signature
+        shell: pwsh
+        env:
+          PFX_B64: ${{ secrets.SIGMA_SIGNING_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.SIGMA_SIGNING_PFX_PASSWORD }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if ($env:PFX_B64) {
+            $path = Join-Path $env:RUNNER_TEMP 'sigma-signing.pfx'
+            [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:PFX_B64))
+            if ($env:PFX_PASSWORD) {
+              $secure = ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force
+              $imported = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password $secure
+            } else {
+              $imported = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My
+            }
+            Remove-Item -LiteralPath $path -Force
+            if (-not $imported) { throw 'Import du certificat PFX impossible.' }
+            "SIGMA_SIGN_CERT_THUMBPRINT=$($imported.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Write-Host "Certificat importe : $($imported.Thumbprint)"
+          } elseif ($env:REF_TYPE -eq 'tag') {
+            throw 'Secret SIGMA_SIGNING_PFX_BASE64 manquant : une release doit etre signee.'
+          } else {
+            $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Sigma CI' -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(2)
+            "SIGMA_SIGN_CERT_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Write-Host 'Certificat de test auto-signe (workflow_dispatch sans secret).'
+          }
+
+      - name: Construire Sigma.exe (reproductible et signe)
+        shell: pwsh
+        run: .\build_exe.ps1 -SkipInstall -RequireSign -Repro
+
+      - name: Construire Sigma-Setup (signe)
+        shell: pwsh
+        run: .\build_setup.ps1 -RequireSign
+
+      - name: Verifier les signatures de code
+        shell: pwsh
+        run: |
+          $cibles = @('dist\Sigma.exe')
+          $cibles += (Get-ChildItem dist\Sigma-Setup-*.exe | ForEach-Object { $_.FullName })
+          foreach ($fichier in $cibles) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $fichier
+            $sujet = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { 'aucun' }
+            Write-Host "$fichier : $($sig.Status) ($sujet)"
+            if ($sig.Status -eq 'NotSigned' -or -not $sig.SignerCertificate) {
+              throw "Signature absente : $fichier"
+            }
+            if ($sig.Status -notin @('Valid', 'UnknownError')) {
+              throw "Signature invalide : $fichier ($($sig.Status))"
+            }
+          }
+
+      - name: Calculer les SHA-256
+        shell: pwsh
+        run: |
+          $fichiers = @()
+          $fichiers += Get-Item -LiteralPath 'dist\Sigma.exe'
+          $fichiers += Get-ChildItem dist\Sigma-Setup-*.exe
+          $fichiers += Get-Item -LiteralPath 'dist\Sigma.cdx.json'
+          $fichiers += Get-Item -LiteralPath 'dist\Sigma.spdx.json'
+          $fichiers += Get-Item -LiteralPath 'dist\build-manifest.json'
+          $lignes = foreach ($f in $fichiers) {
+            $hash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($f.Name)"
+          }
+          [System.IO.File]::WriteAllLines(
+            (Join-Path (Get-Location) 'dist\SHA256SUMS'),
+            [string[]]$lignes,
+            (New-Object System.Text.UTF8Encoding($false))
+          )
+          Get-Content -LiteralPath 'dist\SHA256SUMS'
+
+      - name: Publier l'artefact de release
+        uses: actions/upload-artifact@v4
+        with:
+          name: sigma-windows-release
+          path: |
+            dist/Sigma.exe
+            dist/Sigma-Setup-*.exe
+            dist/Sigma.cdx.json
+            dist/Sigma.spdx.json
+            dist/SHA256SUMS
+            dist/build-manifest.json
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publier la release GitHub
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $tag = "${{ github.ref_name }}"
+          $notes = @(
+            "Sigma $tag - artefacts Windows reproductibles et signes.",
+            "",
+            "SHA-256 :",
+            ""
+          )
+          $notes += (Get-Content -LiteralPath 'dist\SHA256SUMS')
+          $notes += @(
+            "",
+            "SBOM : Sigma.cdx.json (CycloneDX 1.5) et Sigma.spdx.json (SPDX 2.3)."
+          )
+          [System.IO.File]::WriteAllLines(
+            (Join-Path (Get-Location) 'release-notes.md'),
+            [string[]]$notes,
+            (New-Object System.Text.UTF8Encoding($false))
+          )
+          & gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            & gh release create $tag --repo $env:GITHUB_REPOSITORY --title "Sigma $tag" --notes-file release-notes.md
+            if ($LASTEXITCODE -ne 0) { throw 'Creation de la release impossible.' }
+          }
+          $assets = @(
+            'dist\Sigma.exe',
+            'dist\Sigma.cdx.json',
+            'dist\Sigma.spdx.json',
+            'dist\SHA256SUMS',
+            'dist\build-manifest.json'
+          )
+          $assets += (Get-ChildItem dist\Sigma-Setup-*.exe | ForEach-Object { $_.FullName })
+          $assets += (Get-ChildItem dist -Filter '*.sha256' | ForEach-Object { $_.FullName })
+          & gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Envoi des artefacts impossible.' }

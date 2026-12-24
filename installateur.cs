@@ -11,12 +11,14 @@ using System.IO;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Windows.Forms;
 
 internal static class Program
 {
     internal const string DefaultUrl = "https://github.com/open-sigmalabs/sigma-lm/releases/latest/download/Sigma.exe";
+    internal const string DefaultChecksumUrl = "https://github.com/open-sigmalabs/sigma-lm/releases/latest/download/SHA256SUMS";
 
     [DllImport("user32.dll")]
     private static extern bool SetProcessDPIAware();
@@ -35,13 +37,22 @@ internal static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
         string url = Env("SIGMA_SETUP_URL", DefaultUrl);
+        string expectedHash = Env("SIGMA_SETUP_SHA256", "").Trim();
+        string checksumUrl = Env("SIGMA_SETUP_SHA256_URL", "");
+        bool allowNoHash = Env("SIGMA_SETUP_ALLOW_NO_HASH", "") == "1";
+        if (checksumUrl.Length == 0 && expectedHash.Length == 0 &&
+            string.Equals(url, DefaultUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            checksumUrl = DefaultChecksumUrl;
+        }
         string defaultDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Programs", "Sigma");
         string dir = Env("SIGMA_SETUP_DIR", defaultDir);
         bool noLaunch = Env("SIGMA_SETUP_NO_LAUNCH", "") == "1";
         bool noShortcuts = Env("SIGMA_SETUP_NO_SHORTCUTS", "") == "1";
-        Application.Run(new InstallerContext(url, dir, noLaunch, noShortcuts));
+        Application.Run(new InstallerContext(
+            url, dir, noLaunch, noShortcuts, expectedHash, checksumUrl, allowNoHash));
     }
 
     internal static Image LoadLogo()
@@ -87,15 +98,23 @@ internal sealed class InstallerContext : ApplicationContext
     private readonly string _dir;
     private readonly bool _noLaunch;
     private readonly bool _noShortcuts;
+    private readonly string _expectedHash;
+    private readonly string _checksumUrl;
+    private readonly bool _allowNoHash;
     private SplashForm _splash;
     private System.Windows.Forms.Timer _timer;
 
-    public InstallerContext(string url, string dir, bool noLaunch, bool noShortcuts)
+    public InstallerContext(
+        string url, string dir, bool noLaunch, bool noShortcuts,
+        string expectedHash, string checksumUrl, bool allowNoHash)
     {
         _url = url;
         _dir = dir;
         _noLaunch = noLaunch;
         _noShortcuts = noShortcuts;
+        _expectedHash = expectedHash;
+        _checksumUrl = checksumUrl;
+        _allowNoHash = allowNoHash;
         _splash = new SplashForm();
         _splash.Show();
         _timer = new System.Windows.Forms.Timer();
@@ -109,7 +128,8 @@ internal sealed class InstallerContext : ApplicationContext
         _timer.Stop();
         _timer.Dispose();
         _timer = null;
-        MainForm main = new MainForm(_url, _dir, _noLaunch, _noShortcuts);
+        MainForm main = new MainForm(
+            _url, _dir, _noLaunch, _noShortcuts, _expectedHash, _checksumUrl, _allowNoHash);
         main.FormClosed += delegate { ExitThread(); };
         main.Show();
         main.Activate();
@@ -176,6 +196,9 @@ internal sealed class MainForm : Form
     private readonly string _targetExe;
     private readonly bool _noLaunch;
     private readonly bool _noShortcuts;
+    private readonly string _expectedHash;
+    private readonly string _checksumUrl;
+    private readonly bool _allowNoHash;
     private readonly Image _logo;
     private readonly RectangleF _btnMin = new RectangleF(624f, 18f, BtnSize, BtnSize);
     private readonly RectangleF _btnClose = new RectangleF(668f, 18f, BtnSize, BtnSize);
@@ -201,13 +224,18 @@ internal sealed class MainForm : Form
     private HttpWebResponse _response;
     private Stream _remote;
 
-    public MainForm(string url, string dir, bool noLaunch, bool noShortcuts)
+    public MainForm(
+        string url, string dir, bool noLaunch, bool noShortcuts,
+        string expectedHash, string checksumUrl, bool allowNoHash)
     {
         _url = url;
         _installDir = dir;
         _targetExe = Path.Combine(dir, "Sigma.exe");
         _noLaunch = noLaunch;
         _noShortcuts = noShortcuts;
+        _expectedHash = expectedHash;
+        _checksumUrl = checksumUrl;
+        _allowNoHash = allowNoHash;
         _logo = Program.LoadLogo();
 
         FormBorderStyle = FormBorderStyle.None;
@@ -524,6 +552,7 @@ internal sealed class MainForm : Form
                     throw new IOException("Le fichier téléchargé n'est pas un exécutable Windows.");
                 }
             }
+            VerifyHash();
         }
         finally
         {
@@ -537,6 +566,87 @@ internal sealed class MainForm : Form
             catch (Exception)
             {
             }
+        }
+    }
+
+    private static bool IsHex(string text)
+    {
+        if (text == null || text.Length != 64) return false;
+        foreach (char c in text)
+        {
+            bool ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!ok) return false;
+        }
+        return true;
+    }
+
+    private static string ComputeSha256(string path)
+    {
+        using (SHA256 sha = SHA256.Create())
+        using (FileStream stream = File.OpenRead(path))
+        {
+            return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+        }
+    }
+
+    private string FetchExpectedHash()
+    {
+        string expected = _expectedHash.Trim().ToLowerInvariant();
+        if (expected.Length > 0) return expected;
+        if (_checksumUrl.Length == 0) return "";
+        HttpWebRequest request = (HttpWebRequest)WebRequest.Create(_checksumUrl);
+        request.UserAgent = "Sigma-Installer";
+        request.Timeout = 20000;
+        request.ReadWriteTimeout = 20000;
+        request.AllowAutoRedirect = true;
+        using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+        using (StreamReader reader = new StreamReader(response.GetResponseStream()))
+        {
+            string text = reader.ReadToEnd();
+            foreach (string raw in text.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0) continue;
+                int split = line.IndexOfAny(new char[] { ' ', '\t', '*' });
+                string hash = split > 0 ? line.Substring(0, split) : line;
+                string fileName = split > 0 ? line.Substring(split + 1).Trim().TrimStart('*') : "";
+                if (!IsHex(hash)) continue;
+                if (fileName.Length == 0 || fileName.EndsWith("Sigma.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    return hash.ToLowerInvariant();
+                }
+            }
+        }
+        return "";
+    }
+
+    private void VerifyHash()
+    {
+        string expected = _expectedHash.Trim().ToLowerInvariant();
+        if (expected.Length == 0 && _checksumUrl.Length > 0)
+        {
+            try
+            {
+                expected = FetchExpectedHash();
+            }
+            catch (Exception ex)
+            {
+                throw new IOException("Impossible de lire SHA256SUMS : " + Describe(ex));
+            }
+        }
+        if (expected.Length == 0)
+        {
+            if (_checksumUrl.Length == 0 || _allowNoHash) return;
+            throw new IOException("Empreinte SHA-256 introuvable pour Sigma.exe.");
+        }
+        if (!IsHex(expected))
+        {
+            throw new IOException("Empreinte SHA-256 invalide.");
+        }
+        string actual = ComputeSha256(_tempFile);
+        if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new IOException("Le fichier téléchargé ne correspond pas à l'empreinte SHA-256 attendue.");
         }
     }
 
