@@ -41,7 +41,7 @@ Trois règles structurent le code :
 | `design.py` | rayons, ombres, anneau de focus |
 | `theme.py` / `interface.py` | couleurs clair/sombre, rôles et widgets de base |
 | `transitions.py`, `widgets_ui.py`, `icones.py` | animations, cadran et icônes |
-| `langue.py` | textes et traductions français/anglais |
+| `langue.py`, `locales/*.json` | choix de la langue et textes traduits FR/EN |
 | `dialogue_base.py`, `dialogue_accueil.py`, `dialogue_colab.py`, `dialogue_statut.py` | pages de réglages : base commune, accueil, Colab, état |
 | `fenetre_dialogue.py` | fenêtre de réglages (assemble les pages `dialogue_*`) |
 | `fenetre_menu.py`, `fenetre_modes.py`, `fenetre_reglages.py`, `fenetre_cloud.py`, `fenetre_maj.py` | panneau du menu, modes, réglages, confirmation en ligne, mise à jour |
@@ -229,8 +229,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `installer_voix.py` | `chemins` |
 | `interface.py` | `chemins`, `design`, `theme`, `transitions` |
 | `journal.py` | — |
-| `langue.py` | `chemins`, `langue_textes` |
-| `langue_textes.py` | — |
+| `langue.py` | `chemins` |
 | `markdown_blocs.py` | `markdown_parser`, `markdown_styles`, `theme` |
 | `markdown_parser.py` | `racines` |
 | `markdown_renderer.py` | `bloc_carte`, `formules`, `langue`, `markdown_blocs`, `markdown_parser`, `markdown_styles`, `theme` |

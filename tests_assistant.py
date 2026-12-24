@@ -9,6 +9,7 @@ from __future__ import annotations
 from tests.commun import *  # noqa: E402,F401,F403
 from tests.commun import _Isole, _pomper, charger_sigma_module  # noqa: E402,F401
 
+from tests.test_i18n import *  # noqa: E402,F401,F403
 from tests.test_maths import *  # noqa: E402,F401,F403
 from tests.test_securite import *  # noqa: E402,F401,F403
 from tests.test_routage import *  # noqa: E402,F401,F403

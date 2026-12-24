@@ -79,6 +79,7 @@ try {
         '--add-data', ((Join-Path $root 'logo.ico') + ';.'),
         '--add-data', ((Join-Path $root 'logo_barre.png') + ';.'),
         '--add-data', ((Join-Path $root 'assets') + ';assets'),
+        '--add-data', ((Join-Path $root 'locales') + ';locales'),
         '--add-data', ((Join-Path $root 'mcp.exemple.json') + ';.'),
         '--add-data', ((Join-Path $root 'entreprise.exemple.json') + ';.'),
         '--add-data', ((Join-Path $root 'skills.exemple') + ';skills.exemple')
