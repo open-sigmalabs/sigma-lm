@@ -16,6 +16,7 @@ Module sans Qt : importable partout.
 """
 
 from __future__ import annotations
+import journal
 
 import datetime
 import ipaddress
@@ -251,8 +252,8 @@ class FileAttenteLocale:
                 encoding="utf-8",
             )
             os.replace(temporaire, self.chemin)
-        except OSError:
-            pass
+        except OSError as exc:
+            journal.exception("reseau_sauvegarde_file", exc)
 
     def ajouter(
         self,

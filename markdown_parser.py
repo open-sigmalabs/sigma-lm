@@ -1,6 +1,7 @@
 """Parser Markdown de Sigma : decoupage en blocs et conversion LaTeX lisible."""
 
 from __future__ import annotations
+import journal
 
 import json
 import re
@@ -51,8 +52,8 @@ def decouper(texte):
                     if isinstance(data, dict):
                         morceaux.append(("graph" if langage == "sigma-graph" else "map", data))
                         continue
-                except Exception:
-                    pass
+                except Exception as exc:
+                    journal.exception("markdown_parser_bloc", exc)
             morceaux.append(("code", langage, contenu_bloc))
             continue
 

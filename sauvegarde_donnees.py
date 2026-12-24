@@ -16,6 +16,7 @@ Les notes `.md` de la memoire ne sont pas copiees : ce sont les fichiers de l'ut
 """
 
 from __future__ import annotations
+import journal
 
 import datetime
 import hashlib
@@ -90,8 +91,8 @@ def _lire_manifeste(dossier: Path) -> dict | None:
         data = json.loads((dossier / MANIFESTE).read_text(encoding="utf-8"))
         if isinstance(data, dict) and isinstance(data.get("fichiers"), dict):
             return data
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("sauvegarde_lire_manifeste", exc)
     return None
 
 
@@ -171,8 +172,8 @@ def _index_valide(chemin: Path) -> bool:
         if conn is not None:
             try:
                 conn.close()
-            except Exception:
-                pass
+            except Exception as exc:
+                journal.exception("sauvegarde_fermeture", exc)
 
 
 def problemes(racine, suivis, etat_reglages="ok") -> list[Probleme]:

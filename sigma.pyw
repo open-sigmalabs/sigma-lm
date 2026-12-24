@@ -44,14 +44,16 @@ from pathlib import (
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import journal
+
 try:
     _choix_theme = str(QSettings("Sigma", "barre").value("theme", "sombre") or "sombre").lower()
     if _choix_theme in ("clair", "sombre"):
         os.environ["SIGMA_THEME"] = _choix_theme
     else:
         os.environ.pop("SIGMA_THEME", None)
-except Exception:
-    pass
+except Exception as exc:
+    journal.exception("sigma_theme", exc)
 
 import audit_reseau
 import calcul
@@ -60,7 +62,6 @@ import en_fond
 import en_ligne
 import filtre_pii
 import filtre_sensible
-import journal
 import langue
 import memoire_obsidian
 import packs

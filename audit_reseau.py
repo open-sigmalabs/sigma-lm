@@ -81,8 +81,8 @@ def activer(dossier=None) -> bool:
     if anciennes:
         try:
             _dernier = json.loads(anciennes[-1])["h"]
-        except (ValueError, KeyError, TypeError):
-            pass
+        except (ValueError, KeyError, TypeError) as exc:
+            journal.exception("audit_reseau_dernier", exc)
     _retirer = reseau.observer(noter)
     return True
 

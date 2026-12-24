@@ -14,6 +14,7 @@ QSettings » (allKeys, value, contains, setValue).
 """
 
 from __future__ import annotations
+import journal as journal_systeme
 
 import datetime
 import os
@@ -44,8 +45,8 @@ def migrer_reglages(nouveau, ancien, marqueur=None) -> list[str]:
     try:
         if str(marqueur.value(MARQUEUR, "")).lower() in ("true", "1"):
             return []
-    except Exception:
-        pass
+    except Exception as exc:
+        journal_systeme.exception("migration_reglages_marqueur", exc)
     copiees = []
     try:
         cles = list(ancien.allKeys())
@@ -67,8 +68,8 @@ def migrer_reglages(nouveau, ancien, marqueur=None) -> list[str]:
     if marqueur is not None:
         try:
             marqueur.setValue(MARQUEUR, True)
-        except Exception:
-            pass
+        except Exception as exc:
+            journal_systeme.exception("migration_reglages_ecriture", exc)
     return copiees
 
 
@@ -160,6 +161,6 @@ def migrer_memoire(vault, journal=None) -> dict:
         try:
             with Path(journal).open("a", encoding="utf-8") as f:
                 f.write(f"{datetime.datetime.now().isoformat(timespec='seconds')} {resultat}\n")
-        except OSError:
-            pass
+        except OSError as exc:
+            journal_systeme.exception("migration_memoire_journal", exc)
     return resultat

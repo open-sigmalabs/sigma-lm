@@ -134,8 +134,8 @@ def verifier(exigences: str, lock: str) -> list[str]:
                     }[op]
                     if not ok:
                         problemes.append(f"{nom}=={p.version} ne respecte pas {op}{cible}")
-            except Exception:
-                pass
+            except Exception as exc:
+                journal.exception("sbom_contrainte", exc)
     for nom in par_nom:
         if nom not in {normaliser(n) for n, _ in lire_exigences(exigences)}:
             # dependance transitive du lock : autorisee, mais doit rester figee

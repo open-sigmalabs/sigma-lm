@@ -5,6 +5,7 @@ au lancement de llama-server.
 """
 
 from __future__ import annotations
+import journal
 
 import hashlib
 import os
@@ -149,14 +150,14 @@ def telecharger(modele: Modele, dossier_modeles=None, progres=None, arret=None) 
     except BaseException:
         try:
             partiel.unlink()
-        except OSError:
-            pass
+        except OSError as exc:
+            journal.exception("modeles_locaux_nettoyage_arret", exc)
         raise
     if empreinte.hexdigest() != modele.sha256.lower():
         try:
             partiel.unlink()
-        except OSError:
-            pass
+        except OSError as exc:
+            journal.exception("modeles_locaux_nettoyage_sha", exc)
         raise ValueError("Le fichier téléchargé est incorrect (SHA-256). Réessaie.")
     os.replace(partiel, destination)
     ecrire_choix(modele.fichier, cible)

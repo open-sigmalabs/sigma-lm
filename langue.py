@@ -6,6 +6,7 @@ Les textes traduisibles vivent dans `locales/fr.json` et `locales/en.json`.
 """
 
 from __future__ import annotations
+import journal
 
 import json
 
@@ -74,8 +75,8 @@ def choisir(code: str, reglages=None) -> str:
         try:
             reglages.setValue("langue", code)
             reglages.sync()
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("langue_reglages", exc)
     return code
 
 
@@ -202,14 +203,14 @@ def traduire_interface(racine):
             obj.setProperty(prop + "_tr", cible)
             if cur != cible:
                 setter(cible)
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("langue_widget", exc)
 
     widgets = [racine] if isinstance(racine, QWidget) else []
     try:
         widgets += racine.findChildren(QWidget)
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("langue_widgets", exc)
     for w in widgets:
         try:
             if isinstance(w, (QLabel, QAbstractButton)):
@@ -256,8 +257,8 @@ def traduire_interface(racine):
                         w.setProperty("fr_onglet_%d" % i, src)
                         if cur != cible:
                             w.setTabText(i, cible)
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("langue_onglets", exc)
     try:
         actions = list(racine.actions()) if hasattr(racine, "actions") else []
         actions += racine.findChildren(QAction)
@@ -267,12 +268,12 @@ def traduire_interface(racine):
         try:
             _attr(a, "fr_action", a.text, a.setText)
             _attr(a, "fr_astuce_a", a.toolTip, a.setToolTip)
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("langue_actions", exc)
     if isinstance(racine, QMenu):
         for m in racine.findChildren(QMenu):
             for a in m.actions():
                 try:
                     _attr(a, "fr_action", a.text, a.setText)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    journal.exception("langue_menu", exc)

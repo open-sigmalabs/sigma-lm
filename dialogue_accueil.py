@@ -1,5 +1,7 @@
 """Accueil au premier lancement."""
 
+import journal
+
 import filtre_pii
 import filtre_sensible
 import installer_filtre
@@ -627,8 +629,8 @@ class DialogueAccueil(_DialogueCarte):
         if modele is not None and modeles_locaux.est_present(modele):
             try:
                 modeles_locaux.ecrire_choix(modele.fichier)
-            except OSError:
-                pass
+            except OSError as exc:
+                journal.exception("dialogue_accueil_choix", exc)
             threading.Thread(target=serveur_local.appliquer_choix, daemon=True).start()
         self._marquer_vu()
         if hasattr(self, "case_ouvrir_mcp") and self.case_ouvrir_mcp.isChecked():

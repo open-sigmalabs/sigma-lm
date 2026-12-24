@@ -1,6 +1,7 @@
 """Moteur d'execution Colab : demarrage, modele, execution, flux et reponses."""
 
 from __future__ import annotations
+import journal as journal_systeme
 
 import base64
 import json
@@ -200,8 +201,8 @@ def _ouvrir_session() -> str:
     if ancienne:
         try:
             colab_mcp.appel_outil("delete_session", {"name": ancienne}, timeout=30)
-        except oauth.ColabErreur:
-            pass
+        except oauth.ColabErreur as exc:
+            journal_systeme.exception("colab_moteur_session", exc)
     identifiant = f"{oauth.SESSION_ID}-{uuid.uuid4().hex[:8]}"
     session = colab_mcp.appel_outil(
         "create_session", {"parent": oauth.NOM_RUNTIME, "sessionId": identifiant}
@@ -267,8 +268,8 @@ def _demarrer(progression, session_attendue) -> None:
         if progression is not None:
             try:
                 progression(texte)
-            except Exception:
-                pass
+            except Exception as exc:
+                journal_systeme.exception("colab_moteur_progression", exc)
 
     def verifier_annulation():
         if session_attendue and session_attendue() is False:
@@ -398,8 +399,8 @@ def arreter() -> None:
             colab_mcp.appel_outil(
                 "delete_runtime", {"name": oauth.NOM_RUNTIME, "allowMissing": True}, timeout=60
             )
-    except oauth.ColabErreur:
-        pass
+    except oauth.ColabErreur as exc:
+        journal_systeme.exception("colab_moteur_runtime", exc)
     finally:
         oauth._modifier(session=None, pret=False, modele_lance=None)
 

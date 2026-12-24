@@ -1,6 +1,7 @@
 """Socle des solveurs : lecture des expressions, mise en forme, graphiques."""
 
 from __future__ import annotations
+import journal
 
 import racines
 
@@ -177,8 +178,8 @@ def _fmt_exact_et_approx(expr: sp.Expr) -> str:
             approx = _fmt_num(val.real, 4)
             if exact != approx and not re.fullmatch(r"-?\d+(?:,\d+)?", exact):
                 return f"`{exact}` (≈ `{approx}`)"
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("maths_base_approximation", exc)
     return f"`{exact}`"
 
 
@@ -207,8 +208,8 @@ def _propre(expr: Any) -> Any:
             r = sp.nsimplify(expr, rational=True)
             if r.is_rational:
                 return r
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("maths_base_simplification", exc)
     return expr
 
 
@@ -249,8 +250,8 @@ def _deriver(expr: Any, var: sp.Symbol) -> Any:
     try:
         if d.is_polynomial(var) and sp.expand(expr) == expr:
             return sp.expand(d)
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("maths_base_derivee", exc)
     return sp.simplify(d)
 
 
@@ -306,8 +307,8 @@ def _math(expr: Any) -> str:
             arr = _fmt_num(val.real, 4)
             if arr != exact and not re.fullmatch(r"-?\d+(?:,\d+)?", exact):
                 return f"${_tex(expr)}$ (≈ {arr})"
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("maths_base_tex", exc)
     return f"${_tex(expr)}$"
 
 

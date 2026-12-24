@@ -1,5 +1,7 @@
 """Menu et reglages de la fenetre (cle, modeles, statut, demarrage)."""
 
+import journal
+
 import json
 import sys
 import urllib.request
@@ -469,8 +471,8 @@ class Reglages:
         self.rapport_demarrage = rapport
         try:
             self.verifier_donnees()
-        except Exception:  # la sauvegarde ne doit jamais empecher Sigma de demarrer
-            pass
+        except Exception as exc:  # la sauvegarde ne doit jamais empecher Sigma de demarrer
+            journal.exception("fenetre_reglages_verification", exc)
         self.montrer()
 
     # --- repli verifie des donnees (0.0.4) ---------------------------------------------

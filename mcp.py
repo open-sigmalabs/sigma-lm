@@ -9,6 +9,7 @@ local, ignore par git), sans jeton ni en-tete d'authentification.
 """
 
 from __future__ import annotations
+import journal
 
 import datetime
 import json
@@ -271,8 +272,8 @@ class _Session:
         try:
             for ligne in proc.stdout:
                 self.file.put(ligne)
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:
+            journal.exception("mcp_lecture_serveur", exc)
         finally:
             self.file.put(None)
 
@@ -362,8 +363,8 @@ class _Session:
         try:
             if self.proc and self.proc.stdin:
                 self.proc.stdin.close()
-        except OSError:
-            pass
+        except OSError as exc:
+            journal.exception("mcp_fermeture_entree", exc)
         if self.proc:
             try:
                 self.proc.wait(timeout=1.0)
@@ -376,8 +377,8 @@ class _Session:
             try:
                 if self.proc.stdout:
                     self.proc.stdout.close()
-            except OSError:
-                pass
+            except OSError as exc:
+                journal.exception("mcp_fermeture_sortie", exc)
         return False
 
 
@@ -477,8 +478,8 @@ class _HttpSession(_Session):
         except urllib.error.HTTPError as exc:
             try:
                 exc.close()
-            except Exception:
-                pass
+            except Exception as erreur:
+                journal.exception("mcp_http_error", erreur)
             raise ErreurMcp(f"serveur MCP distant : erreur HTTP {exc.code}") from None
         except urllib.error.URLError as exc:
             raison = exc.reason
@@ -605,8 +606,8 @@ def journaliser(entree: dict[str, Any], chemin: Path | None = None) -> None:
     try:
         with chemin.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entree, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
+    except OSError as exc:
+        journal.exception("mcp_journal", exc)
 
 
 def appeler_outil(

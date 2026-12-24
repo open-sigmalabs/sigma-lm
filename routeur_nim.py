@@ -7,6 +7,7 @@ envoi, et les notes de memoire ne partent jamais.
 """
 
 from __future__ import annotations
+import journal
 
 import json
 import os
@@ -152,8 +153,8 @@ def lire_cle_nim(cle_reglage: str = "", dossier_env: Path | None = None) -> str:
                     val = v.strip().strip("\"'")
                     if val:
                         return val
-        except OSError:
-            pass
+        except OSError as exc:
+            journal.exception("routeur_nim_cle", exc)
     return ""
 
 
@@ -274,8 +275,8 @@ def demander_nim(
         detail = ""
         try:
             detail = err.read()[:200].decode("utf-8", "replace")
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("routeur_nim_detail", exc)
         if err.code in (401, 403):
             raise RuntimeError(
                 f"Autorisation NVIDIA refusée (HTTP {err.code}) : la clé est reconnue "

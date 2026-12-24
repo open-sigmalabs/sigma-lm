@@ -1,6 +1,7 @@
 """Derivees, integrales, limites, suites et etude de fonction."""
 
 from __future__ import annotations
+import journal
 
 import numpy as np
 import re
@@ -162,8 +163,8 @@ def _calculer_derivee(question: str) -> str | None:
                     "label": f"({_fmt_num(x0, 2)}; {_fmt_num(float(sp.N(y0)), 2)})",
                 }
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("maths_analyse_point", exc)
         xmin, xmax = x0 - 5.0, x0 + 5.0
 
     spec = _spec_courbes(

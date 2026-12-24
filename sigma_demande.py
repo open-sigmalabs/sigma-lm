@@ -1,6 +1,7 @@
 """Utilitaires de demande et de police pour sigma.pyw."""
 
 from __future__ import annotations
+import journal
 
 import json
 import re
@@ -34,8 +35,8 @@ def demarrer_secours_local(utiliser_cloud: bool, force: bool = False) -> None:
     if not utiliser_cloud and (force or reseau.circuit_ouvert() or reseau.coupe()):
         try:
             serveur_local.demarrer_en_fond()
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("sigma_demande_secours", exc)
 
 
 def verifier_circuit_api() -> None:

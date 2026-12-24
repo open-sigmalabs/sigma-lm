@@ -1,6 +1,7 @@
 """Limites, suites et etude de fonction pour maths_numworks."""
 
 from __future__ import annotations
+import journal
 
 import math
 import re
@@ -143,8 +144,8 @@ def _calculer_limite(question: str) -> str | None:
                 lignes_h.append({"y": lv, "label": f"L = {_fmt_num(lv, 3)}", "couleur": "#0f9d58"})
                 if cible not in (sp.oo, -sp.oo):
                     pts.append({"x": float(sp.N(cible)), "y": lv, "label": f"L={_fmt_num(lv, 2)}"})
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("maths_etude_limite", exc)
 
     spec = _spec_courbes(
         f"Comportement de f({var}) vers {_fmt_sympy(cible)}",
@@ -279,8 +280,8 @@ def _etudier_suite(question: str) -> str | None:
             v = complex(sp.N(u_expr.subs(var, i)))
             if abs(v.imag) < 1e-9 and math.isfinite(v.real):
                 valeurs.append((i, float(v.real)))
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("maths_etude_valeurs", exc)
     if not valeurs:
         return None
 
@@ -359,8 +360,8 @@ def _etudier_fonction(question: str) -> str | None:
             xmin = float(sp.N(parser_expression(m_dom.group(1))))
             xmax = float(sp.N(parser_expression(m_dom.group(2))))
             brut = brut[: m_dom.start()].strip()
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("maths_etude_domaine", exc)
 
     expr_txt, var = _extraire_fonction(brut)
     try:
@@ -380,8 +381,8 @@ def _etudier_fonction(question: str) -> str | None:
             parite = "paire (symétrique / axe $Oy$)"
         elif sp.simplify(f_neg + f) == 0:
             parite = "impaire (symétrique / origine $O$)"
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("maths_etude_parite", exc)
 
     pts: list[dict[str, Any]] = []
     reelles: list[float] = []
@@ -403,8 +404,8 @@ def _etudier_fonction(question: str) -> str | None:
             if abs(v.imag) < 1e-9 and math.isfinite(v.real):
                 reelles.append(float(v.real))
                 pts.append({"x": float(v.real), "y": 0.0, "label": f"({_fmt_num(v.real, 2)}; 0)"})
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("maths_etude_racines", exc)
 
     # Points critiques
     try:
@@ -421,15 +422,15 @@ def _etudier_fonction(question: str) -> str | None:
                             "label": f"Ext({_fmt_num(vc.real, 2)})",
                         }
                     )
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("maths_etude_critiques", exc)
 
     # Limites aux infinis
     try:
         l_moins = sp.limit(f, var, -sp.oo)
         l_plus = sp.limit(f, var, sp.oo)
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("maths_etude_infinis", exc)
 
     parite_court = parite.split(" (")[0]
     phrase = f"La fonction $f({var}) = {_tex(f)}$ est **{parite_court}**"
@@ -466,8 +467,8 @@ def _etudier_fonction(question: str) -> str | None:
                 morceaux.append("strictement croissante")
             elif signe < 0:
                 morceaux.append("strictement décroissante")
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("maths_etude_variation", exc)
     if morceaux:
         if len(morceaux) == 1:
             phrase += ", " + morceaux[0]
@@ -483,8 +484,8 @@ def _etudier_fonction(question: str) -> str | None:
                 nature = "minimum"
             elif d2 < 0:
                 nature = "maximum"
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("maths_etude_nature", exc)
         natures.append(f"un {nature} en ${var} = {_fmt_num(cx, 3)}$ (où $f = {_fmt_num(cy, 3)}$)")
     if natures:
         phrase += ", avec " + " et ".join(natures)

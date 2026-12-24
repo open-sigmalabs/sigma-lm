@@ -180,12 +180,12 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `barre_envoi.py` | `audit_reseau`, `barre_envoi_pieces`, `calcul`, `choix_modele`, `colab_sigma`, `config`, `devises`, `documents`, `en_fond`, `filtre_sensible`, `image_web`, `interface`, `journal`, `langue`, `maths_numworks`, `mcp`, `memoire_obsidian`, `messages_erreur`, `reseau`, `routage`, `skills` |
 | `barre_envoi_pieces.py` | `capture`, `config`, `documents`, `interface`, `skills` |
 | `barre_peinture.py` | `design`, `interface`, `langue` |
-| `barre_reponse.py` | `barre_texte`, `colab_sigma`, `config`, `etapes`, `interface`, `langue`, `memoire_obsidian`, `messages_erreur`, `reseau`, `securite`, `verificateur` |
+| `barre_reponse.py` | `barre_texte`, `colab_sigma`, `config`, `etapes`, `interface`, `journal`, `langue`, `memoire_obsidian`, `messages_erreur`, `reseau`, `securite`, `verificateur` |
 | `barre_telechargement.py` | `theme` |
 | `barre_texte.py` | `markdown_vue` |
 | `barre_voix.py` | `barre_texte`, `interface`, `langue`, `packs`, `serveur_local`, `voix` |
-| `bloc_carte.py` | `carte_statique`, `en_fond`, `theme` |
-| `calcul.py` | `maths_numworks` |
+| `bloc_carte.py` | `carte_statique`, `en_fond`, `journal`, `theme` |
+| `calcul.py` | `journal`, `maths_numworks` |
 | `capture.py` | — |
 | `carte_statique.py` | `reseau`, `theme` |
 | `cartes.py` | — |
@@ -194,21 +194,21 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `cles_maj.py` | `journal` |
 | `coding.py` | — |
 | `colab_mcp.py` | `colab_oauth` |
-| `colab_moteur.py` | `colab_mcp`, `colab_oauth` |
-| `colab_oauth.py` | `chemins`, `securite` |
+| `colab_moteur.py` | `colab_mcp`, `colab_oauth`, `journal` |
+| `colab_oauth.py` | `chemins`, `journal`, `securite` |
 | `colab_sigma.py` | `colab_mcp`, `colab_moteur`, `colab_oauth` |
 | `config.py` | `langue` |
 | `demarrage.py` | `apps_controle`, `cartes`, `chemins`, `design`, `fenetre_dialogue`, `maths_numworks`, `outils`, `problemes_texte`, `routeur_gemini`, `routeur_nim`, `securite`, `theme`, `verificateur` |
 | `design.py` | `theme` |
 | `devises.py` | — |
 | `diagnostic.py` | `chemins`, `config`, `journal`, `memoire_obsidian`, `modeles_locaux`, `reseau`, `securite` |
-| `dialogue_accueil.py` | `barre_telechargement`, `chemins`, `config`, `dialogue_base`, `en_ligne`, `filtre_pii`, `filtre_sensible`, `installer_filtre`, `interface`, `langue`, `mcp`, `memoire_obsidian`, `modeles_locaux`, `packs`, `securite`, `serveur_local` |
+| `dialogue_accueil.py` | `barre_telechargement`, `chemins`, `config`, `dialogue_base`, `en_ligne`, `filtre_pii`, `filtre_sensible`, `installer_filtre`, `interface`, `journal`, `langue`, `mcp`, `memoire_obsidian`, `modeles_locaux`, `packs`, `securite`, `serveur_local` |
 | `dialogue_base.py` | `design`, `icones`, `interface`, `langue`, `theme`, `transitions` |
-| `dialogue_colab.py` | `colab_sigma`, `config`, `dialogue_base`, `interface`, `langue`, `theme`, `widgets_ui` |
+| `dialogue_colab.py` | `colab_sigma`, `config`, `dialogue_base`, `interface`, `journal`, `langue`, `theme`, `widgets_ui` |
 | `dialogue_extras.py` | `config`, `dialogue_base`, `interface`, `langue`, `mcp`, `raccourcis`, `securite`, `theme` |
 | `dialogue_statut.py` | `config`, `dialogue_base`, `en_fond`, `interface`, `langue`, `messages_erreur`, `reseau`, `routeur_nim`, `widgets_ui` |
 | `documents.py` | `filtre_sensible` |
-| `en_fond.py` | — |
+| `en_fond.py` | `journal` |
 | `en_ligne.py` | `filtre_sensible`, `reseau` |
 | `entreprise.py` | `modes` |
 | `etapes.py` | — |
@@ -218,41 +218,41 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `fenetre_maj.py` | `chemins`, `config`, `en_fond`, `interface`, `mise_a_jour`, `securite` |
 | `fenetre_menu.py` | `config`, `fenetre_dialogue`, `icones`, `interface`, `langue`, `modes`, `theme`, `transitions`, `widgets_ui` |
 | `fenetre_modes.py` | `agent`, `coding`, `documents`, `entreprise`, `fenetre_dialogue`, `filtre_sensible`, `interface`, `maths_numworks`, `mcp`, `memoire_obsidian`, `modes`, `pseudonymisation`, `securite`, `skills`, `web` |
-| `fenetre_reglages.py` | `chemins`, `config`, `diagnostic`, `en_fond`, `en_ligne`, `export_md`, `fenetre_dialogue`, `fenetre_menu`, `filtre_sensible`, `interface`, `langue`, `mcp`, `memoire_obsidian`, `messages_erreur`, `modes`, `routeur_nim`, `sauvegarde_donnees`, `securite`, `skills`, `theme` |
+| `fenetre_reglages.py` | `chemins`, `config`, `diagnostic`, `en_fond`, `en_ligne`, `export_md`, `fenetre_dialogue`, `fenetre_menu`, `filtre_sensible`, `interface`, `journal`, `langue`, `mcp`, `memoire_obsidian`, `messages_erreur`, `modes`, `routeur_nim`, `sauvegarde_donnees`, `securite`, `skills`, `theme` |
 | `filtre_pii.py` | `chemins`, `piily_onnx` |
 | `filtre_sensible.py` | `filtre_pii` |
 | `formules.py` | — |
 | `ia.py` | `config`, `journal`, `serveur_local` |
 | `icones.py` | — |
 | `image_web.py` | `chemins`, `reseau` |
-| `installer_filtre.py` | `chemins` |
+| `installer_filtre.py` | `chemins`, `journal` |
 | `installer_voix.py` | `chemins` |
 | `interface.py` | `chemins`, `design`, `theme`, `transitions` |
 | `journal.py` | — |
-| `langue.py` | `chemins` |
+| `langue.py` | `chemins`, `journal` |
 | `markdown_blocs.py` | `markdown_parser`, `markdown_styles`, `theme` |
-| `markdown_parser.py` | `racines` |
+| `markdown_parser.py` | `journal`, `racines` |
 | `markdown_renderer.py` | `bloc_carte`, `formules`, `langue`, `markdown_blocs`, `markdown_parser`, `markdown_styles`, `theme` |
 | `markdown_styles.py` | `theme` |
 | `markdown_vue.py` | `bloc_carte`, `formules`, `markdown_blocs`, `markdown_parser`, `markdown_renderer`, `markdown_styles` |
-| `maths_algebre.py` | `maths_arith`, `maths_base` |
-| `maths_analyse.py` | `maths_base`, `maths_etude` |
+| `maths_algebre.py` | `journal`, `maths_arith`, `maths_base` |
+| `maths_analyse.py` | `journal`, `maths_base`, `maths_etude` |
 | `maths_arith.py` | `maths_base`, `racines` |
-| `maths_base.py` | `racines` |
+| `maths_base.py` | `journal`, `racines` |
 | `maths_donnees.py` | `maths_base` |
-| `maths_etude.py` | `maths_base` |
+| `maths_etude.py` | `journal`, `maths_base` |
 | `maths_numworks.py` | `maths_algebre`, `maths_analyse`, `maths_base`, `maths_donnees` |
-| `mcp.py` | `chemins`, `config`, `permissions` |
-| `memoire_obsidian.py` | `chemins`, `config`, `memoire_recherche`, `memoire_texte` |
+| `mcp.py` | `chemins`, `config`, `journal`, `permissions` |
+| `memoire_obsidian.py` | `chemins`, `config`, `journal`, `memoire_recherche`, `memoire_texte` |
 | `memoire_recherche.py` | `config`, `memoire_texte` |
 | `memoire_texte.py` | — |
-| `messages_erreur.py` | `langue`, `modeles_locaux` |
-| `migration.py` | — |
-| `mise_a_jour.py` | `cles_maj` |
-| `modeles_locaux.py` | `chemins` |
+| `messages_erreur.py` | `journal`, `langue`, `modeles_locaux` |
+| `migration.py` | `journal` |
+| `mise_a_jour.py` | `cles_maj`, `journal` |
+| `modeles_locaux.py` | `chemins`, `journal` |
 | `modes.py` | `chemins` |
 | `outils.py` | — |
-| `packs.py` | `chemins`, `filtre_pii`, `installer_filtre`, `installer_voix`, `modeles_locaux`, `serveur_local`, `voix` |
+| `packs.py` | `chemins`, `filtre_pii`, `installer_filtre`, `installer_voix`, `journal`, `modeles_locaux`, `serveur_local`, `voix` |
 | `palette.py` | `design`, `interface`, `langue` |
 | `piily_onnx.py` | — |
 | `problemes_texte.py` | `maths_numworks` |
@@ -261,21 +261,21 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `raccourcis.py` | — |
 | `racines.py` | — |
 | `rapport_support.py` | `config`, `diagnostic`, `journal` |
-| `reseau.py` | — |
-| `routage.py` | `apps_controle`, `cartes`, `devises`, `en_ligne`, `filtre_pii`, `filtre_sensible`, `modeles_locaux`, `outils`, `problemes_texte`, `reseau`, `routeur_gemini`, `routeur_nim`, `securite` |
-| `routeur_gemini.py` | `chemins`, `securite` |
-| `routeur_nim.py` | `chemins`, `config`, `routeur_gemini` |
-| `sauvegarde_donnees.py` | — |
+| `reseau.py` | `journal` |
+| `routage.py` | `apps_controle`, `cartes`, `devises`, `en_ligne`, `filtre_pii`, `filtre_sensible`, `journal`, `modeles_locaux`, `outils`, `problemes_texte`, `reseau`, `routeur_gemini`, `routeur_nim`, `securite` |
+| `routeur_gemini.py` | `chemins`, `journal`, `securite` |
+| `routeur_nim.py` | `chemins`, `config`, `journal`, `routeur_gemini` |
+| `sauvegarde_donnees.py` | `journal` |
 | `sbom.py` | `config`, `journal` |
 | `securite.py` | — |
-| `serveur_local.py` | `chemins` |
-| `sigma_demande.py` | `config`, `interface`, `reseau`, `serveur_local`, `theme` |
+| `serveur_local.py` | `chemins`, `journal` |
+| `sigma_demande.py` | `config`, `interface`, `journal`, `reseau`, `serveur_local`, `theme` |
 | `skills.py` | `chemins`, `permissions` |
 | `theme.py` | — |
 | `transitions.py` | — |
 | `verif_windows.py` | `apps_controle`, `calcul`, `journal`, `markdown_vue`, `maths_numworks`, `securite` |
 | `verificateur.py` | — |
-| `voix.py` | `chemins` |
+| `voix.py` | `chemins`, `journal` |
 | `web.py` | `audit_reseau`, `filtre_sensible`, `reseau` |
 | `widgets_ui.py` | `theme` |
 | `sigma.pyw` | `audit_reseau`, `barre_disposition`, `barre_envoi`, `barre_peinture`, `barre_reponse`, `barre_voix`, `calcul`, `chemins`, `colab_sigma`, `config`, `demarrage`, `diagnostic`, `en_fond`, `en_ligne`, `fenetre_cloud`, `fenetre_maj`, `fenetre_modes`, `fenetre_reglages`, `filtre_pii`, `filtre_sensible`, `interface`, `journal`, `langue`, `markdown_vue`, `memoire_obsidian`, `migration`, `packs`, `palette`, `pseudonymisation`, `reseau`, `routeur_nim`, `serveur_local`, `sigma_demande`, `theme`, `transitions`, `voix`, `web` |

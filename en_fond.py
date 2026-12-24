@@ -1,6 +1,7 @@
 """Appels lents (reseau) hors du fil de la fenetre."""
 
 from __future__ import annotations
+import journal
 
 import threading
 
@@ -59,8 +60,8 @@ class Attente:
         def travail():
             try:
                 boite.append(fonction())
-            except Exception:
-                pass
+            except Exception as exc:
+                journal.exception("en_fond_travail", exc)
             finally:
                 pret.set()
 

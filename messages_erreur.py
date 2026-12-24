@@ -1,5 +1,7 @@
 """Messages d'erreur lisibles : une phrase simple, sans trace technique."""
 
+import journal
+
 import re
 
 _CAS = (
@@ -84,7 +86,7 @@ def lisible(erreur, dossier_modeles=None) -> str:
 
                     if modeles_locaux.aucun_installe(dossier_modeles):
                         return sans_modele_local()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    journal.exception("messages_erreur_modeles", exc)
             return langue.t(phrase)
     return langue.t("Une erreur est survenue. Réessaie dans un instant.")

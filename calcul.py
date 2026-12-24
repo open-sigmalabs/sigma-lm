@@ -6,6 +6,7 @@ vivante, et on peut l'interrompre (Echap ou delai depasse) en tuant le processus
 """
 
 from __future__ import annotations
+import journal
 
 import json
 import sys
@@ -96,8 +97,8 @@ class Calculateur(QObject):
         if not self._annule and processus.canReadLine():
             try:
                 return "ok", json.loads(bytes(processus.readLine()).decode("ascii"))
-            except (ValueError, UnicodeDecodeError):
-                pass
+            except (ValueError, UnicodeDecodeError) as exc:
+                journal.exception("calcul_lecture", exc)
         etat = (
             "annule"
             if self._annule

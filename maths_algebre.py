@@ -1,6 +1,7 @@
 """Arithmetique, factorisation, calcul algebrique, equations et systemes."""
 
 from __future__ import annotations
+import journal
 
 
 import math
@@ -348,8 +349,8 @@ def _resoudre_equation(question: str) -> str | None:
                     ys = sp.solve(eq, _SYM_Y)
                     if ys:
                         courbes.append((f"Éq. {idx + 1}", ys[0], couleurs[idx % 2], False))
-                except Exception:
-                    pass
+                except Exception as exc:
+                    journal.exception("maths_algebre_courbe", exc)
             pts = []
             if len(sols) == 1 and _SYM_X in sols[0] and _SYM_Y in sols[0]:
                 try:
@@ -358,8 +359,8 @@ def _resoudre_equation(question: str) -> str | None:
                         pts.append(
                             {"x": px, "y": py, "label": f"({_fmt_num(px, 2)}; {_fmt_num(py, 2)})"}
                         )
-                except Exception:
-                    pass
+                except Exception as exc:
+                    journal.exception("maths_algebre_point", exc)
             if courbes:
                 cx = pts[0]["x"] if pts else 0.0
                 spec = _spec_courbes(
@@ -395,8 +396,8 @@ def _resoudre_equation(question: str) -> str | None:
                 val = complex(sp.N(s, 12))
                 if abs(val.imag) < 1e-9 and math.isfinite(val.real):
                     reelles.append(float(val.real))
-            except Exception:
-                pass
+            except Exception as exc:
+                journal.exception("maths_algebre_solution", exc)
 
     degre2_traite = False
     try:

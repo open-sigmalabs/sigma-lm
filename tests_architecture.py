@@ -156,6 +156,29 @@ class TestArchitecture(unittest.TestCase):
                     self.assertNotIn(nom, vues, f"{nom} : {vues.get(nom)} et {classe.__name__}")
                     vues[nom] = classe.__name__
 
+    def test_aucun_except_pass_silencieux(self):
+        """SIG-01 : aucun bloc `except: pass` ou `except: ...` dans le code."""
+        racine = Path(__file__).resolve().parent
+        fichiers = (
+            sorted(racine.glob("*.py"))
+            + sorted((racine / "tests").glob("*.py"))
+            + [racine / "sigma.pyw"]
+        )
+        silencieux = []
+        for p in fichiers:
+            arbre = ast.parse(p.read_text(encoding="utf-8-sig"), filename=str(p))
+            for noeud in ast.walk(arbre):
+                if not isinstance(noeud, ast.ExceptHandler) or len(noeud.body) != 1:
+                    continue
+                corps = noeud.body[0]
+                if isinstance(corps, ast.Pass) or (
+                    isinstance(corps, ast.Expr)
+                    and isinstance(corps.value, ast.Constant)
+                    and corps.value.value is Ellipsis
+                ):
+                    silencieux.append(f"{p.relative_to(racine)}:{noeud.lineno}")
+        self.assertEqual(silencieux, [], "blocs except/pass silencieux")
+
 
 if __name__ == "__main__":
     unittest.main()

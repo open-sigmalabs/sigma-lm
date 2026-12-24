@@ -9,6 +9,7 @@
 """
 
 from __future__ import annotations
+import journal
 
 import os
 import re
@@ -385,8 +386,8 @@ def _corbeiller(entrees: list[tuple[str, str]], raison: str) -> None:
             f.write(f"\n## {datetime.now():%Y-%m-%d %H:%M} — {raison} ({len(entrees)})\n\n")
             for fichier, titre in entrees:
                 f.write(f"- {fichier} · {titre}\n")
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("memoire_obsidian_corbeille", exc)
 
 
 def consolider(limite_vecteurs: int = 240, max_entrees: int = MAX_ENTREES_NOTE) -> dict:

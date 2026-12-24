@@ -140,8 +140,8 @@ def _cle_presente(reglages) -> tuple[bool, bool]:
             or "NIM_API_KEY=" in env.read_text(encoding="utf-8", errors="ignore")
         ):
             return True, True
-    except OSError:
-        pass
+    except OSError as exc:
+        journal.exception("diagnostic_cle", exc)
     return False, True
 
 
@@ -386,14 +386,14 @@ def _afficher(texte: str) -> None:
             import chemins
 
             (chemins.DOSSIER_APP / "verification.txt").write_text(texte, encoding="utf-8")
-        except OSError:
-            pass
+        except OSError as exc:
+            journal.exception("diagnostic_rapport", exc)
         return
     # Console en cp1252 (exe sans console, sortie redirigee) : ne pas planter sur « → ».
     try:
         sys.stdout.reconfigure(errors="replace")
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("diagnostic_console", exc)
     journal.console(texte, module="diagnostic", action="affichage")
 
 

@@ -6,6 +6,7 @@ Maps dans le navigateur (QDesktopServices).
 """
 
 from __future__ import annotations
+import journal
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QPainter, QPainterPath, QPen, QPixmap
@@ -93,8 +94,8 @@ class BlocCarte(QWidget):
         if parent is not None:
             try:
                 parent.ajuster()
-            except Exception:
-                pass
+            except Exception as exc:
+                journal.exception("bloc_carte_ajuster", exc)
 
     def _largeur_cible(self) -> int:
         parent = self.parent()

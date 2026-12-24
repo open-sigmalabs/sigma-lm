@@ -1,5 +1,7 @@
 """Fenetre de la session Colab."""
 
+import journal
+
 import colab_sigma
 import html
 import langue
@@ -490,8 +492,8 @@ class DialogueColab(_DialogueCarte):
         )
         try:
             webbrowser.open(url)
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("dialogue_colab_navigateur", exc)
         self.champ_code.clear()
         self._journal("Autorise Sigma dans le navigateur, puis colle le code ci-dessus.")
         self._rafraichir()

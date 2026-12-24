@@ -5,6 +5,7 @@ d'entree historique : il recharge toutes les suites et les tests v004/v005.
 """
 
 from __future__ import annotations
+import journal
 
 from tests.commun import *  # noqa: E402,F401,F403
 from tests.commun import _Isole, _pomper, charger_sigma_module  # noqa: E402,F401
@@ -39,8 +40,8 @@ try:
             if isinstance(v, type) and issubclass(v, unittest.TestCase)
         }
     )
-except Exception:  # pragma: no cover
-    pass
+except Exception as exc:  # pragma: no cover
+    journal.exception("tests_assistant_v004", exc)
 try:
     from tests_v005 import *  # noqa: E402,F401,F403
     import tests_v005  # noqa: E402,F401
@@ -52,8 +53,8 @@ try:
             if isinstance(v, type) and issubclass(v, unittest.TestCase)
         }
     )
-except Exception:  # pragma: no cover
-    pass
+except Exception as exc:  # pragma: no cover
+    journal.exception("tests_assistant_v005", exc)
 
 
 if __name__ == "__main__":

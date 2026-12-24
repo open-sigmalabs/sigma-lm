@@ -3,6 +3,7 @@ et resolution de cible pour les actions rapides.
 """
 
 from __future__ import annotations
+import journal
 
 import json
 import os
@@ -286,8 +287,8 @@ class QuotaGemini:
                 "appels_jour": self._appels_jour,
             }
             self.chemin.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        except OSError:
-            pass
+        except OSError as exc:
+            journal.exception("routeur_gemini_quota", exc)
 
     def _nettoyer(self, now: float) -> None:
         seuil = now - FENETRE_MINUTE
@@ -396,8 +397,8 @@ def lire_cle_gemini(cle_reglage: str = "", dossier_env: Path | None = None) -> s
                     val = v.strip().strip("\"'")
                     if val:
                         return val
-        except OSError:
-            pass
+        except OSError as exc:
+            journal.exception("routeur_gemini_cle", exc)
     return ""
 
 

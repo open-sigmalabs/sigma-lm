@@ -53,8 +53,8 @@ class Envoi(Pieces):
         def _travail():
             try:
                 self.rapport_memoire = memoire_obsidian.consolider()
-            except Exception:
-                pass
+            except Exception as exc:
+                journal.exception("barre_envoi_memoire", exc)
             finally:
                 self._note_memoire = ""
 
@@ -154,8 +154,8 @@ class Envoi(Pieces):
         self._cloud_utilise = False
         try:
             self.minuteur_memoire.stop()
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("barre_envoi_minuteur", exc)
         if not texte_analyse:
             self._etiquette_source = ""
         self._note_routage = ""

@@ -11,6 +11,7 @@ n'est telecharge que sur demande explicite de l'utilisateur :
 """
 
 from __future__ import annotations
+import journal as journal_systeme
 
 import hashlib
 import os
@@ -214,14 +215,14 @@ def _telecharger(
     except BaseException:
         try:
             partiel.unlink()
-        except OSError:
-            pass
+        except OSError as exc:
+            journal_systeme.exception("packs_nettoyage_arret", exc)
         raise
     if sha256 and empreinte.hexdigest().lower() != sha256.lower():
         try:
             partiel.unlink()
-        except OSError:
-            pass
+        except OSError as exc:
+            journal_systeme.exception("packs_nettoyage_sha", exc)
         raise ValueError("Le fichier téléchargé est incorrect (SHA-256). Réessaie.")
     os.replace(partiel, destination)
     return destination
@@ -302,14 +303,14 @@ def installer_hors_ligne(
         modeles_locaux.telecharger(modele_ok, dossier_modeles, progres=progres_modele, arret=arret)
         try:
             modeles_locaux.ecrire_choix(modele.fichier, dossier_modeles)
-        except OSError:
-            pass
+        except OSError as exc:
+            journal_systeme.exception("packs_choix_modele", exc)
         journal(f"Modèle {modele.nom} installé.")
     else:
         try:
             modeles_locaux.ecrire_choix(modele.fichier, dossier_modeles)
-        except OSError:
-            pass
+        except OSError as exc:
+            journal_systeme.exception("packs_choix_modele_secours", exc)
     if progres is not None:
         final = max(total, recu_base)
         progres(final, final)

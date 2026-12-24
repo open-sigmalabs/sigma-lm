@@ -8,6 +8,7 @@ repond deja (par exemple LM Studio), Sigma ne lance rien.
 """
 
 from __future__ import annotations
+import journal
 
 import json
 import os
@@ -48,8 +49,8 @@ def chemin_pid(dossier_llama=None) -> Path:
 def _ecrire_pid(pid: int) -> None:
     try:
         chemin_pid().write_text(str(int(pid)), encoding="ascii")
-    except OSError:
-        pass
+    except OSError as exc:
+        journal.exception("serveur_local_pid", exc)
 
 
 def _lire_pid() -> int:
@@ -62,8 +63,8 @@ def _lire_pid() -> int:
 def _effacer_pid() -> None:
     try:
         chemin_pid().unlink()
-    except OSError:
-        pass
+    except OSError as exc:
+        journal.exception("serveur_local_pid_suppression", exc)
 
 
 def modele_gguf(dossier_modeles=None) -> Path | None:
@@ -216,8 +217,8 @@ def arreter_persistant() -> bool:
         except Exception:
             try:
                 processus.kill()
-            except Exception:
-                pass
+            except Exception as exc:
+                journal.exception("serveur_local_arret", exc)
         _effacer_pid()
         return True
     pid = _lire_pid()

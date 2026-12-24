@@ -7,6 +7,7 @@ SHA-256 puis les ecrit dans `modele_pii/`. Aucun autre acces reseau.
 """
 
 from __future__ import annotations
+import journal as journal_systeme
 
 import hashlib
 import os
@@ -89,8 +90,8 @@ def installer(destination: Path | None = None, journal=print, progres=None, arre
                 journal(f"ERREUR : empreinte SHA-256 inattendue pour {rel}")
                 try:
                     partiel.unlink()
-                except OSError:
-                    pass
+                except OSError as exc:
+                    journal_systeme.exception("installer_filtre_nettoyage_empreinte", exc)
                 ok = False
                 continue
             os.replace(partiel, cible)
@@ -98,14 +99,14 @@ def installer(destination: Path | None = None, journal=print, progres=None, arre
         except InterruptedError:
             try:
                 partiel.unlink()
-            except OSError:
-                pass
+            except OSError as exc:
+                journal_systeme.exception("installer_filtre_nettoyage_arret", exc)
             raise
         except Exception as exc:
             try:
                 partiel.unlink()
-            except OSError:
-                pass
+            except OSError as erreur:
+                journal_systeme.exception("installer_filtre_nettoyage_erreur", erreur)
             journal(f"ERREUR pour {rel} : {exc}")
             ok = False
     journal(f"Modèle dans : {dest}")

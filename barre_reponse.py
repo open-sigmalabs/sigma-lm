@@ -1,5 +1,7 @@
 """Lecture du flux, arret, finalisation et actions sur la reponse."""
 
+import journal
+
 import colab_sigma
 import etapes
 import langue
@@ -355,8 +357,8 @@ class Reponses:
                 )
             try:
                 self.minuteur_memoire.start()
-            except Exception:
-                pass
+            except Exception as exc:
+                journal.exception("barre_reponse_minuteur", exc)
             copie = not arrete and self.copier()
             statut = "Arrêté" if arrete else "Copié" if copie else ""
             if self._note_routage:

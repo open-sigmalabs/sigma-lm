@@ -16,6 +16,7 @@ Ordre de verification (le premier qui reconnait la phrase gagne) :
 """
 
 from __future__ import annotations
+import journal
 
 import re
 import time
@@ -196,8 +197,8 @@ def scorer_n1(question: str, texte_supplementaire: str = "") -> tuple[float, boo
     if filtre_pii.disponible():
         try:
             score = max(score, float(filtre_pii.score(texte)))
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("routage_score_pii", exc)
     score = min(1.0, max(0.0, score))
     return score, bool(sensible or score >= SEUIL_N1_CONFIDENTIEL), pourquoi
 

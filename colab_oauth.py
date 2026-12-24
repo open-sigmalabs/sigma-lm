@@ -1,6 +1,7 @@
 """Authentication OAuth Google et configuration Cloud/Drive pour Colab."""
 
 from __future__ import annotations
+import journal
 
 import base64
 import hashlib
@@ -388,12 +389,12 @@ def arreter_attente_oauth() -> None:
     if serveur is not None:
         try:
             serveur.shutdown()
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("colab_oauth_arret", exc)
         try:
             serveur.server_close()
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("colab_oauth_fermeture", exc)
 
 
 def code_oauth() -> str:

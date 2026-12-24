@@ -15,6 +15,7 @@ Le module s'importe sans QtMultimedia ni faster-whisper : s'il manque quelque ch
 """
 
 from __future__ import annotations
+import journal
 
 import importlib.util
 import io
@@ -69,12 +70,12 @@ def preparer_runtime_voix_py() -> None:
             try:
                 if any(p.suffix.lower() in (".pyd", ".dll") for p in dossier.iterdir()):
                     os.add_dll_directory(str(dossier))
-            except Exception:
-                pass
+            except Exception as exc:
+                journal.exception("voix_dll", exc)
     try:
         importlib.invalidate_caches()
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("voix_cache", exc)
 
 
 def _whisper_present() -> bool:
@@ -98,8 +99,8 @@ def _audio_present() -> bool:
         try:
             if importlib.util.find_spec(nom) is not None:
                 return True
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("voix_capture_disponible", exc)
     try:
         from PySide6 import QtMultimedia  # noqa: F401
 
@@ -146,8 +147,8 @@ def _preparer_clone() -> None:
             if dossier.is_dir():
                 try:
                     os.add_dll_directory(str(dossier))
-                except Exception:
-                    pass
+                except Exception as exc:
+                    journal.exception("voix_dll_clone", exc)
 
 
 def _voix_clonee_pret() -> bool:
@@ -258,8 +259,8 @@ class _FluxSon:
             try:
                 flux.stop()
                 flux.close()
-            except Exception:
-                pass
+            except Exception as exc:
+                journal.exception("voix_flux", exc)
 
 
 class _SourceSon:
@@ -288,8 +289,8 @@ def _choisir_source(parent=None):
     try:
         if importlib.util.find_spec("sounddevice") is not None:
             return _SourceSon(parent)
-    except Exception:
-        pass
+    except Exception as exc:
+        journal.exception("voix_source", exc)
     return _SourceQt(parent)
 
 
@@ -445,8 +446,8 @@ class Dictee(QObject):
         try:
             if self._source is not None:
                 self._source.arreter()
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("voix_coupe", exc)
 
     def _lire(self) -> None:
         if not self._ecoute or self._appareil is None:
@@ -615,8 +616,8 @@ def _lire_moss(texte: str, arret: threading.Event) -> None:
             finally:
                 try:
                     os.remove(chemin)
-                except OSError:
-                    pass
+                except OSError as exc:
+                    journal.exception("voix_fichier_temporaire", exc)
             audio = np.asarray(sortie["waveform"], dtype=np.float32)
             if audio.ndim == 2:
                 audio = audio.mean(axis=1)
@@ -713,14 +714,14 @@ def arreter_lecture() -> None:
             import winsound
 
             winsound.PlaySound(None, 0)
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("voix_audio_windows", exc)
     processus, _processus_lecture = _processus_lecture, None
     if processus is not None and processus.poll() is None:
         try:
             processus.terminate()
-        except Exception:
-            pass
+        except Exception as exc:
+            journal.exception("voix_processus", exc)
 
 
 def lecture_en_cours() -> bool:

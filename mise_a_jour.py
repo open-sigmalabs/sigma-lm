@@ -13,6 +13,7 @@ Rien ne s'installe sans clic. Garanties (verifiees par les tests, hors Windows r
 """
 
 from __future__ import annotations
+import journal as journal_systeme
 
 import base64
 import datetime
@@ -467,8 +468,8 @@ def _elaguer(racine: Path, garder: int = SAUVEGARDES_GARDEES) -> None:
         )
         for p in anciennes[:-garder]:
             shutil.rmtree(p, ignore_errors=True)
-    except OSError:
-        pass
+    except OSError as exc:
+        journal_systeme.exception("mise_a_jour_nettoyage", exc)
 
 
 def _lire_texte(chemin: Path) -> str:
