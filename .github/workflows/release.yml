@@ -89,6 +89,9 @@ jobs:
         shell: pwsh
         run: .\build_setup.ps1 -RequireSign
 
+      - name: Verifier la coherence des versions
+        run: python verifier_version.py
+
       - name: Verifier les signatures de code
         shell: pwsh
         run: |

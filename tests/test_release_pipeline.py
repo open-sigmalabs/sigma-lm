@@ -174,6 +174,37 @@ class TestPipelineRelease(unittest.TestCase):
         self.assertIn("actions/upload-artifact@v4", release)
         self.assertIn("gh release upload", release)
 
+    def test_versions_coherentes_et_detecte_un_ecart(self):
+        import verifier_version
+
+        with tempfile.TemporaryDirectory() as tmp:
+            racine = Path(tmp)
+            for nom in ("config.py", "README.md", "SECURITY.md"):
+                (racine / nom).write_text(
+                    (ROOT / nom).read_text(encoding="utf-8"), encoding="utf-8"
+                )
+            version = verifier_version.version_source(racine)
+            dist = racine / "dist"
+            dist.mkdir()
+            manifeste = dist / "build-manifest.json"
+            manifeste.write_text(json.dumps({"version": version}), encoding="utf-8")
+            self.assertEqual(verifier_version.verifier(racine), [])
+            manifeste.write_text(json.dumps({"version": "0.0.0"}), encoding="utf-8")
+            erreurs = verifier_version.verifier(racine)
+            self.assertTrue(any("build-manifest.json" in e for e in erreurs))
+            manifeste.write_text(json.dumps({"version": version}), encoding="utf-8")
+            security = racine / "SECURITY.md"
+            security.write_text(
+                security.read_text(encoding="utf-8").replace(version, "0.0.0"),
+                encoding="utf-8",
+            )
+            erreurs = verifier_version.verifier(racine)
+            self.assertTrue(any("SECURITY.md" in e for e in erreurs))
+
+    def test_release_verifie_la_coherence_des_versions(self):
+        release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        self.assertIn("verifier_version.py", release)
+
 
 if __name__ == "__main__":
     unittest.main()

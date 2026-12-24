@@ -275,6 +275,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `transitions.py` | — |
 | `verif_windows.py` | `apps_controle`, `calcul`, `journal`, `markdown_vue`, `maths_numworks`, `securite` |
 | `verificateur.py` | — |
+| `verifier_version.py` | `journal` |
 | `voix.py` | `chemins`, `journal` |
 | `web.py` | `audit_reseau`, `filtre_sensible`, `reseau` |
 | `widgets_ui.py` | `theme` |
