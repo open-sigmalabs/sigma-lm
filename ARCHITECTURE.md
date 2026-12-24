@@ -160,7 +160,7 @@ sequenceDiagram
 | Pseudonymisation | `pseudonymisation.py` | table en RAM seulement, purgée à la fin du tour |
 | Modèle en ligne | `routeur_nim.py` → `routeur_gemini.py` | clé NVIDIA chiffrée, quota, accord si mode « demander » |
 | Modèle local | `serveur_local.py`, `colab_sigma.py` | serveur sur `127.0.0.1` ; Colab par HTTPS avec jeton chiffré |
-| Outils MCP | `mcp.py` | accord explicite, hôtes autorisés, sortie bornée, journal sans jeton |
+| Outils MCP | `mcp.py`, `permissions.py` | manifeste explicite (lecture/écriture, réseau, confirmation), hôtes autorisés, sortie bornée, journal sans jeton |
 | Rendu | `markdown_vue.py` | seuls les outils locaux créent une carte ou un graphique |
 
 ## Contrat des imports
@@ -174,7 +174,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | --- | --- |
 | `agent.py` | `modes` |
 | `apercu.py` | — |
-| `apps_controle.py` | — |
+| `apps_controle.py` | `permissions` |
 | `audit_reseau.py` | `journal`, `reseau` |
 | `barre_disposition.py` | `config`, `interface`, `langue`, `theme`, `transitions` |
 | `barre_envoi.py` | `audit_reseau`, `barre_envoi_pieces`, `calcul`, `choix_modele`, `colab_sigma`, `config`, `devises`, `documents`, `en_fond`, `filtre_sensible`, `image_web`, `interface`, `journal`, `langue`, `maths_numworks`, `mcp`, `memoire_obsidian`, `messages_erreur`, `reseau`, `routage`, `skills` |
@@ -242,7 +242,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `maths_donnees.py` | `maths_base` |
 | `maths_etude.py` | `maths_base` |
 | `maths_numworks.py` | `maths_algebre`, `maths_analyse`, `maths_base`, `maths_donnees` |
-| `mcp.py` | `chemins`, `config` |
+| `mcp.py` | `chemins`, `config`, `permissions` |
 | `memoire_obsidian.py` | `chemins`, `config`, `memoire_recherche`, `memoire_texte` |
 | `memoire_recherche.py` | `config`, `memoire_texte` |
 | `memoire_texte.py` | — |
@@ -256,6 +256,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `palette.py` | `design`, `interface`, `langue` |
 | `piily_onnx.py` | — |
 | `problemes_texte.py` | `maths_numworks` |
+| `permissions.py` | — |
 | `pseudonymisation.py` | `filtre_pii`, `filtre_sensible` |
 | `raccourcis.py` | — |
 | `racines.py` | — |
@@ -269,7 +270,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `securite.py` | — |
 | `serveur_local.py` | `chemins` |
 | `sigma_demande.py` | `config`, `interface`, `serveur_local`, `theme` |
-| `skills.py` | `chemins` |
+| `skills.py` | `chemins`, `permissions` |
 | `theme.py` | — |
 | `transitions.py` | — |
 | `verif_windows.py` | `apps_controle`, `calcul`, `journal`, `markdown_vue`, `maths_numworks`, `securite` |

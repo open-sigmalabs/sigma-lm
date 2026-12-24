@@ -11,6 +11,8 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
+import permissions
+
 try:
     import psutil
 except ImportError:  # pragma: no cover
@@ -118,6 +120,62 @@ _EXCLUSIONS_CIBLE = (
     "pc",
     "ordinateur",
 )
+
+
+def _racines_lecture_apps() -> tuple[str, ...]:
+    """Dossiers systeme explicitement autorises en lecture par le manifeste des apps."""
+    racines: list[str] = []
+    for cle, defaut in (
+        ("ProgramData", r"C:\ProgramData"),
+        ("APPDATA", ""),
+        ("LOCALAPPDATA", ""),
+        ("SystemRoot", r"C:\Windows"),
+        ("ProgramFiles", r"C:\Program Files"),
+        ("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+    ):
+        valeur = os.environ.get(cle, defaut)
+        if valeur:
+            racines.append(valeur)
+    chemin_env = os.environ.get("PATH", "")
+    for dossier in chemin_env.split(os.pathsep):
+        if dossier and os.path.isabs(dossier):
+            racines.append(dossier)
+    propres: list[str] = []
+    for racine in racines:
+        propre = os.path.abspath(os.path.normpath(racine))
+        if propre not in propres:
+            propres.append(propre)
+    return tuple(propres)
+
+
+MANIFESTE = permissions.Manifeste(
+    lecture=_racines_lecture_apps(),
+    ecriture=(),
+    reseau=(),
+    confirmation=True,
+    declare=True,
+    base=str(Path(os.environ.get("SystemRoot", r"C:\Windows"))),
+)
+
+
+def autoriser(
+    action: str, cible: str = "", confirmation: bool = False, dry_run: bool = False
+) -> tuple[bool, str]:
+    """Valide une action d'application contre le manifeste explicite."""
+    if action not in ("ouvrir", "fermer"):
+        return False, f"action d'application refusée : {action}"
+    if dry_run:
+        if not MANIFESTE.declare:
+            return False, "action d'application refusée : aucun manifeste de permissions valide"
+        return True, ""
+    return permissions.controler(MANIFESTE, "application", cible, confirme=confirmation)
+
+
+def _lecture_app_autorisee(chemin: str) -> bool:
+    if not chemin or chemin.startswith("ms-") or not Path(chemin).is_absolute():
+        return True
+    ok, _raison = permissions.controler(MANIFESTE, "lecture", chemin, confirme=True)
+    return ok
 
 
 @dataclass(frozen=True)
@@ -246,33 +304,39 @@ def resoudre_ouverture(cible: str) -> tuple[str | None, str]:
         if cmd.startswith("ms-"):
             return cmd, f"URI système ({cmd})"
         trouve = shutil.which(cmd) or _chercher_app_paths_registre(cmd)
-        if trouve:
+        if trouve and _lecture_app_autorisee(trouve):
             return trouve, f"Catalogue ({Path(trouve).name})"
         # Certaines commandes systeme comme calc.exe / notepad.exe sont dans System32
         sys32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / cmd
-        if sys32.exists():
+        if sys32.exists() and _lecture_app_autorisee(str(sys32)):
             return str(sys32), f"Système ({cmd})"
 
     which_direct = shutil.which(cible) or shutil.which(cible + ".exe")
-    if which_direct:
+    if which_direct and _lecture_app_autorisee(which_direct):
         return which_direct, f"PATH ({Path(which_direct).name})"
 
     reg = _chercher_app_paths_registre(cible)
-    if reg and Path(reg).exists():
+    if reg and Path(reg).exists() and _lecture_app_autorisee(reg):
         return reg, f"Registre ({Path(reg).name})"
 
     lnk = _chercher_raccourci_menu_demarrer(c_norm)
-    if lnk:
+    if lnk and _lecture_app_autorisee(str(lnk)):
         return str(lnk), f"Menu Démarrer ({lnk.stem})"
 
     return None, "Introuvable"
 
 
-def ouvrir_application(cible: str, dry_run: bool = False) -> tuple[bool, str]:
+def ouvrir_application(
+    cible: str, dry_run: bool = False, confirmation: bool = False
+) -> tuple[bool, str]:
     """Ouvre l'application demandee (ou simule si dry_run=True)."""
     c_norm = _sans_accents(cible)
     if c_norm in ("sigma", "assistant", "sigma barre"):
         return True, "L'assistant **Sigma** est déjà ouvert."
+
+    ok_perm, raison_perm = autoriser("ouvrir", cible, confirmation=confirmation, dry_run=dry_run)
+    if not ok_perm:
+        return False, f"Action refusée par le manifeste : {raison_perm}."
 
     chemin, source = resoudre_ouverture(cible)
     if not chemin:
@@ -397,17 +461,29 @@ def demander_fermeture(pids: set[int]) -> set[int]:
     return touches
 
 
-def fermer_application(cible: str, dry_run: bool = False, force: bool = False) -> tuple[bool, str]:
+def fermer_application(
+    cible: str, dry_run: bool = False, force: bool = False, confirmation: bool = False
+) -> tuple[bool, str]:
     """Ferme proprement une application ciblee avec verifications de securite."""
-    res = fermer_application_detail(cible, dry_run=dry_run, force=force)
+    res = fermer_application_detail(cible, dry_run=dry_run, force=force, confirmation=confirmation)
     return res.ok, res.message
 
 
 def fermer_application_detail(
-    cible: str, dry_run: bool = False, force: bool = False
+    cible: str,
+    dry_run: bool = False,
+    force: bool = False,
+    confirmation: bool = False,
 ) -> ResultatControleApp:
     """Ferme une application ou retourne une demande de confirmation si risque multi-processus."""
     c_norm = _sans_accents(cible)
+    ok_perm, raison_perm = autoriser(
+        "fermer", cible, confirmation=(confirmation or force), dry_run=dry_run
+    )
+    if not ok_perm:
+        return ResultatControleApp(
+            False, f"Action refusée par le manifeste : {raison_perm}.", cible=cible
+        )
     if c_norm in ("sigma", "sigma.pyw", "assistant", "moi", "toi"):
         return ResultatControleApp(
             False,
@@ -540,9 +616,9 @@ def executer_demande(
     ):
         return None
     if intent.action == "ouvrir":
-        ok, msg = ouvrir_application(intent.cible, dry_run=dry_run)
+        ok, msg = ouvrir_application(intent.cible, dry_run=dry_run, confirmation=True)
         return ResultatControleApp(ok, msg, cible=intent.cible)
-    return fermer_application_detail(intent.cible, dry_run=dry_run, force=force)
+    return fermer_application_detail(intent.cible, dry_run=dry_run, force=force, confirmation=True)
 
 
 def repondre(question: str, dry_run: bool = False, force: bool = False) -> str | None:

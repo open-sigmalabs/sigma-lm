@@ -6,8 +6,14 @@ d'envoi en ligne ni les regles systeme : elle passe apres elles et le dit au mod
 
 Format d'un fichier `skills/<nom>.md` :
 
+    ---
+    {"lecture": ["notes/"], "reseau": ["exemple.fr"], "confirmation": true}
+    ---
     # Titre de la skill
     La consigne, en quelques phrases.
+
+Le manifeste de permissions est optionnel. Sans manifeste, la skill ne peut
+lire aucun fichier, n'écrire aucun fichier et n'accéder à aucun hôte réseau.
 """
 
 from __future__ import annotations
@@ -15,7 +21,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
+import permissions
 from chemins import DOSSIER_APP
 
 DOSSIER = DOSSIER_APP / "skills"
@@ -41,6 +49,24 @@ class Skill:
     nom: str  # nom du fichier sans .md : ce qu'on tape apres /skill
     titre: str
     consigne: str
+    manifeste: permissions.Manifeste = permissions.Manifeste()
+
+    @property
+    def permissions(self) -> permissions.Manifeste:
+        return self.manifeste
+
+    def autoriser(
+        self, action: str, cible: str = "", confirmation: bool = False
+    ) -> tuple[bool, str]:
+        return permissions.controler(self.manifeste, action, cible, confirme=confirmation)
+
+    def en_dict(self) -> dict[str, Any]:
+        return {
+            "nom": self.nom,
+            "titre": self.titre,
+            "consigne": self.consigne,
+            "permissions": self.manifeste.en_dict(),
+        }
 
 
 def _propre(texte: str) -> str:
@@ -67,6 +93,22 @@ def lire(chemin: Path) -> Skill:
     except OSError as exc:
         raise ErreurSkill(f"« {chemin.name} » : illisible ({exc.strerror or 'erreur'})") from None
     texte = _propre(texte)
+    manifeste = permissions.Manifeste(base=str(chemin.parent))
+    if texte.startswith("---\n") or texte == "---":
+        fin = texte.find("\n---", 4)
+        if fin == -1:
+            raise ErreurSkill(f"« {chemin.name} » : manifeste de permissions non fermé (---)")
+        entete = texte[4:fin]
+        reste = texte[fin + 4 :]
+        if reste.startswith("\n"):
+            reste = reste[1:]
+        texte = reste.strip()
+        try:
+            manifeste = permissions.analyser_entete(entete, base=str(chemin.parent))
+        except permissions.ErreurPermission as exc:
+            raise ErreurSkill(
+                f"« {chemin.name} » : manifeste de permissions invalide ({exc})"
+            ) from None
     m = re.match(r"#\s+(.+?)\s*\n(.*)\Z", texte, re.S)
     if not m or not m.group(2).strip():
         raise ErreurSkill(f"« {chemin.name} » : il faut un titre « # … » puis une consigne")
@@ -75,7 +117,10 @@ def lire(chemin: Path) -> Skill:
         raise ErreurSkill(
             f"« {chemin.name} » : consigne trop longue ({CONSIGNE_MAX} caractères au plus)"
         )
-    return Skill(chemin.stem.lower(), titre, consigne)
+    ok, raison = permissions.verifier_consigne(manifeste, consigne)
+    if not ok:
+        raise ErreurSkill(f"« {chemin.name} » : {raison}")
+    return Skill(chemin.stem.lower(), titre, consigne, manifeste)
 
 
 def lister(dossier: Path | None = None) -> tuple[list[Skill], list[str]]:
@@ -128,7 +173,27 @@ def analyser(texte: str) -> tuple[str, str]:
 
 
 def message_systeme(skill: Skill) -> str:
-    return REGLE.format(titre=skill.titre, consigne=skill.consigne)
+    man = skill.manifeste
+    resume = (
+        "Permissions déclarées (manifeste) : "
+        f"lecture={list(man.lecture) or 'aucune'}, "
+        f"écriture={list(man.ecriture) or 'aucune'}, "
+        f"réseau={list(man.reseau) or 'aucun'}, "
+        "confirmation utilisateur obligatoire."
+    )
+    return REGLE.format(titre=skill.titre, consigne=skill.consigne) + "\n---\n" + resume
+
+
+def manifeste(skill: Skill) -> permissions.Manifeste:
+    """Manifeste de permissions attache a une skill."""
+    return skill.manifeste
+
+
+def autoriser(
+    skill: Skill, action: str, cible: str = "", confirmation: bool = False
+) -> tuple[bool, str]:
+    """Valide une action sensible contre le manifeste de la skill."""
+    return permissions.controler(skill.manifeste, action, cible, confirme=confirmation)
 
 
 def texte_liste(dossier: Path | None = None, active: Skill | None = None) -> str:
@@ -200,6 +265,14 @@ def enregistrer_lecon(
     if nom is not None and not _NOM_LECON.match(nom):
         raise ErreurSkill("Nom de leçon invalide.")
     cible = dossier / (nom or f"{datetime.datetime.now():%Y%m%d-%H%M%S}-{_slug(titre)}.md")
+    manifeste_lecon = permissions.Manifeste(
+        ecriture=(str(dossier),), confirmation=True, declare=True, base=str(dossier)
+    )
+    ok, raison = permissions.controler(
+        manifeste_lecon, "ecriture", str(cible), confirme=(valide is True)
+    )
+    if not ok:
+        raise ErreurSkill(f"Leçon non enregistrée : {raison}.")
     try:
         dossier.mkdir(parents=True, exist_ok=True)
         if cible.exists() and nom is None:

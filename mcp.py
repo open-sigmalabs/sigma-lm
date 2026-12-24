@@ -27,6 +27,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Literal, cast
 
+import permissions
 from chemins import DOSSIER_APP, est_fige
 from config import VERSION
 
@@ -87,7 +88,7 @@ def hote_autorise(url: str, hotes: object) -> str:
         raise ErreurMcp("serveur MCP distant refusé : identifiants dans l'adresse")
     if not hote:
         raise ErreurMcp("adresse MCP distante invalide")
-    if hote not in _hotes_propres(hotes):
+    if not permissions.hote_dans_liste(hote, _hotes_propres(hotes)):
         raise ErreurMcp(f"hôte MCP non autorisé : {hote}")
     return hote
 
@@ -110,6 +111,12 @@ def lire_config(chemin: Path | None = None) -> dict[str, dict[str, Any]]:
     if not isinstance(data, dict):
         return {}
     hotes = _hotes_propres(data.get("hotes_autorises"))
+    permissions_globales = data.get("permissions")
+    if permissions_globales is not None:
+        try:
+            permissions.depuis_dict(permissions_globales, base=str(DOSSIER))
+        except permissions.ErreurPermission:
+            return {}
     serveurs = data.get("serveurs")
     if not isinstance(serveurs, dict):
         return {}
@@ -117,6 +124,15 @@ def lire_config(chemin: Path | None = None) -> dict[str, dict[str, Any]]:
     for nom, cfg in serveurs.items():
         if not isinstance(cfg, dict) or not cfg.get("actif", True):
             continue
+        brut_permissions = cfg.get("permissions", permissions_globales)
+        manifeste_propre: dict[str, Any] | None = None
+        if brut_permissions is not None:
+            try:
+                manifeste_propre = permissions.depuis_dict(
+                    brut_permissions, base=str(DOSSIER)
+                ).en_dict()
+            except permissions.ErreurPermission:
+                continue
         outils = cfg.get("outils")
         if outils is not None and (
             not isinstance(outils, list) or not all(isinstance(x, str) for x in outils)
@@ -149,7 +165,7 @@ def lire_config(chemin: Path | None = None) -> dict[str, dict[str, Any]]:
                 propres_entetes[cle] = variable
             if not valide:
                 continue
-            propres[str(nom).strip() or "serveur"] = {
+            serveur_propre: dict[str, Any] = {
                 "transport": "https",
                 "url": url.strip(),
                 "hotes_autorises": list(hotes),
@@ -157,6 +173,9 @@ def lire_config(chemin: Path | None = None) -> dict[str, dict[str, Any]]:
                 "entetes_env": propres_entetes,
                 "outils": list(outils) if isinstance(outils, list) else None,
             }
+            if manifeste_propre is not None:
+                serveur_propre["permissions"] = manifeste_propre
+            propres[str(nom).strip() or "serveur"] = serveur_propre
             continue
         arguments = cfg.get("arguments") or []
         env = cfg.get("env") or {}
@@ -166,14 +185,39 @@ def lire_config(chemin: Path | None = None) -> dict[str, dict[str, Any]]:
             continue
         if not isinstance(env, dict):
             env = {}
-        propres[str(nom).strip() or "serveur"] = {
+        serveur_propre = {
             "transport": "stdio",
             "commande": commande.strip(),
             "arguments": list(arguments),
             "env": {str(k): str(v) for k, v in env.items()},
             "outils": list(outils) if isinstance(outils, list) else None,
         }
+        if manifeste_propre is not None:
+            serveur_propre["permissions"] = manifeste_propre
+        propres[str(nom).strip() or "serveur"] = serveur_propre
     return propres
+
+
+def manifeste_serveur(cfg: dict[str, Any]) -> permissions.Manifeste:
+    """Manifeste du serveur ; un manifeste invalide ne donne aucun droit."""
+    brut = cfg.get("permissions")
+    if brut is not None:
+        try:
+            return permissions.depuis_dict(brut, base=str(DOSSIER))
+        except permissions.ErreurPermission:
+            return permissions.Manifeste(base=str(DOSSIER))
+    hotes = _hotes_propres(cfg.get("hotes_autorises"))
+    if est_distant(cfg):
+        return permissions.Manifeste(
+            reseau=tuple(hotes), confirmation=True, declare=bool(hotes), base=str(DOSSIER)
+        )
+    return permissions.Manifeste(confirmation=True, declare=False, base=str(DOSSIER))
+
+
+def _hotes_effectifs(cfg: dict[str, Any]) -> list[str]:
+    if cfg.get("permissions") is not None:
+        return list(manifeste_serveur(cfg).reseau)
+    return _hotes_propres(cfg.get("hotes_autorises"))
 
 
 def _serveur(nom: str, serveurs: dict[str, Any] | None) -> dict[str, Any]:
@@ -380,7 +424,7 @@ class _HttpSession(_Session):
     ) -> None:
         self.cfg, self.delai = cfg, delai
         self.url = str(cfg.get("url") or "").strip()
-        self.hotes = _hotes_propres(cfg.get("hotes_autorises"))
+        self.hotes = _hotes_effectifs(cfg)
         self.taille_max = TAILLE_MAX_REPONSE if taille_max is None else int(taille_max)
         self.session_id = ""
         self.hote = ""
@@ -388,6 +432,12 @@ class _HttpSession(_Session):
 
     def __enter__(self) -> "_HttpSession":
         self.hote = hote_autorise(self.url, self.hotes)
+        legacy = _hotes_propres(self.cfg.get("hotes_autorises"))
+        if legacy and not permissions.hote_dans_liste(self.hote, legacy):
+            raise ErreurMcp(f"hôte MCP non autorisé : {self.hote}")
+        ok, raison = permissions.autoriser_reseau(manifeste_serveur(self.cfg), self.hote)
+        if not ok:
+            raise ErreurMcp(f"hôte MCP non autorisé : {raison}")
         return self
 
     def __exit__(self, *_: object) -> Literal[False]:
@@ -578,6 +628,11 @@ def appeler_outil(
     autorises = cfg.get("outils")
     if isinstance(autorises, list) and outil not in autorises:
         raise ErreurMcp(f"outil non autorisé par la configuration : {outil}")
+    ok_permission, raison_permission = permissions.verifier_appel(
+        manifeste_serveur(cfg), outil, arguments_valides, confirme=True
+    )
+    if not ok_permission:
+        raise ErreurMcp(f"permission refusée par le manifeste : {raison_permission}")
     distant = est_distant(cfg)
     entree: dict[str, Any] = {
         "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),

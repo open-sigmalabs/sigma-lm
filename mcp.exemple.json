@@ -6,6 +6,12 @@
       "arguments": ["mon_serveur_mcp.py"],
       "env": {},
       "outils": ["outil1"],
+      "permissions": {
+        "lecture": [],
+        "ecriture": [],
+        "reseau": [],
+        "confirmation": true
+      },
       "actif": true
     },
     "exemple_distant": {
@@ -13,6 +19,12 @@
       "jeton_env": "MCP_JETON",
       "entetes_env": {},
       "outils": ["outil1"],
+      "permissions": {
+        "lecture": [],
+        "ecriture": [],
+        "reseau": ["mcp.exemple.fr"],
+        "confirmation": true
+      },
       "actif": false
     }
   }
