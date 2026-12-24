@@ -680,10 +680,10 @@ class TestGardeCI(unittest.TestCase):
 
     def test_captures_v005_presentes(self):
         for nom in (
-            "bar-v005-1.png",
-            "answer-v005-1.png",
-            "settings-v005-1.png",
-            "shortcuts-v005-1.png",
+            "bar-v005-2.png",
+            "answer-v005-2.png",
+            "settings-v005-2.png",
+            "shortcuts-v005-2.png",
         ):
             chemin = _ICI / "screenshots" / nom
             self.assertTrue(chemin.exists(), nom)

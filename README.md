@@ -34,20 +34,20 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 ## Screenshots
 
 <p align="center">
-  <img src="screenshots/bar-v005-1.png" alt="Sigma floating bar" width="520">
+  <img src="screenshots/bar-v005-2.png" alt="Sigma floating bar" width="520">
 </p>
 
-<p align="center"><i>The floating bar: Attach, Search, Create (the active mode is blue) and the input field.</i></p>
+<p align="center"><i>The floating bar: input field, online model selector (Auto), microphone, Send and Close.</i></p>
 
 <p align="center">
-  <img src="screenshots/answer-v005-1.png" alt="Answer in the floating bar" width="520">
+  <img src="screenshots/answer-v005-2.png" alt="Answer in the floating bar" width="520">
 </p>
 
-<p align="center"><i>An answer in the bar, with Copier, Nouvelle discussion, Réessayer, Étapes and Lire.</i></p>
+<p align="center"><i>An answer in the bar, with Copy the answer, New chat, Try again and Read.</i></p>
 
 <p align="center">
-  <img src="screenshots/settings-v005-1.png" alt="Settings window" width="420">
-  <img src="screenshots/shortcuts-v005-1.png" alt="Shortcuts help window" width="400">
+  <img src="screenshots/settings-v005-2.png" alt="Settings window" width="420">
+  <img src="screenshots/shortcuts-v005-2.png" alt="Shortcuts help window" width="400">
 </p>
 
 <p align="center"><i>Left: settings (Model and send, Privacy, System, MCP, Mode, Voice). Right: shortcuts help.</i></p>
