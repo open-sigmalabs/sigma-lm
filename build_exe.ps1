@@ -75,7 +75,11 @@ Push-Location $root
 try {
     $python = Join-Path $root '.venv\Scripts\python.exe'
     if (-not (Test-Path -LiteralPath $python)) {
-        throw 'Run installer.ps1 first: .venv is missing.'
+        $pythonCmd = Get-Command python -ErrorAction SilentlyContinue
+        if (-not $pythonCmd) {
+            throw 'Run installer.ps1 first: .venv is missing.'
+        }
+        $python = $pythonCmd.Source
     }
     if (-not $SkipInstall) {
         & $python -m pip install --disable-pip-version-check --quiet --upgrade pyinstaller

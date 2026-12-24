@@ -128,6 +128,7 @@ class TestPipelineRelease(unittest.TestCase):
             "SHA256",
             ".sha256",
             "build-manifest.json",
+            "Get-Command python",
         ):
             self.assertIn(attendu, script)
 
