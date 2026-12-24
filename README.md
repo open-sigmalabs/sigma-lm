@@ -283,7 +283,7 @@ Requests are routed in the following order:
 | `sbom.py`, `requirements.lock` | Frozen dependencies check and CycloneDX SBOM |
 | `devises.py`, `capture.py`, `apercu.py`, `etapes.py`, `en_fond.py` | Exchange rates, capture, preview, collapsible details, background tasks |
 | `raccourcis.py`, `messages_erreur.py` | Shortcut registry and readable error messages |
-| `tests_assistant.py`, `tests_corpus.tsv` | Test suite and routing corpus |
+| `tests_assistant.py`, `tests/`, `tests_corpus.tsv` | Test suite entry point, themed suites and routing corpus |
 
 ## Testing and CI
 

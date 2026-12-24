@@ -120,6 +120,23 @@ class TestArchitecture(unittest.TestCase):
         for nom, deps in reels.items():
             self.assertEqual(documentes[nom], deps, nom)
 
+    def test_fichiers_de_test_sous_1000_lignes(self):
+        """Suite decoupee : chaque fichier de test reste sous 1000 lignes."""
+        racine = Path(__file__).resolve().parent
+        fichiers = sorted(racine.glob("tests_*.py")) + sorted((racine / "tests").glob("*.py"))
+        self.assertTrue(fichiers)
+        for nom in (
+            "test_ui.py",
+            "test_routage.py",
+            "test_outils.py",
+            "test_securite.py",
+            "test_maths.py",
+        ):
+            self.assertTrue((racine / "tests" / nom).exists(), nom)
+        for p in fichiers:
+            lignes = len(p.read_text(encoding="utf-8").splitlines())
+            self.assertLessEqual(lignes, 1000, f"{p.relative_to(racine)} : {lignes} lignes")
+
     def test_methodes_des_mixins_sans_doublon(self):
         vues = {}
         for classe in self.sigma_mod.Sigma.__mro__:

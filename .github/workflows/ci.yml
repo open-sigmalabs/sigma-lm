@@ -40,7 +40,7 @@ jobs:
         run: |
           python - <<'PY'
           import ast, pathlib, sys
-          fichiers = sorted(pathlib.Path('.').glob('*.py')) + [pathlib.Path('sigma.pyw')]
+          fichiers = sorted(pathlib.Path('.').glob('*.py')) + sorted(pathlib.Path('tests').glob('*.py')) + [pathlib.Path('sigma.pyw')]
           erreurs = []
           for p in fichiers:
               try:
@@ -100,7 +100,7 @@ jobs:
         run: >
           python -c "import pathlib, py_compile;
           [py_compile.compile(str(p), doraise=True)
-          for p in list(pathlib.Path('.').glob('*.py')) + [pathlib.Path('sigma.pyw')]]"
+          for p in list(pathlib.Path('.').glob('*.py')) + list(pathlib.Path('tests').glob('*.py')) + [pathlib.Path('sigma.pyw')]]"
 
       - name: Lancer les tests
         run: >-
