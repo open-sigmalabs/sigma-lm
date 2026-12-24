@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -204,6 +205,20 @@ class TestPipelineRelease(unittest.TestCase):
     def test_release_verifie_la_coherence_des_versions(self):
         release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertIn("verifier_version.py", release)
+
+    def test_audit_dependances_complet_avec_hashes(self):
+        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("pip-audit==", ci)
+        self.assertIn("python -m pip_audit -r requirements.lock", ci)
+        self.assertIn("--require-hashes", ci)
+        self.assertIn("--strict", ci)
+        self.assertNotIn("--no-deps", ci)
+        lock = (ROOT / "requirements.lock").read_text(encoding="utf-8")
+        lignes = lock.splitlines()
+        for i, ligne in enumerate(lignes):
+            if re.fullmatch(r"[A-Za-z0-9_.-]+==[0-9A-Za-z.+-]+ *", ligne):
+                self.assertTrue(ligne.rstrip().endswith("\\"), f"ligne {i + 1} : hash non rattache")
+                self.assertTrue(lignes[i + 1].lstrip().startswith("--hash=sha256:"), i + 1)
 
 
 if __name__ == "__main__":

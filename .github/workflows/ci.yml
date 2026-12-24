@@ -76,6 +76,25 @@ jobs:
       - name: Scanner l'historique git
         run: gitleaks git --config .gitleaks.toml --redact --no-banner .
 
+  audit:
+    name: Audit des dependances (pip-audit)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer pip-audit
+        run: python -m pip install --upgrade pip pip-audit==2.10.1
+
+      - name: Auditer les dependances figees avec hashes
+        run: python -m pip_audit -r requirements.lock --require-hashes --strict --progress-spinner off
+
   build:
     name: Build Windows, SBOM et SHA-256
     runs-on: windows-latest
@@ -97,7 +116,7 @@ jobs:
       - name: Installer les dependances figees
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --only-binary=:all: -r requirements.lock
+          python -m pip install --require-hashes --only-binary=:all: -r requirements.lock
           python -m pip install pyinstaller==6.22.3 altgraph==0.17.5 pefile==2024.8.26 pywin32-ctypes==0.2.3 pyinstaller-hooks-contrib==2026.11
 
       - name: Verifier les dependances figees
