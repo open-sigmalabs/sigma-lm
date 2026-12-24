@@ -28,17 +28,14 @@ def _dpapi(donnees: bytes, chiffrer: bool) -> bytes:
     tampon = ctypes.create_string_buffer(donnees, len(donnees))
     entree = Blob(len(donnees), ctypes.cast(tampon, ctypes.POINTER(ctypes.c_char)))
     sortie = Blob()
-    f = (
-        ctypes.windll.crypt32.CryptProtectData
-        if chiffrer
-        else ctypes.windll.crypt32.CryptUnprotectData
-    )
+    windll = getattr(ctypes, "windll")
+    f = windll.crypt32.CryptProtectData if chiffrer else windll.crypt32.CryptUnprotectData
     if not f(ctypes.byref(entree), None, None, None, None, 1, ctypes.byref(sortie)):
         raise OSError("chiffrement Windows impossible")
     try:
         return ctypes.string_at(sortie.data, sortie.taille)
     finally:
-        ctypes.windll.kernel32.LocalFree(sortie.data)
+        windll.kernel32.LocalFree(sortie.data)
 
 
 def _mlkem() -> Any:
