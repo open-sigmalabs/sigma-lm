@@ -131,5 +131,19 @@ def detecter(texte: str) -> list[tuple[int, int, str]]:
     return propres
 
 
+def score(texte: str) -> float:
+    """Score de confidentialité ONNX local dans [0, 1] ; 0.0 si le modèle est absent."""
+    if not texte or not _actif:
+        return 0.0
+    modele = _charger()
+    if modele is None:
+        return 0.0
+    try:
+        with _verrou_appel:
+            return float(modele.score(texte))
+    except Exception:
+        return 0.0
+
+
 def libelle(classe: str) -> str:
     return _LIBELLES.get(classe, "donnée personnelle")

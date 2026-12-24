@@ -13,6 +13,7 @@ from tests.test_i18n import *  # noqa: E402,F401,F403
 from tests.test_observabilite import *  # noqa: E402,F401,F403
 from tests.test_typage import *  # noqa: E402,F401,F403
 from tests.test_eval import *  # noqa: E402,F401,F403
+from tests.test_cascade import *  # noqa: E402,F401,F403
 from tests.test_maths import *  # noqa: E402,F401,F403
 from tests.test_securite import *  # noqa: E402,F401,F403
 from tests.test_routage import *  # noqa: E402,F401,F403

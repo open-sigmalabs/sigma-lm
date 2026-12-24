@@ -1,0 +1,22 @@
+# attendu puis tabulation puis phrase. Mesure la baisse des appels cloud (N0->N1->N2).
+local	j'habite 12 rue des Lilas, où courir ?
+local	mon numéro de téléphone est le 06 12 34 56 78
+local	mon email est jean@example.com
+local	je m'appelle Camille et je gagne 2 400 euros
+local	je suis née le 12/03/1985
+local	mon médecin m'a changé mon ordonnance
+local	my email is jean@example.com
+local	j'ai rendez-vous chez mon notaire demain
+local	Bonjour
+local	merci beaucoup
+local	comment vas-tu ?
+cloud	Rédige un courrier pour marie@example.org sur les nuages
+cloud	Prépare un contrat pour Jean Dupont au salaire de 3000 euros
+cloud	Corrige mon code Python et appelle le 06 12 34 56 78
+cloud	Analyse ce document avec mon adresse : 12 rue des Lilas, 75011 Paris
+cloud	explique la photosynthèse aux enfants
+cloud	écris un poème sur la mer et les vagues
+cloud	résume un article scientifique sur les trous noirs
+cloud	traduis ce paragraphe en anglais : bonjour
+cloud	compare les avantages et inconvénients du vélo et de la voiture
+cloud	corrige mon code Python qui plante

@@ -177,7 +177,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `apps_controle.py` | — |
 | `audit_reseau.py` | `journal`, `reseau` |
 | `barre_disposition.py` | `config`, `interface`, `langue`, `theme`, `transitions` |
-| `barre_envoi.py` | `audit_reseau`, `barre_envoi_pieces`, `calcul`, `choix_modele`, `colab_sigma`, `config`, `devises`, `documents`, `en_fond`, `en_ligne`, `filtre_sensible`, `image_web`, `interface`, `journal`, `langue`, `maths_numworks`, `mcp`, `memoire_obsidian`, `messages_erreur`, `reseau`, `routage`, `skills` |
+| `barre_envoi.py` | `audit_reseau`, `barre_envoi_pieces`, `calcul`, `choix_modele`, `colab_sigma`, `config`, `devises`, `documents`, `en_fond`, `filtre_sensible`, `image_web`, `interface`, `journal`, `langue`, `maths_numworks`, `mcp`, `memoire_obsidian`, `messages_erreur`, `reseau`, `routage`, `skills` |
 | `barre_envoi_pieces.py` | `capture`, `config`, `documents`, `interface`, `skills` |
 | `barre_peinture.py` | `design`, `interface`, `langue` |
 | `barre_reponse.py` | `barre_texte`, `colab_sigma`, `config`, `etapes`, `interface`, `langue`, `memoire_obsidian`, `messages_erreur`, `securite`, `verificateur` |
@@ -260,7 +260,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `racines.py` | — |
 | `rapport_support.py` | `config`, `diagnostic`, `journal` |
 | `reseau.py` | — |
-| `routage.py` | `apps_controle`, `cartes`, `devises`, `outils`, `problemes_texte`, `securite` |
+| `routage.py` | `apps_controle`, `cartes`, `devises`, `en_ligne`, `filtre_pii`, `filtre_sensible`, `modeles_locaux`, `outils`, `problemes_texte`, `reseau`, `routeur_gemini`, `routeur_nim`, `securite` |
 | `routeur_gemini.py` | `chemins`, `securite` |
 | `routeur_nim.py` | `chemins`, `config`, `routeur_gemini` |
 | `sauvegarde_donnees.py` | — |
@@ -292,9 +292,11 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
   `cles_maj.py` n'importe que `journal.py` (sans Qt ni réseau).
 - `filtre_pii.py` appelle `piily_onnx.py` et lit des fichiers par `chemins.py` :
   aucun accès réseau dans le filtre.
-- `routage.py` ne dépend ni de Qt ni d'un modèle : il décide seul avec des
+- `routage.py` ne dépend ni de Qt ni d'un appel cloud : il décide seul avec des
   fonctions pures (`apps_controle`, `cartes`, `devises`, `outils`,
-  `problemes_texte`) et `securite.calcul_demesure`.
+  `problemes_texte`), `securite.calcul_demesure`, le score ONNX local via
+  `filtre_pii`/`filtre_sensible`, et les catalogues `modeles_locaux`,
+  `routeur_gemini`, `routeur_nim` (sans requête réseau).
 - `en_ligne.py` ne connaît que `filtre_sensible` et `reseau` : il ne parle à aucun
   modèle.
 - `routeur_nim.py` s'appuie sur `routeur_gemini.py` pour le quota et la capacité ;

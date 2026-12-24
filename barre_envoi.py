@@ -7,7 +7,6 @@ import colab_sigma
 import devises
 import documents
 import en_fond
-import en_ligne
 import filtre_sensible
 import image_web
 import journal
@@ -282,6 +281,7 @@ class Envoi(Pieces):
                 self.demande = (systeme, contenu, avec_historique)
 
         # 1. Outils locaux deterministes : un seul aiguillage, teste par le corpus
+        route = routage.Aiguillage("modele")
         if avec_historique:
             self._interrompu = False
             route = routage.aiguiller(contenu, self._calculer, self._taux)
@@ -361,9 +361,12 @@ class Envoi(Pieces):
 
         self._locaux = messages
 
-        # 2. Qui repond ? local (simple, personnel), sinon grand modele en ligne
-        action, motif = en_ligne.decider(
+        # 2. Cascade N0 -> N1 (score local) -> N2 (local modeles_locaux ou cloud NVIDIA)
+        resultat = routage.cascade(
             contenu,
+            self._calculer,
+            self._taux,
+            n0=route,
             mode=self.mode_en_ligne,
             cle=bool(self.cle_nim()),
             cle_refusee=self._cle_nim_invalide,
@@ -374,6 +377,8 @@ class Envoi(Pieces):
             pseudo=True,  # les donnees sensibles sont pseudonymisees, pas interdites
             entreprise_interdit=self.en_ligne_interdit(),
         )
+        action = "en_ligne" if resultat.decision == "cloud" else resultat.decision
+        motif = resultat.motif
         # Choix explicite d'un modele Sigma dans la barre : Auto garde le routage ci-dessus.
         decision = choix_modele.resoudre(
             modele_sigma_valide(getattr(self, "modele_sigma", "auto")),
@@ -390,7 +395,16 @@ class Envoi(Pieces):
             return
         action, motif = decision.action, decision.motif
         self._sans_colab, self._categorie_nim = decision.sans_colab, decision.categorie_nim
-        journal.evenement("routage", action=action, sans_colab=self._sans_colab)
+        journal.evenement(
+            "routage",
+            action=action,
+            sans_colab=self._sans_colab,
+            niveau=resultat.etage,
+            cible=resultat.cible,
+            latence_ms=round(resultat.latence_ms, 2),
+            latence_n0_ms=round(resultat.latence_n0_ms, 2),
+            score_n1=round(resultat.score_n1, 3),
+        )
         if action == "local":
             if self._donnees_perso:
                 self._prive = True  # reponse locale : l'echange ne rejoint pas les envois
@@ -472,8 +486,11 @@ class Envoi(Pieces):
         self._donnees_perso = False
         self._prive = forcer_local
         suffixe = " · texte tronqué" if document.tronque else ""
-        action, motif = en_ligne.decider(
+        resultat = routage.cascade(
             question,
+            self._calculer,
+            self._taux,
+            n0=routage.Aiguillage("modele"),
             mode=self.mode_en_ligne,
             cle=bool(self.cle_nim()),
             cle_refusee=self._cle_nim_invalide,
@@ -484,6 +501,8 @@ class Envoi(Pieces):
             pseudo=True,
             entreprise_interdit=self.en_ligne_interdit(),
         )
+        action = "en_ligne" if resultat.decision == "cloud" else resultat.decision
+        motif = resultat.motif
         if action == "local":
             self._note_routage = ("Document · " + motif)[:90] + suffixe
             self._demarrer_execution(locaux, question, False, utiliser_cloud=False)

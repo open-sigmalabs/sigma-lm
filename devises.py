@@ -165,6 +165,11 @@ def analyser(question: str) -> tuple[float, str, str] | None:
     return float(re.sub(r"[  ]", "", m["n"]).replace(",", ".")), de, vers
 
 
+def est_conversion(question: str) -> bool:
+    """Vrai si la phrase est une conversion de devise (règle N0, sans réseau)."""
+    return analyser(question) is not None
+
+
 def lire_taux(de: str, vers: str) -> tuple[float, str]:
     """(taux, date du taux) ; leve une erreur si le service ne repond pas."""
     requete = urllib.request.Request(

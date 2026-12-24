@@ -2,5 +2,7 @@
   "routing_accuracy": 1.0,
   "maths_em": 1.0,
   "pii_f1": 1.0,
-  "filtre_pii_f1": null
+  "filtre_pii_f1": null,
+  "cascade_decision_accuracy": 1.0,
+  "cascade_cloud_reduction": 0.4444444444444444
 }

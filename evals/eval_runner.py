@@ -15,7 +15,14 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-MESURES = ("routing_accuracy", "maths_em", "pii_f1", "filtre_pii_f1")
+MESURES = (
+    "routing_accuracy",
+    "maths_em",
+    "pii_f1",
+    "filtre_pii_f1",
+    "cascade_decision_accuracy",
+    "cascade_cloud_reduction",
+)
 SEUIL_REGRESSION_DEFAUT = 2.0  # points de pourcentage
 
 
@@ -198,6 +205,69 @@ def evaluer_pii(chemin: Path | None = None) -> dict:
     return resultat
 
 
+def evaluer_cascade(chemin: Path | None = None) -> dict:
+    """Cascade N0->N1->N2 : justesse locale/cloud et baisse des appels cloud."""
+    import apps_controle
+    import en_ligne
+    import routage
+
+    class QuotaDispo:
+        disponible = True
+        raison_blocage = ""
+
+    chemin = Path(chemin) if chemin else ROOT / "evals" / "cascade_eval.tsv"
+    cas = [(attendu.strip(), phrase) for attendu, phrase in charger_tsv(chemin)]
+
+    def calculer(q):
+        return "ok", None
+
+    def taux(de, vers):
+        return 1.1, "2026-12-11"
+
+    exacts = 0
+    cloud_avant = 0
+    cloud_apres = 0
+    ecarts = []
+    with (
+        patch.object(apps_controle, "resoudre_ouverture", return_value=(None, "")),
+        patch.object(apps_controle.psutil, "process_iter", return_value=[]),
+    ):
+        for attendu, phrase in cas:
+            n0 = routage.aiguiller(phrase, calculer, taux, simuler=True)
+            if n0.outil != "modele":
+                avant = "local"
+            else:
+                action, _ = en_ligne.decider(
+                    phrase, mode="auto", cle=True, quota=QuotaDispo(), pseudo=True
+                )
+                avant = "cloud" if action == "en_ligne" else "local"
+            resultat = routage.cascade(
+                phrase, calculer, taux, n0=n0, quota=QuotaDispo(), pseudo=True
+            )
+            apres = "cloud" if resultat.decision == "cloud" else "local"
+            cloud_avant += int(avant == "cloud")
+            cloud_apres += int(apres == "cloud")
+            if apres == attendu:
+                exacts += 1
+            else:
+                ecarts.append(
+                    {"attendu": attendu, "obtenu": apres, "etage": resultat.etage, "phrase": phrase}
+                )
+    total = len(cas)
+    reduction = (cloud_avant - cloud_apres) / cloud_avant if cloud_avant else 0.0
+    return {
+        "total": total,
+        "exacts": exacts,
+        "cascade_decision_accuracy": exacts / total if total else 0.0,
+        "cloud_avant": cloud_avant,
+        "cloud_apres": cloud_apres,
+        "cloud_avant_pct": cloud_avant / total if total else 0.0,
+        "cloud_apres_pct": cloud_apres / total if total else 0.0,
+        "cascade_cloud_reduction": reduction,
+        "ecarts": ecarts[:20],
+    }
+
+
 def verifier_regression(
     courant: dict, baseline: dict, seuil: float = SEUIL_REGRESSION_DEFAUT
 ) -> list[dict]:
@@ -222,19 +292,25 @@ def verifier_regression(
     return regressions
 
 
-def evaluer(corpus=None, maths=None, pii=None, *, moteur_maths: str = "calcul") -> dict:
+def evaluer(
+    corpus=None, maths=None, pii=None, cascade=None, *, moteur_maths: str = "calcul"
+) -> dict:
     routage = evaluer_routage(corpus)
     resultat_maths = evaluer_maths(maths, moteur=moteur_maths)
     resultat_pii = evaluer_pii(pii)
+    resultat_cascade = evaluer_cascade(cascade)
     return {
         "routing_accuracy": routage["routing_accuracy"],
         "maths_em": resultat_maths["maths_em"],
         "pii_f1": resultat_pii["pii_f1"],
         "filtre_pii_f1": resultat_pii["filtre_pii_f1"],
+        "cascade_decision_accuracy": resultat_cascade["cascade_decision_accuracy"],
+        "cascade_cloud_reduction": resultat_cascade["cascade_cloud_reduction"],
         "details": {
             "routage": routage,
             "maths": resultat_maths,
             "pii": resultat_pii,
+            "cascade": resultat_cascade,
         },
     }
 
@@ -273,6 +349,7 @@ def main(argv=None) -> int:
     parser.add_argument("--corpus", default=str(ROOT / "tests_corpus.tsv"))
     parser.add_argument("--maths", default=str(ROOT / "evals" / "maths_eval.tsv"))
     parser.add_argument("--pii", default=str(ROOT / "evals" / "pii_eval.tsv"))
+    parser.add_argument("--cascade", default=str(ROOT / "evals" / "cascade_eval.tsv"))
     parser.add_argument("--baseline", default=str(ROOT / "evals" / "baseline.json"))
     parser.add_argument("--moteur-maths", choices=("calcul", "direct"), default="calcul")
     parser.add_argument("--seuil-regression", type=float, default=SEUIL_REGRESSION_DEFAUT)
@@ -281,7 +358,9 @@ def main(argv=None) -> int:
     parser.add_argument("--check-regression", action="store_true")
     args = parser.parse_args(argv)
 
-    resultat = evaluer(args.corpus, args.maths, args.pii, moteur_maths=args.moteur_maths)
+    resultat = evaluer(
+        args.corpus, args.maths, args.pii, args.cascade, moteur_maths=args.moteur_maths
+    )
     mesures = {nom: resultat[nom] for nom in MESURES}
     regressions: list[dict] = []
     if args.maj_baseline:
@@ -310,6 +389,8 @@ def main(argv=None) -> int:
         print("Filtre PII local : non mesuré (modèle absent)")
     else:
         print(f"Filtre PII local F1 : {mesures['filtre_pii_f1'] * 100:.2f} %")
+    print(f"Cascade justesse : {mesures['cascade_decision_accuracy'] * 100:.2f} %")
+    print(f"Cascade baisse appels cloud : {mesures['cascade_cloud_reduction'] * 100:.2f} %")
     if args.rapport:
         chemin_rapport = Path(args.rapport)
         chemin_rapport.write_text(

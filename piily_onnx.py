@@ -112,6 +112,18 @@ class PiiLy:
             best[start:end][better] = margin[better]
         return result
 
+    def score(self, text):
+        """Confidentiality score in [0, 1]: max probability of a PII token, 0.0 when empty."""
+        if not text:
+            return 0.0
+        encoding = self.tokenizer.encode(text, add_special_tokens=False)
+        if not encoding.ids:
+            return 0.0
+        probabilities = self._class_probabilities(encoding.ids)
+        if probabilities.size == 0:
+            return 0.0
+        return float(min(1.0, max(0.0, probabilities.sum(axis=1).max())))
+
     def detect(self, text):
         """The spans to mask: a list of (start, end, class), character positions in `text`."""
         encoding = self.tokenizer.encode(text, add_special_tokens=False)

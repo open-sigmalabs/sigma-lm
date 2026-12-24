@@ -364,13 +364,12 @@ class TestModeEnLigne(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fen, q = self.fenetre(tmp)
             fen.lancer("SYS", "j'habite 12 rue des Lilas, où courir ?", True)
+            self.assertIn("Confidentiel", fen._note_routage)
             fen.lancer("SYS", "/local explique la photosynthèse", True)
-            # 5.8 : la donnee personnelle part pseudonymisee ; /local, lui, ne part jamais
-            self.assertEqual([c for c, _ in fen.appels], [True, False])
-            for m in fen.appels[0][1]:
-                self.assertNotIn("Lilas", m["content"])
+            # P2-2 : une donnee personnelle simple reste locale (N1/N2) ; /local ne part jamais
+            self.assertEqual([c for c, _ in fen.appels], [False, False])
             self.assertEqual(fen.demande[1], "/local explique la photosynthèse")
-            self.assertEqual(q.etat().rpd_utilise, 1)
+            self.assertEqual(q.etat().rpd_utilise, 0)
             fen.mode_en_ligne = "jamais"
             fen.lancer("SYS", "explique la photosynthèse", True)
             self.assertEqual([c for c, _ in fen.appels][-1], False)

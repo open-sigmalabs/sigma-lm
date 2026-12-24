@@ -119,6 +119,8 @@ def creer_instantane(racine, suivis, valeurs_reglages=None, aujourdhui=None) -> 
             return None
     racine.mkdir(parents=True, exist_ok=True)
     maintenant = datetime.datetime.now()
+    if aujourdhui is not None:  # date imposee (tests) : le nom suit le meme jour
+        maintenant = datetime.datetime.combine(aujourdhui, maintenant.time())
     dossier = racine / (PREFIXE + maintenant.strftime("%Y%m%d-%H%M%S"))
     if dossier.exists():
         return None
