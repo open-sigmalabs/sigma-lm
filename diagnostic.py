@@ -20,6 +20,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
+import journal
 import reseau
 
 OK, ATTENTION, ECHEC = "OK", "ATTENTION", "ECHEC"
@@ -393,16 +394,7 @@ def _afficher(texte: str) -> None:
         sys.stdout.reconfigure(errors="replace")
     except Exception:
         pass
-    try:
-        print(texte)
-    except UnicodeEncodeError:
-        data = (texte + "\n").encode(sys.stdout.encoding or "utf-8", errors="replace")
-        tampon = getattr(sys.stdout, "buffer", None)
-        if tampon is not None:
-            tampon.write(data)
-            tampon.flush()
-        else:
-            sys.stdout.write(data.decode("ascii", errors="replace"))
+    journal.console(texte, module="diagnostic", action="affichage")
 
 
 def main(argv=None) -> int:

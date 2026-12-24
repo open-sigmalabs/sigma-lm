@@ -16,6 +16,9 @@ from pathlib import Path
 
 DOSSIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(DOSSIER))
+
+import journal  # noqa: E402
+
 RESULTATS: list[tuple[str, bool, str]] = []
 
 
@@ -27,7 +30,11 @@ def controle(titre):
         except Exception as exc:
             RESULTATS.append((titre, False, f"{type(exc).__name__} : {exc}"))
         ok, detail = RESULTATS[-1][1:]
-        print(f"[{'OK' if ok else 'ECHEC'}] {titre}  {detail}", flush=True)
+        journal.console(
+            f"[{'OK' if ok else 'ECHEC'}] {titre}  {detail}",
+            module="verif_windows",
+            action="controle",
+        )
         return fonction
 
     return decorer
@@ -35,7 +42,9 @@ def controle(titre):
 
 def main() -> int:
     if sys.platform != "win32":
-        print("Ce script se lance sous Windows.")
+        journal.console(
+            "Ce script se lance sous Windows.", module="verif_windows", action="plateforme"
+        )
         return 2
 
     from PySide6.QtWidgets import QApplication
@@ -122,10 +131,10 @@ def main() -> int:
         return f"regarde {cible.name}"
 
     echecs = sum(not ok for _, ok, _ in RESULTATS)
-    print(
-        f"\n{len(RESULTATS) - echecs}/{len(RESULTATS)} controles reussis."
-        + (" Copie ces lignes dans la discussion pour corriger." if echecs else "")
+    bilan = f"\n{len(RESULTATS) - echecs}/{len(RESULTATS)} controles reussis." + (
+        " Copie ces lignes dans la discussion pour corriger." if echecs else ""
     )
+    journal.console(bilan, module="verif_windows", action="bilan", echecs=echecs)
     return 1 if echecs else 0
 
 

@@ -23,6 +23,8 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import journal
+
 ICI = Path(__file__).resolve().parent
 _LIGNE_PAQUET = re.compile(r"^([A-Za-z0-9_.-]+)==([A-Za-z0-9_.+-]+)\s*(?:\\\s*)?$")
 _HASH = re.compile(r"--hash=sha256:([0-9a-fA-F]{64})")
@@ -213,16 +215,20 @@ def main(argv=None, racine=None) -> int:
         exigences = (racine / "requirements.txt").read_text(encoding="utf-8")
         lock = (racine / "requirements.lock").read_text(encoding="utf-8")
     except OSError as err:
-        print(f"erreur : {err}")
+        journal.console(f"erreur : {err}", module="sbom", action="lecture")
         return 1
     paquets, erreurs = lire_lock(lock)
     if "--check" in argv:
         problemes = verifier(exigences, lock)
         if problemes:
             for p in problemes:
-                print("ECHEC : " + p)
+                journal.console("ECHEC : " + p, module="sbom", action="echec")
             return 1
-        print(f"OK : toutes les dépendances sont figées ({len(paquets)} paquets, hashes SHA-256).")
+        journal.console(
+            f"OK : toutes les dépendances sont figées ({len(paquets)} paquets, hashes SHA-256).",
+            module="sbom",
+            action="ok",
+        )
         return 0
     if "--cyclonedx" in argv:
         bom = cyclonedx(paquets)
@@ -233,7 +239,11 @@ def main(argv=None, racine=None) -> int:
         else:
             sys.stdout.write(texte)
         return 0
-    print("usage : python sbom.py --check | --cyclonedx [fichier]")
+    journal.console(
+        "usage : python sbom.py --check | --cyclonedx [fichier]",
+        module="sbom",
+        action="usage",
+    )
     return 2
 
 

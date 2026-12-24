@@ -1,24 +1,31 @@
 """Journal local de Sigma : diagnostiquer un incident sans lire la vie privee.
 
-Ce qui est ecrit : l'heure, un contexte fixe choisi par le code, le type d'erreur,
-le code HTTP eventuel et les emplacements dans le code. Ce qui ne l'est JAMAIS :
-questions, reponses, messages d'exception (ils peuvent citer l'utilisateur), cles.
-Le journal reste sur la machine ; il ne part que si l'utilisateur exporte un rapport.
+Chaque ligne est un objet JSON : timestamp, trace_id, module, latence_ms, provider,
+modele, tokens_in, tokens_out, erreur, niveau et evenement. Ce qui n'est JAMAIS
+ecrit : questions, reponses, messages d'exception (ils peuvent citer
+l'utilisateur), cles. Le journal reste sur la machine ; il ne part que si
+l'utilisateur exporte un rapport.
 """
 
 from __future__ import annotations
 
+import contextvars
+import json
 import logging
 import os
 import re
 import sys
 import threading
 import traceback
+import uuid
+from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 TAILLE_MAX, ARCHIVES = 512 * 1024, 3
-_VALEUR_SURE = re.compile(r"^[\w.+-]{1,60}$")
+_VALEUR_SURE = re.compile(r"^[\w./:@+-]{1,160}$")
+_TRACE = contextvars.ContextVar("sigma_trace_id", default="")
+_TRACE_DEFAUT = uuid.uuid4().hex[:16]
 
 _journal = logging.getLogger("sigma")
 _journal.propagate = False
@@ -60,19 +67,85 @@ def ouvrir(dossier=None) -> bool:
         )
     except OSError:
         return False
-    h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    h.setFormatter(logging.Formatter("%(message)s"))
     _journal.addHandler(h)
     _journal.setLevel(logging.INFO)
     return True
 
 
-def evenement(nom: str, **champs) -> None:
-    """Trace un fait. Seuls nombres, booleens et identifiants courts passent."""
-    morceaux = [nom]
+def trace_id() -> str:
+    """Identifiant de trace courant. Un identifiant par defaut existe hors requete."""
+    return _TRACE.get() or _TRACE_DEFAUT
+
+
+def nouveau_trace() -> str:
+    """Ouvre une trace pour une requete et renvoie son identifiant."""
+    ident = uuid.uuid4().hex[:16]
+    _TRACE.set(ident)
+    return ident
+
+
+def effacer_trace() -> None:
+    """Oublie la trace de la requete courante."""
+    _TRACE.set("")
+
+
+def estimer_tokens(texte: str) -> int:
+    return estimer_tokens_longueur(len(texte or ""))
+
+
+def estimer_tokens_longueur(longueur: int) -> int:
+    return max(1, (longueur + 3) // 4) if longueur > 0 else 0
+
+
+def estimer_tokens_messages(messages) -> int:
+    return estimer_tokens_longueur(sum(len(str(m.get("content") or "")) for m in messages))
+
+
+def _module_appelant(profondeur: int = 1) -> str:
+    try:
+        nom = sys._getframe(profondeur).f_globals.get("__name__", "sigma")
+    except (ValueError, AttributeError):
+        return "sigma"
+    return str(nom).rsplit(".", 1)[-1] or "sigma"
+
+
+def _sur(valeur):
+    if valeur is None or isinstance(valeur, (bool, int, float)):
+        return valeur
+    texte = str(valeur)
+    return texte if _VALEUR_SURE.match(texte) else "[masque]"
+
+
+def _horodatage() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _enregistrer(niveau: int, nom: str, module: str | None, champs: dict, erreur=None) -> None:
+    record = {
+        "timestamp": _horodatage(),
+        "niveau": "ERROR" if niveau >= logging.ERROR else "INFO",
+        "evenement": nom,
+        "trace_id": trace_id(),
+        "module": module or "sigma",
+        "latence_ms": None,
+        "provider": None,
+        "modele": None,
+        "tokens_in": None,
+        "tokens_out": None,
+        "erreur": erreur,
+    }
     for cle, valeur in champs.items():
-        sur = isinstance(valeur, (bool, int, float)) or bool(_VALEUR_SURE.match(str(valeur)))
-        morceaux.append(f"{cle}={valeur if sur else '[masque]'}")
-    _journal.info(" ".join(morceaux))
+        if cle in ("timestamp", "niveau", "evenement", "module"):
+            continue
+        record[cle] = _sur(valeur)
+    _journal.log(niveau, json.dumps(record, ensure_ascii=False, default=str))
+
+
+def evenement(nom: str, *, module: str | None = None, **champs) -> None:
+    """Trace un fait. Seuls nombres, booleens et identifiants courts passent."""
+    module = module or _module_appelant(2)
+    _enregistrer(logging.INFO, nom, module, champs)
 
 
 def decrire(erreur: BaseException) -> str:
@@ -91,10 +164,32 @@ def decrire(erreur: BaseException) -> str:
 
 def exception(contexte: str, erreur) -> None:
     """A appeler depuis un `except` qui ne remonte pas l'erreur."""
+    module = _module_appelant(2)
     if isinstance(erreur, BaseException):
-        _journal.error(f"{contexte} {decrire(erreur)}")
+        _enregistrer(logging.ERROR, contexte, module, {}, erreur=decrire(erreur))
     else:
-        _journal.error(f"{contexte} erreur")
+        _enregistrer(logging.ERROR, contexte, module, {}, erreur="erreur")
+
+
+def console(texte: str, *, module: str | None = None, **champs) -> None:
+    """Sortie CLI : trace l'evenement en JSON et ecrit le texte pour l'utilisateur."""
+    module = module or _module_appelant(2)
+    _enregistrer(logging.INFO, "console", module, champs)
+    flux = sys.stdout
+    if flux is None:
+        return
+    contenu = f"{texte}\n"
+    try:
+        flux.write(contenu)
+        flux.flush()
+    except UnicodeEncodeError:
+        data = contenu.encode(flux.encoding or "utf-8", errors="replace")
+        tampon = getattr(flux, "buffer", None)
+        if tampon is not None:
+            tampon.write(data)
+            tampon.flush()
+        else:
+            flux.write(data.decode("ascii", errors="replace"))
 
 
 def installer(dossier=None) -> None:

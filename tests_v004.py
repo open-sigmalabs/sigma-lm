@@ -189,9 +189,9 @@ class TestClesMaj(unittest.TestCase):
     def test_cles_maj_id(self):
         _, pub = self._paire()
         with mock.patch("sys.stdout") as sortie:
-            with mock.patch("builtins.print") as afficher:
-                self.assertEqual(__import__("cles_maj").main(["id", pub]), 0)
-                self.assertEqual(len(afficher.call_args[0][0]), 8)
+            self.assertEqual(__import__("cles_maj").main(["id", pub]), 0)
+            ecrit = "".join(c.args[0] for c in sortie.write.call_args_list)
+            self.assertEqual(len(ecrit.strip()), 8)
 
 
 class TestRepliDonnees(unittest.TestCase):

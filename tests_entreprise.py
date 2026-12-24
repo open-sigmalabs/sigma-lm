@@ -1,6 +1,7 @@
 """Journal, rapport de support et choix du modele."""
 
 import itertools
+import json
 import tempfile
 import threading
 import unittest
@@ -23,19 +24,27 @@ class TestJournal(unittest.TestCase):
     def texte(self):
         return "\n".join(journal.dernieres_lignes())
 
+    def entrees(self):
+        return [json.loads(ligne) for ligne in journal.dernieres_lignes() if ligne.strip()]
+
     def test_une_exception_ne_livre_jamais_son_message(self):
         try:
             raise ValueError(SECRET)
         except ValueError as exc:
             journal.exception("generation", exc)
-        self.assertIn("generation ValueError", self.texte())
+        entree = self.entrees()[-1]
+        self.assertEqual(entree["evenement"], "generation")
+        self.assertEqual(entree["niveau"], "ERROR")
+        self.assertIn("ValueError", entree["erreur"])
         for bout in ("nvapi", "dupont", "question"):
             self.assertNotIn(bout, self.texte())
 
     def test_un_champ_libre_est_masque(self):
         journal.evenement("routage", action="local", detail=SECRET)
-        self.assertIn("action=local", self.texte())
-        self.assertIn("detail=[masque]", self.texte())
+        entree = self.entrees()[-1]
+        self.assertEqual(entree["evenement"], "routage")
+        self.assertEqual(entree["action"], "local")
+        self.assertEqual(entree["detail"], "[masque]")
 
     def test_les_fils_non_attrapes_sont_traces(self):
         avant = threading.excepthook
@@ -48,7 +57,10 @@ class TestJournal(unittest.TestCase):
             fil.join()
         finally:
             threading.excepthook = avant
-        self.assertIn("fil_non_attrapee KeyError", self.texte())
+        entree = self.entrees()[-1]
+        self.assertEqual(entree["evenement"], "fil_non_attrapee")
+        self.assertEqual(entree["niveau"], "ERROR")
+        self.assertIn("KeyError", entree["erreur"])
         self.assertNotIn("dupont", self.texte())
 
     def test_dossier_interdit_ne_plante_pas(self):

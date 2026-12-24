@@ -603,6 +603,17 @@ class Sigma(
                     temperature = 0.1
                 file.put(("sources", liens))
             file.put(("statut", "Échap pour arrêter"))
+        provider = "nim" if utiliser_cloud else "local"
+        modele = self.modele_nim if utiliser_cloud else self.modele
+        if modele in ("", "auto"):
+            modele = routeur_nim.MODELE_DEFAUT if utiliser_cloud else MODEL
+        if not utiliser_cloud and not getattr(self, "_sans_colab", False) and colab_sigma.actif():
+            provider, modele = "colab", colab_sigma.MODELE_SERVI
+        tokens_in = journal.estimer_tokens_messages(messages)
+        journal.nouveau_trace()
+        debut = time.monotonic()
+        sortie_longueur = 0
+        erreur = None
         try:
             if utiliser_cloud:
                 cle = self.cle_nim()
@@ -621,6 +632,7 @@ class Sigma(
                     )
                 rein = pseudonymisation.Reinjecteur(table) if table is not None else None
                 for essai in range(3):
+                    modele = choix or routeur_nim.modele_pour(categorie or "generaliste")
                     texte_recu = False
                     try:
                         for morceau in routeur_nim.demander_nim(
@@ -632,10 +644,13 @@ class Sigma(
                             categorie=categorie,
                         ):
                             texte_recu = True
-                            file.put(("texte", rein.pousser(morceau) if rein else morceau))
+                            affiche = rein.pousser(morceau) if rein else morceau
+                            sortie_longueur += len(affiche or "")
+                            file.put(("texte", affiche))
                         if rein:  # fin du flux : un jeton coupe n'est jamais affiche
                             reste = rein.vider()
                             if reste:
+                                sortie_longueur += len(reste)
                                 file.put(("texte", reste))
                         break
                     except Exception as exc:
@@ -669,9 +684,11 @@ class Sigma(
             else:
                 flux = _demander_local if getattr(self, "_sans_colab", False) else demander
                 for morceau in flux(messages, stop, self.modele, temperature):
+                    sortie_longueur += len(morceau or "")
                     file.put(("texte", morceau))
             file.put(("fin", None))
         except Exception as e:
+            erreur = type(e).__name__
             journal.exception("generation", e)
             file.put(
                 (
@@ -679,6 +696,18 @@ class Sigma(
                     pseudonymisation.reinjecter(str(e), table) if table is not None else str(e),
                 )
             )
+        finally:
+            journal.evenement(
+                "generation",
+                module="sigma",
+                latence_ms=int((time.monotonic() - debut) * 1000),
+                provider=provider,
+                modele=modele,
+                tokens_in=tokens_in,
+                tokens_out=journal.estimer_tokens_longueur(sortie_longueur),
+                erreur=erreur,
+            )
+            journal.effacer_trace()
 
     def _flux_local(self, messages, stop):
         if getattr(self, "_sans_colab", False):

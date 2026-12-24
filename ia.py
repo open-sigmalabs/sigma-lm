@@ -2,6 +2,7 @@ import json
 import sys
 import urllib.request
 
+import journal
 import serveur_local
 from config import MODEL, URL, avec_identite, systeme as systeme_config
 
@@ -35,17 +36,29 @@ def ask(question):
 def main():
     question = " ".join(sys.argv[1:]).strip()
     if not question:
-        print('Usage : ia "ta question"')
+        journal.console('Usage : ia "ta question"', module="ia", action="usage")
         sys.exit(2)
     if not serveur_local.demarrer():
-        print("Erreur : le modele local ne repond pas (%s)." % URL)
-        print("Relance installer.ps1 pour installer llama.cpp et le modele %s." % MODEL)
+        journal.console(
+            "Erreur : le modele local ne repond pas (%s)." % URL,
+            module="ia",
+            action="modele_absent",
+        )
+        journal.console(
+            "Relance installer.ps1 pour installer llama.cpp et le modele %s." % MODEL,
+            module="ia",
+            action="installation",
+        )
         sys.exit(1)
     try:
-        print(ask(question))
+        journal.console(ask(question), module="ia", action="reponse")
     except Exception as e:
-        print("Erreur : le serveur local ne repond pas (%s)." % URL)
-        print("Detail :", e)
+        journal.console(
+            "Erreur : le serveur local ne repond pas (%s)." % URL,
+            module="ia",
+            action="serveur_absent",
+        )
+        journal.console("Detail : %s" % e, module="ia", action="detail")
         sys.exit(1)
 
 

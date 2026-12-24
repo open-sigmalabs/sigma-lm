@@ -19,6 +19,8 @@ import hashlib
 import re
 from dataclasses import dataclass
 
+import journal
+
 
 class ErreurCle(Exception):
     """Signature ou cle refusee ; le message est destine a l'utilisateur (francais)."""
@@ -132,12 +134,16 @@ def main(argv=None) -> int:
 
     argv = list(sys.argv[1:] if argv is None else argv)
     if len(argv) != 2 or argv[0] != "id":
-        print("usage : python cles_maj.py id <cle publique base64>")
+        journal.console(
+            "usage : python cles_maj.py id <cle publique base64>",
+            module="cles_maj",
+            action="usage",
+        )
         return 2
     try:
-        print(empreinte(argv[1]))
+        journal.console(empreinte(argv[1]), module="cles_maj", action="empreinte")
     except ErreurCle as err:
-        print(err)
+        journal.console(str(err), module="cles_maj", action="erreur")
         return 1
     return 0
 

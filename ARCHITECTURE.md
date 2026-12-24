@@ -191,7 +191,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `cartes.py` | — |
 | `chemins.py` | — |
 | `choix_modele.py` | `config` |
-| `cles_maj.py` | — |
+| `cles_maj.py` | `journal` |
 | `coding.py` | — |
 | `colab_mcp.py` | `colab_oauth` |
 | `colab_moteur.py` | `colab_mcp`, `colab_oauth` |
@@ -201,7 +201,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `demarrage.py` | `apps_controle`, `cartes`, `chemins`, `design`, `fenetre_dialogue`, `maths_numworks`, `outils`, `problemes_texte`, `routeur_gemini`, `routeur_nim`, `securite`, `theme`, `verificateur` |
 | `design.py` | `theme` |
 | `devises.py` | — |
-| `diagnostic.py` | `chemins`, `config`, `memoire_obsidian`, `modeles_locaux`, `reseau`, `securite` |
+| `diagnostic.py` | `chemins`, `config`, `journal`, `memoire_obsidian`, `modeles_locaux`, `reseau`, `securite` |
 | `dialogue_accueil.py` | `barre_telechargement`, `chemins`, `config`, `dialogue_base`, `en_ligne`, `filtre_pii`, `filtre_sensible`, `installer_filtre`, `interface`, `langue`, `mcp`, `memoire_obsidian`, `modeles_locaux`, `packs`, `securite`, `serveur_local` |
 | `dialogue_base.py` | `design`, `icones`, `interface`, `langue`, `theme`, `transitions` |
 | `dialogue_colab.py` | `colab_sigma`, `config`, `dialogue_base`, `interface`, `langue`, `theme`, `widgets_ui` |
@@ -222,7 +222,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `filtre_pii.py` | `chemins`, `piily_onnx` |
 | `filtre_sensible.py` | `filtre_pii` |
 | `formules.py` | — |
-| `ia.py` | `config`, `serveur_local` |
+| `ia.py` | `config`, `journal`, `serveur_local` |
 | `icones.py` | — |
 | `image_web.py` | `chemins`, `reseau` |
 | `installer_filtre.py` | `chemins` |
@@ -264,14 +264,14 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `routeur_gemini.py` | `chemins`, `securite` |
 | `routeur_nim.py` | `chemins`, `config`, `routeur_gemini` |
 | `sauvegarde_donnees.py` | — |
-| `sbom.py` | `config` |
+| `sbom.py` | `config`, `journal` |
 | `securite.py` | — |
 | `serveur_local.py` | `chemins` |
 | `sigma_demande.py` | `config`, `interface`, `serveur_local`, `theme` |
 | `skills.py` | `chemins` |
 | `theme.py` | — |
 | `transitions.py` | — |
-| `verif_windows.py` | `apps_controle`, `calcul`, `markdown_vue`, `maths_numworks`, `securite` |
+| `verif_windows.py` | `apps_controle`, `calcul`, `journal`, `markdown_vue`, `maths_numworks`, `securite` |
 | `verificateur.py` | — |
 | `voix.py` | `chemins` |
 | `web.py` | `audit_reseau`, `filtre_sensible`, `reseau` |
@@ -287,8 +287,9 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
   restent dans `sigma.pyw` parce que les tests les remplacent à cet endroit.
 - Les modules « purs » (`outils.py`, `cartes.py`, `devises.py`, `securite.py`,
   `journal.py`, `en_fond.py`, `etapes.py`, `formules.py`, `racines.py`,
-  `verificateur.py`, `cles_maj.py`, `reseau.py`, `piily_onnx.py`) n'importent
+  `verificateur.py`, `reseau.py`, `piily_onnx.py`) n'importent
   aucun autre module du dépôt : ils se testent sans interface ni réseau.
+  `cles_maj.py` n'importe que `journal.py` (sans Qt ni réseau).
 - `filtre_pii.py` appelle `piily_onnx.py` et lit des fichiers par `chemins.py` :
   aucun accès réseau dans le filtre.
 - `routage.py` ne dépend ni de Qt ni d'un modèle : il décide seul avec des
@@ -311,8 +312,14 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 
 ## Journal : la règle
 
+Chaque ligne de `sigma.log` est un objet JSON avec `timestamp`, `trace_id`,
+`module`, `latence_ms`, `provider`, `modele`, `tokens_in`, `tokens_out` et
+`erreur` (plus `niveau`, `evenement` et les champs courts du contexte).
 On n'écrit jamais de question, de réponse, de message d'exception ni de clé. Utiliser
 `journal.exception("contexte_fixe", exc)` et `journal.evenement(nom, champ=valeur)`.
+`journal.nouveau_trace()` ouvre une trace pour une requête ; `journal.console()`
+écrit le texte des scripts CLI et diagnostic (les 17 `print()` sont remplacés).
+Aucun module n'utilise `print()` ; `tests/test_observabilite.py` le vérifie.
 `audit_reseau.py` note les connexions sortantes (hôte, heure, taille) sans contenu
 et avec une chaîne de hachage.
 
