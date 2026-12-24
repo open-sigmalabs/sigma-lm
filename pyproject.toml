@@ -18,3 +18,21 @@ select = ["E9", "F"]
 
 [tool.ruff.format]
 line-ending = "lf"
+
+# Typage statique progressif : les modules coeur sont stricts, les autres suivront.
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = [
+    "agent.py",
+    "routage.py",
+    "routeur_gemini.py",
+    "routeur_nim.py",
+    "mcp.py",
+    "securite.py",
+    "filtre_pii.py",
+]
+ignore_missing_imports = true
+follow_imports = "silent"
+warn_unused_ignores = true
+warn_redundant_casts = true

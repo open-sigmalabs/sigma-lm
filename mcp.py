@@ -25,6 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import Any, Literal, cast
 
 from chemins import DOSSIER_APP, est_fige
 from config import VERSION
@@ -44,7 +45,7 @@ class ErreurMcp(Exception):
     pass
 
 
-def _hotes_propres(hotes) -> list[str]:
+def _hotes_propres(hotes: object) -> list[str]:
     if not isinstance(hotes, (list, tuple)):
         return []
     propres = []
@@ -56,14 +57,14 @@ def _hotes_propres(hotes) -> list[str]:
     return propres
 
 
-def _hote_sans_verifier(url) -> str:
+def _hote_sans_verifier(url: object) -> str:
     try:
         return (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
     except ValueError:
         return ""
 
 
-def hote_autorise(url: str, hotes) -> str:
+def hote_autorise(url: str, hotes: object) -> str:
     """Valide une adresse MCP distante : HTTPS, sans identifiants, hote autorise.
 
     Rend le nom d'hote normalise, ou leve ErreurMcp.
@@ -91,15 +92,15 @@ def hote_autorise(url: str, hotes) -> str:
     return hote
 
 
-def est_distant(cfg: dict) -> bool:
+def est_distant(cfg: dict[str, Any]) -> bool:
     return isinstance(cfg, dict) and bool(str(cfg.get("url") or "").strip())
 
 
-def hote_serveur(cfg: dict) -> str:
+def hote_serveur(cfg: dict[str, Any]) -> str:
     return _hote_sans_verifier(cfg.get("url")) if est_distant(cfg) else ""
 
 
-def lire_config(chemin: Path | None = None) -> dict[str, dict]:
+def lire_config(chemin: Path | None = None) -> dict[str, dict[str, Any]]:
     """Serveurs valides de `mcp.json` (vide si le fichier manque ou est invalide)."""
     chemin = Path(chemin) if chemin else CONFIG
     try:
@@ -112,7 +113,7 @@ def lire_config(chemin: Path | None = None) -> dict[str, dict]:
     serveurs = data.get("serveurs")
     if not isinstance(serveurs, dict):
         return {}
-    propres: dict[str, dict] = {}
+    propres: dict[str, dict[str, Any]] = {}
     for nom, cfg in serveurs.items():
         if not isinstance(cfg, dict) or not cfg.get("actif", True):
             continue
@@ -134,7 +135,8 @@ def lire_config(chemin: Path | None = None) -> dict[str, dict]:
             entetes_env = cfg.get("entetes_env") or {}
             if not isinstance(entetes_env, dict):
                 continue
-            propres_entetes = {}
+            propres_entetes: dict[str, str] = {}
+            valide = True
             for cle, variable in entetes_env.items():
                 if (
                     not isinstance(cle, str)
@@ -142,10 +144,10 @@ def lire_config(chemin: Path | None = None) -> dict[str, dict]:
                     or not isinstance(variable, str)
                     or not _NOM_VARIABLE.fullmatch(variable)
                 ):
-                    propres_entetes = None
+                    valide = False
                     break
                 propres_entetes[cle] = variable
-            if propres_entetes is None:
+            if not valide:
                 continue
             propres[str(nom).strip() or "serveur"] = {
                 "transport": "https",
@@ -174,7 +176,7 @@ def lire_config(chemin: Path | None = None) -> dict[str, dict]:
     return propres
 
 
-def _serveur(nom: str, serveurs: dict | None) -> dict:
+def _serveur(nom: str, serveurs: dict[str, Any] | None) -> dict[str, Any]:
     tous = lire_config() if serveurs is None else serveurs
     cfg = tous.get(nom) if isinstance(tous, dict) else None
     if not isinstance(cfg, dict):
@@ -185,13 +187,13 @@ def _serveur(nom: str, serveurs: dict | None) -> dict:
 class _Session:
     """Un processus serveur MCP sur stdin/stdout, le temps d'une ou deux requetes."""
 
-    def __init__(self, cfg: dict, delai: float = DELAI):
+    def __init__(self, cfg: dict[str, Any], delai: float = DELAI) -> None:
         self.cfg, self.delai = cfg, delai
-        self.proc = None
-        self.file: queue.Queue = queue.Queue()
+        self.proc: subprocess.Popen[str] | None = None
+        self.file: queue.Queue[str | None] = queue.Queue()
         self._id = 0
 
-    def __enter__(self):
+    def __enter__(self) -> "_Session":
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
         env = os.environ.copy()
         env.update(self.cfg.get("env") or {})
@@ -217,32 +219,39 @@ class _Session:
         threading.Thread(target=self._lire, daemon=True).start()
         return self
 
-    def _lire(self):
+    def _lire(self) -> None:
+        proc = self.proc
+        if proc is None or proc.stdout is None:
+            self.file.put(None)
+            return
         try:
-            for ligne in self.proc.stdout:
+            for ligne in proc.stdout:
                 self.file.put(ligne)
         except (OSError, ValueError):
             pass
         finally:
             self.file.put(None)
 
-    def envoyer(self, message: dict) -> None:
+    def envoyer(self, message: dict[str, Any]) -> None:
+        proc = self.proc
+        if proc is None or proc.stdin is None:
+            raise ErreurMcp("serveur MCP arrêté")
         try:
-            self.proc.stdin.write(json.dumps(message, ensure_ascii=False) + "\n")
-            self.proc.stdin.flush()
+            proc.stdin.write(json.dumps(message, ensure_ascii=False) + "\n")
+            proc.stdin.flush()
         except OSError as exc:
             raise ErreurMcp(f"serveur MCP fermé : {exc}") from None
 
-    def notifier(self, methode: str, params: dict | None = None) -> None:
-        message = {"jsonrpc": "2.0", "method": methode}
+    def notifier(self, methode: str, params: dict[str, Any] | None = None) -> None:
+        message: dict[str, Any] = {"jsonrpc": "2.0", "method": methode}
         if params is not None:
             message["params"] = params
         self.envoyer(message)
 
-    def demander(self, methode: str, params: dict | None = None) -> dict:
+    def demander(self, methode: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         self._id += 1
         ident = self._id
-        message = {"jsonrpc": "2.0", "id": ident, "method": methode}
+        message: dict[str, Any] = {"jsonrpc": "2.0", "id": ident, "method": methode}
         if params is not None:
             message["params"] = params
         self.envoyer(message)
@@ -271,9 +280,9 @@ class _Session:
                 raise ErreurMcp(
                     erreur.get("message", str(erreur)) if isinstance(erreur, dict) else str(erreur)
                 )
-            return data.get("result") or {}
+            return cast(dict[str, Any], data.get("result") or {})
 
-    def initialiser(self) -> dict:
+    def initialiser(self) -> dict[str, Any]:
         res = self.demander(
             "initialize",
             {
@@ -285,14 +294,14 @@ class _Session:
         self.notifier("notifications/initialized")
         return res
 
-    def outils(self) -> list[dict]:
+    def outils(self) -> list[dict[str, Any]]:
         self.initialiser()
         res = self.demander("tools/list", {})
         outils = res.get("tools") or []
         autorises = self.cfg.get("outils")
         if isinstance(autorises, list):
             outils = [o for o in outils if isinstance(o, dict) and o.get("name") in autorises]
-        propres = []
+        propres: list[dict[str, Any]] = []
         for outil in outils:
             if not isinstance(outil, dict) or not isinstance(outil.get("name"), str):
                 continue
@@ -301,11 +310,11 @@ class _Session:
             )
         return propres
 
-    def appeler(self, outil: str, arguments: dict) -> dict:
+    def appeler(self, outil: str, arguments: dict[str, Any]) -> dict[str, Any]:
         self.initialiser()
         return self.demander("tools/call", {"name": outil, "arguments": arguments})
 
-    def __exit__(self, *_):
+    def __exit__(self, *_: object) -> Literal[False]:
         try:
             if self.proc and self.proc.stdin:
                 self.proc.stdin.close()
@@ -331,11 +340,19 @@ class _Session:
 class _RedirectionMcp(urllib.request.HTTPRedirectHandler):
     """Chaque redirection doit rester en HTTPS sur un hote de la liste blanche."""
 
-    def __init__(self, hotes):
+    def __init__(self, hotes: object) -> None:
         super().__init__()
-        self.hotes = list(hotes or [])
+        self.hotes = list(hotes or [])  # type: ignore[call-overload]
 
-    def redirect_request(self, req, fp, code, msg, entetes, nouvelle):
+    def redirect_request(
+        self,
+        req: Any,
+        fp: Any,
+        code: int,
+        msg: str,
+        entetes: Any,
+        nouvelle: str,
+    ) -> Any:
         hote_autorise(nouvelle, self.hotes)
         return super().redirect_request(req, fp, code, msg, entetes, nouvelle)
 
@@ -347,7 +364,7 @@ def _contexte_tls() -> ssl.SSLContext:
     return contexte
 
 
-def _ouvrir_http(req, timeout, hotes):
+def _ouvrir_http(req: urllib.request.Request, timeout: float, hotes: object) -> Any:
     ouvreur = urllib.request.build_opener(
         urllib.request.HTTPSHandler(context=_contexte_tls()),
         _RedirectionMcp(hotes),
@@ -358,7 +375,9 @@ def _ouvrir_http(req, timeout, hotes):
 class _HttpSession(_Session):
     """Serveur MCP distant : JSON-RPC en POST sur HTTPS, reponses JSON ou SSE."""
 
-    def __init__(self, cfg: dict, delai: float = DELAI, taille_max: int | None = None):
+    def __init__(
+        self, cfg: dict[str, Any], delai: float = DELAI, taille_max: int | None = None
+    ) -> None:
         self.cfg, self.delai = cfg, delai
         self.url = str(cfg.get("url") or "").strip()
         self.hotes = _hotes_propres(cfg.get("hotes_autorises"))
@@ -367,11 +386,11 @@ class _HttpSession(_Session):
         self.hote = ""
         self._id = 0
 
-    def __enter__(self):
+    def __enter__(self) -> "_HttpSession":
         self.hote = hote_autorise(self.url, self.hotes)
         return self
 
-    def __exit__(self, *_):
+    def __exit__(self, *_: object) -> Literal[False]:
         return False
 
     def _entetes(self) -> dict[str, str]:
@@ -394,7 +413,7 @@ class _HttpSession(_Session):
                 entetes["Authorization"] = "Bearer " + jeton
         return entetes
 
-    def _poster(self, message: dict, attendre: bool = True) -> bytes:
+    def _poster(self, message: dict[str, Any], attendre: bool = True) -> bytes:
         corps = json.dumps(message, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(self.url, data=corps, headers=self._entetes(), method="POST")
         try:
@@ -402,7 +421,7 @@ class _HttpSession(_Session):
                 self._garder_session(reponse)
                 if not attendre:
                     return b""
-                brut = reponse.read(self.taille_max + 1)
+                brut: bytes = reponse.read(self.taille_max + 1)
         except ErreurMcp:
             raise
         except urllib.error.HTTPError as exc:
@@ -438,7 +457,7 @@ class _HttpSession(_Session):
             raise ErreurMcp("réponse MCP trop volumineuse : refusée")
         return brut
 
-    def _garder_session(self, reponse) -> None:
+    def _garder_session(self, reponse: Any) -> None:
         try:
             entetes = reponse.headers
             session = entetes.get("Mcp-Session-Id") if entetes is not None else None
@@ -447,23 +466,23 @@ class _HttpSession(_Session):
         if session:
             self.session_id = str(session)[:200]
 
-    def notifier(self, methode: str, params: dict | None = None) -> None:
-        message = {"jsonrpc": "2.0", "method": methode}
+    def notifier(self, methode: str, params: dict[str, Any] | None = None) -> None:
+        message: dict[str, Any] = {"jsonrpc": "2.0", "method": methode}
         if params is not None:
             message["params"] = params
         self._poster(message, attendre=False)
 
-    def demander(self, methode: str, params: dict | None = None) -> dict:
+    def demander(self, methode: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         self._id += 1
         ident = self._id
-        message = {"jsonrpc": "2.0", "id": ident, "method": methode}
+        message: dict[str, Any] = {"jsonrpc": "2.0", "id": ident, "method": methode}
         if params is not None:
             message["params"] = params
         brut = self._poster(message, attendre=True)
         return self._lire_reponse(brut, ident)
 
     @staticmethod
-    def _lire_reponse(brut: bytes, ident: int) -> dict:
+    def _lire_reponse(brut: bytes, ident: int) -> dict[str, Any]:
         texte = brut.decode("utf-8", "replace").strip()
         if not texte:
             raise ErreurMcp("réponse MCP vide")
@@ -500,21 +519,25 @@ class _HttpSession(_Session):
         return resultat
 
 
-def _ouvrir_session(cfg: dict, delai: float = DELAI):
+def _ouvrir_session(cfg: dict[str, Any], delai: float = DELAI) -> _Session:
     if est_distant(cfg):
         return _HttpSession(cfg, delai)
     return _Session(cfg, delai)
 
 
-def lister_outils(nom: str, serveurs: dict | None = None, delai: float = DELAI) -> list[dict]:
+def lister_outils(
+    nom: str, serveurs: dict[str, Any] | None = None, delai: float = DELAI
+) -> list[dict[str, Any]]:
     cfg = _serveur(nom, serveurs)
     with _ouvrir_session(cfg, delai) as session:
         return session.outils()
 
 
-def lister_tous(serveurs: dict | None = None, delai: float = DELAI) -> dict[str, dict]:
+def lister_tous(
+    serveurs: dict[str, Any] | None = None, delai: float = DELAI
+) -> dict[str, dict[str, Any]]:
     tous = lire_config() if serveurs is None else serveurs
-    resultat: dict[str, dict] = {}
+    resultat: dict[str, dict[str, Any]] = {}
     for nom, cfg in tous.items():
         try:
             resultat[nom] = {
@@ -527,7 +550,7 @@ def lister_tous(serveurs: dict | None = None, delai: float = DELAI) -> dict[str,
     return resultat
 
 
-def journaliser(entree: dict, chemin: Path | None = None) -> None:
+def journaliser(entree: dict[str, Any], chemin: Path | None = None) -> None:
     chemin = Path(chemin) if chemin else CHEMIN_JOURNAL
     try:
         with chemin.open("a", encoding="utf-8") as f:
@@ -539,28 +562,28 @@ def journaliser(entree: dict, chemin: Path | None = None) -> None:
 def appeler_outil(
     nom: str,
     outil: str,
-    arguments: dict | None = None,
-    serveurs: dict | None = None,
+    arguments: dict[str, Any] | None = None,
+    serveurs: dict[str, Any] | None = None,
     consentement: bool = False,
     chemin_journal: Path | None = None,
     delai: float = DELAI,
-) -> dict:
+) -> dict[str, Any]:
     """Appelle un outil MCP. Refuse sans accord explicite de l'utilisateur."""
     if consentement is not True:
         raise ErreurMcp("accord de l'utilisateur requis")
-    arguments = {} if arguments is None else arguments
-    if not isinstance(arguments, dict):
+    arguments_valides: dict[str, Any] = {} if arguments is None else arguments
+    if not isinstance(arguments_valides, dict):
         raise ErreurMcp("arguments invalides : objet JSON attendu")
     cfg = _serveur(nom, serveurs)
     autorises = cfg.get("outils")
     if isinstance(autorises, list) and outil not in autorises:
         raise ErreurMcp(f"outil non autorisé par la configuration : {outil}")
     distant = est_distant(cfg)
-    entree = {
+    entree: dict[str, Any] = {
         "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "serveur": nom,
         "outil": outil,
-        "arguments": arguments,
+        "arguments": arguments_valides,
         "accord": True,
         "transport": "https" if distant else "stdio",
     }
@@ -568,7 +591,7 @@ def appeler_outil(
         entree["hote"] = hote_serveur(cfg)
     try:
         with _ouvrir_session(cfg, delai) as session:
-            res = session.appeler(outil, arguments)
+            res = session.appeler(outil, arguments_valides)
         entree["ok"] = True
     except ErreurMcp as exc:
         entree["ok"], entree["erreur"] = False, str(exc)
@@ -578,7 +601,7 @@ def appeler_outil(
     return res
 
 
-def texte_resultat(res: dict, maximum: int = TAILLE_MAX_SORTIE) -> str:
+def texte_resultat(res: dict[str, Any], maximum: int = TAILLE_MAX_SORTIE) -> str:
     """Texte lisible d'un resultat d'outil MCP, tronque si trop long."""
     if not isinstance(res, dict):
         return "(réponse vide)"

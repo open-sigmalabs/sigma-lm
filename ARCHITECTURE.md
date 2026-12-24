@@ -327,7 +327,11 @@ et avec une chaîne de hachage.
 
     python -m ruff format --check .
     python -m ruff check .
+    python -m mypy
     python -m unittest tests_assistant tests_architecture tests_entreprise tests_audit
+
+mypy vérifie en mode strict les modules cœur listés dans `[tool.mypy]` de
+`pyproject.toml`. Les autres modules seront ajoutés progressivement.
 
 La CI (`.github/workflows/ci.yml`) lance ces contrôles sur chaque push et chaque
 pull request : lint et format ruff, vérification AST, scan gitleaks et tests.

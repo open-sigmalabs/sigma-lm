@@ -16,7 +16,7 @@ import re
 import secrets
 import time
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Any, Callable
 
 import modes
 
@@ -79,7 +79,7 @@ def consigne_systeme(base: str, etapes_max: int) -> str:
     )
 
 
-def analyser_decision(texte: str) -> tuple[str, dict]:
+def analyser_decision(texte: str) -> tuple[str, dict[str, Any]]:
     """Reponse du modele -> ('outil', {outil, argument}) ou ('reponse', {texte})."""
     brut = (texte or "").strip()
     m = re.search(r"\{[^{}]*\}", brut, re.S)
@@ -112,7 +112,7 @@ def boucle(
     question: str,
     systeme: str,
     *,
-    appeler_modele: Callable[[list[dict]], str],
+    appeler_modele: Callable[[list[dict[str, Any]]], str],
     executer: Callable[[str, str], str],
     confirmer: Callable[[Etape, bool], bool],
     arreter: Callable[[], bool] = lambda: False,

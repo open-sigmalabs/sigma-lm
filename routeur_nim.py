@@ -15,7 +15,7 @@ import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 
 import config
 import routeur_gemini
@@ -54,7 +54,7 @@ AVERTISSEMENT = (
 
 # reglages d'appel par usage : le generaliste raisonne, le code est precis,
 # le rapide doit repondre court.
-_REGLAGES: dict[str, dict] = {
+_REGLAGES: dict[str, dict[str, Any]] = {
     "generaliste": {
         "max_tokens": 16384,
         "temperature": 1.0,
@@ -114,11 +114,11 @@ def chemin_quota_defaut() -> Path:
     return base / "nim_quota.json"
 
 
-def texte_quota(etat) -> str:
+def texte_quota(etat: Any) -> str:
     """Resume lisible : le debit par minute, sans plafond journalier."""
     if getattr(etat, "rpd_limite", 0) >= 10**8:
         return f"{etat.rpm_restant}/{etat.rpm_limite} cette minute · plafond journalier illimité"
-    return etat.texte_resume()
+    return str(etat.texte_resume())
 
 
 def quota_defaut(chemin: Path | None = None) -> routeur_gemini.QuotaGemini:
@@ -209,7 +209,7 @@ def modeles_disponibles(cle_api: str, timeout: float = 8.0) -> list[str]:
         return []
 
 
-def _a_image(messages: list[dict]) -> bool:
+def _a_image(messages: list[dict[str, Any]]) -> bool:
     """Vrai si un message porte une image (contenu en blocs OpenAI)."""
     for message in messages:
         contenu = message.get("content")
@@ -250,7 +250,7 @@ def demander_nim(
     if temperature is not None:
         reglages["temperature"] = temperature
     modele_effectif = modele or modele_pour(categorie)
-    messages = config.avec_identite(messages, modele_effectif)
+    messages = config.avec_identite(messages, modele_effectif)  # type: ignore[no-untyped-call]
     payload = {
         "model": modele_effectif,
         "messages": [

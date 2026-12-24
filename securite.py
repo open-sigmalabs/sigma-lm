@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+from typing import Any
 
 PREFIXE = "dpapi:"
 # Enveloppe post-quantique : ML-KEM-1024 (FIPS 203) echange un secret partage,
@@ -40,7 +41,7 @@ def _dpapi(donnees: bytes, chiffrer: bool) -> bytes:
         ctypes.windll.kernel32.LocalFree(sortie.data)
 
 
-def _mlkem():
+def _mlkem() -> Any:
     """ML-KEM, la brique post-quantique (OpenSSL 3.5 via cryptography >= 48)."""
     from cryptography.hazmat.primitives.asymmetric import mlkem
 
@@ -52,12 +53,13 @@ def _kdf(secret_partage: bytes) -> bytes:
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-    return HKDF(
+    derive: bytes = HKDF(
         algorithm=hashes.SHA256(),
         length=32,
         salt=None,
         info=b"sigma-barre/cle-api/v1",
     ).derive(secret_partage)
+    return derive
 
 
 def proteger(secret: str) -> str:
@@ -107,7 +109,8 @@ def _reveler_pq(valeur: str) -> str:
             base64.b64decode(enveloppe["donnees"]),
             chiffre_kem,
         )
-        return clair.decode("utf-8")
+        texte: str = clair.decode("utf-8")
+        return texte
     except Exception:
         return ""
 

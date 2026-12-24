@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import threading
 from pathlib import Path
+from typing import Any
 
 from chemins import DOSSIER_APP
 
@@ -39,13 +40,13 @@ _LIBELLES = {
 }
 
 _actif = os.environ.get("SIGMA_FILTRE_PII", "1") != "0"
-_modele = None
+_modele: Any = None
 _essaye = False
 _verrou = threading.Lock()
 _verrou_appel = threading.Lock()
 
 
-def modele_present(dossier=None) -> bool:
+def modele_present(dossier: str | Path | None = None) -> bool:
     d = Path(dossier or DOSSIER_MODELE)
     return all((d / f).is_file() for f in FICHIERS_REQUIS)
 
@@ -76,7 +77,7 @@ def disponible() -> bool:
     return True
 
 
-def _charger():
+def _charger() -> Any:
     global _modele, _essaye
     if not _actif or not modele_present():
         return None
@@ -91,7 +92,9 @@ def _charger():
         try:
             from piily_onnx import PiiLy
 
-            _modele = PiiLy(str(DOSSIER_MODELE), onnx_file=FICHIER_ONNX)
+            _modele = PiiLy(  # type: ignore[no-untyped-call]
+                str(DOSSIER_MODELE), onnx_file=FICHIER_ONNX
+            )
         except Exception:
             _modele = None
     return _modele
