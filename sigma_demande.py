@@ -10,6 +10,7 @@ from PySide6.QtGui import QFont
 
 from config import URL, avec_identite
 from interface import POLICE
+import reseau
 import serveur_local
 from theme import c
 
@@ -26,6 +27,27 @@ _MOTIF_PASSAGER = re.compile(
 def erreur_passagere(erreur) -> bool:
     """Vrai si l'erreur en ligne peut disparaitre en reessayant une fois."""
     return bool(_MOTIF_PASSAGER.search(str(erreur or "")))
+
+
+def demarrer_secours_local(utiliser_cloud: bool, force: bool = False) -> None:
+    """Bascule transparente : relance serveur_local si le cloud est degrade."""
+    if not utiliser_cloud and (force or reseau.circuit_ouvert() or reseau.coupe()):
+        try:
+            serveur_local.demarrer_en_fond()
+        except Exception:
+            pass
+
+
+def verifier_circuit_api() -> None:
+    if reseau.circuit_ouvert():
+        raise RuntimeError("circuit API ouvert (timeouts répétés) : bascule locale")
+
+
+def arreter_si_timeout_api(exc: Exception) -> None:
+    """Un timeout API ouvre/compte le circuit et bascule tout de suite en local."""
+    if reseau.est_timeout(exc):
+        reseau.signaler_timeout()
+        raise exc
 
 
 def normaliser_messages(messages):

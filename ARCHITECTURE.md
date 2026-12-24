@@ -64,7 +64,7 @@ Trois règles structurent le code :
 | `mcp.py` | client MCP : serveurs locaux (stdio) et distants (HTTPS), accord obligatoire |
 | `agent.py`, `coding.py` | mode Agent (outils locaux) et mode Coding (fichiers d'un dossier) |
 | `memoire_obsidian.py`, `skills.py`, `modes.py`, `entreprise.py` | mémoire, skills locales, modes, politique d'entreprise |
-| `reseau.py`, `audit_reseau.py` | coupure réseau et journal chaîné des connexions sortantes |
+| `reseau.py`, `audit_reseau.py` | coupure réseau, circuit-breaker sur timeouts API, file d'attente locale persistante et journal chaîné des connexions sortantes |
 | `journal.py`, `diagnostic.py`, `rapport_support.py`, `messages_erreur.py` | journal local sûr, diagnostic, rapport de support, messages lisibles |
 | `config.py`, `chemins.py`, `racines.py`, `raccourcis.py` | constantes, dossiers, racines de lecture, raccourcis clavier |
 | `mise_a_jour.py`, `cles_maj.py`, `sbom.py` | mise à jour signée Ed25519, trousseau et rotation des clés, SBOM |
@@ -156,7 +156,7 @@ sequenceDiagram
 | Entrée | `barre_envoi.py` | une seule pièce jointe, historique court, commandes `/` |
 | Filtres | `filtre_sensible.py` → `filtre_pii.py` | détection regex + modèle ONNX local ; jamais de réseau |
 | Aiguillage | `routage.py` | ordre fixe : commande, app, refus, carte, devise, maths, outils, problème, modèle |
-| Décision | `en_ligne.py`, `choix_modele.py` | interdits entreprise et réseau, clé, quota, modèle choisi |
+| Décision | `en_ligne.py`, `choix_modele.py` | interdits entreprise et réseau, circuit-breaker, clé, quota, modèle choisi ; bascule locale en mode dégradé |
 | Pseudonymisation | `pseudonymisation.py` | table en RAM seulement, purgée à la fin du tour |
 | Modèle en ligne | `routeur_nim.py` → `routeur_gemini.py` | clé NVIDIA chiffrée, quota, accord si mode « demander » |
 | Modèle local | `serveur_local.py`, `colab_sigma.py` | serveur sur `127.0.0.1` ; Colab par HTTPS avec jeton chiffré |
@@ -180,7 +180,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `barre_envoi.py` | `audit_reseau`, `barre_envoi_pieces`, `calcul`, `choix_modele`, `colab_sigma`, `config`, `devises`, `documents`, `en_fond`, `filtre_sensible`, `image_web`, `interface`, `journal`, `langue`, `maths_numworks`, `mcp`, `memoire_obsidian`, `messages_erreur`, `reseau`, `routage`, `skills` |
 | `barre_envoi_pieces.py` | `capture`, `config`, `documents`, `interface`, `skills` |
 | `barre_peinture.py` | `design`, `interface`, `langue` |
-| `barre_reponse.py` | `barre_texte`, `colab_sigma`, `config`, `etapes`, `interface`, `langue`, `memoire_obsidian`, `messages_erreur`, `securite`, `verificateur` |
+| `barre_reponse.py` | `barre_texte`, `colab_sigma`, `config`, `etapes`, `interface`, `langue`, `memoire_obsidian`, `messages_erreur`, `reseau`, `securite`, `verificateur` |
 | `barre_telechargement.py` | `theme` |
 | `barre_texte.py` | `markdown_vue` |
 | `barre_voix.py` | `barre_texte`, `interface`, `langue`, `packs`, `serveur_local`, `voix` |
@@ -206,14 +206,14 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `dialogue_base.py` | `design`, `icones`, `interface`, `langue`, `theme`, `transitions` |
 | `dialogue_colab.py` | `colab_sigma`, `config`, `dialogue_base`, `interface`, `langue`, `theme`, `widgets_ui` |
 | `dialogue_extras.py` | `config`, `dialogue_base`, `interface`, `langue`, `mcp`, `raccourcis`, `securite`, `theme` |
-| `dialogue_statut.py` | `config`, `dialogue_base`, `en_fond`, `interface`, `langue`, `messages_erreur`, `routeur_nim`, `widgets_ui` |
+| `dialogue_statut.py` | `config`, `dialogue_base`, `en_fond`, `interface`, `langue`, `messages_erreur`, `reseau`, `routeur_nim`, `widgets_ui` |
 | `documents.py` | `filtre_sensible` |
 | `en_fond.py` | — |
 | `en_ligne.py` | `filtre_sensible`, `reseau` |
 | `entreprise.py` | `modes` |
 | `etapes.py` | — |
 | `export_md.py` | — |
-| `fenetre_cloud.py` | `apercu`, `apps_controle`, `config`, `filtre_sensible`, `interface`, `langue`, `memoire_obsidian`, `pseudonymisation`, `routeur_gemini`, `routeur_nim` |
+| `fenetre_cloud.py` | `apercu`, `apps_controle`, `config`, `filtre_sensible`, `interface`, `langue`, `memoire_obsidian`, `pseudonymisation`, `reseau`, `routeur_gemini`, `routeur_nim` |
 | `fenetre_dialogue.py` | `barre_telechargement`, `chemins`, `colab_sigma`, `config`, `design`, `dialogue_accueil`, `dialogue_base`, `dialogue_colab`, `dialogue_extras`, `dialogue_statut`, `en_fond`, `en_ligne`, `filtre_pii`, `filtre_sensible`, `icones`, `installer_filtre`, `interface`, `journal`, `langue`, `mcp`, `memoire_obsidian`, `messages_erreur`, `modeles_locaux`, `modes`, `packs`, `raccourcis`, `rapport_support`, `routeur_nim`, `securite`, `serveur_local`, `theme`, `transitions`, `voix`, `widgets_ui` |
 | `fenetre_maj.py` | `chemins`, `config`, `en_fond`, `interface`, `mise_a_jour`, `securite` |
 | `fenetre_menu.py` | `config`, `fenetre_dialogue`, `icones`, `interface`, `langue`, `modes`, `theme`, `transitions`, `widgets_ui` |
@@ -269,7 +269,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `sbom.py` | `config`, `journal` |
 | `securite.py` | — |
 | `serveur_local.py` | `chemins` |
-| `sigma_demande.py` | `config`, `interface`, `serveur_local`, `theme` |
+| `sigma_demande.py` | `config`, `interface`, `reseau`, `serveur_local`, `theme` |
 | `skills.py` | `chemins`, `permissions` |
 | `theme.py` | — |
 | `transitions.py` | — |

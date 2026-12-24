@@ -6,6 +6,7 @@ import langue
 import memoire_obsidian
 import messages_erreur
 import re
+import reseau
 import securite
 import verificateur
 from barre_texte import texte_a_copier
@@ -307,7 +308,13 @@ class Reponses:
                 and not self._image_utilisee
             ):
                 self._reessai_local = True
-                self._note_routage = "NVIDIA indisponible · reprise en local"
+                if not self._donnees_perso and (
+                    reseau.est_erreur_reseau(erreur) or reseau.circuit_ouvert()
+                ):
+                    self._mettre_en_file_attente(raison="API indisponible (timeout ou réseau)")
+                self._note_routage = (
+                    "Mode dégradé · NVIDIA indisponible · reprise en local (serveur_local)"
+                )
                 self._demarrer_execution(
                     self._locaux or self._messages, self.demande[1], False, utiliser_cloud=False
                 )

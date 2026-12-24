@@ -8,6 +8,7 @@ import apps_controle
 import filtre_sensible
 import memoire_obsidian
 import pseudonymisation
+import reseau
 import routeur_gemini
 import langue
 import routeur_nim
@@ -113,6 +114,27 @@ class Cloud:
         self._purger_table(attente.get("table"))
         attente.update(messages=prep.messages, pseudo=True, table=table, taux=prep.taux)
         return ""
+
+    def _mettre_en_file_attente(self, contenu=None, messages=None, raison=""):
+        """Ajoute une demande a la file locale persistante (une fois par tour)."""
+        if getattr(self, "_file_attente_ajoutee", False):
+            return None
+        question = contenu
+        if question is None and self.demande:
+            question = self.demande[1]
+        question = re.sub(r"(?i)^/(web|local)\s+", "", str(question or "")).strip()
+        if not question:
+            return None
+        self._file_attente_ajoutee = True
+        try:
+            return reseau.FILE_ATTENTE.ajouter(
+                question,
+                messages if messages is not None else (self._locaux or self._messages),
+                raison=raison,
+                avec_historique=bool(self.demande and len(self.demande) > 2 and self.demande[2]),
+            )
+        except Exception:
+            return None
 
     def _repli_local(self, attente, note, prive=False):
         """Repli propre vers le modèle local (Gemma 3 1B) : la table est vidée, rien n'est envoyé."""
@@ -287,6 +309,23 @@ class Cloud:
             self._note_routage = "Local · envoi en ligne interdit par l'entreprise"
             self._demarrer_execution(
                 locaux, attente["contenu"], attente["avec_historique"], utiliser_cloud=False
+            )
+            return
+        if reseau.coupe() or reseau.circuit_ouvert():
+            raison = "réseau coupé" if reseau.coupe() else "timeouts API (circuit ouvert)"
+            self._purger_table(attente.get("table"))
+            if vision:
+                self.afficher(
+                    f"Mode dégradé ({raison}) : l'image ne peut pas être envoyée. "
+                    "Réessaie quand l'API revient.",
+                    statut="Mode dégradé",
+                )
+                return
+            self._mettre_en_file_attente(attente.get("contenu"), locaux, raison)
+            self._repli_local(
+                attente,
+                f"Local · mode dégradé ({raison}) · reprise en local (serveur_local)",
+                prive=True,
             )
             return
         if vision:

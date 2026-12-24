@@ -3,6 +3,7 @@
 import en_fond
 import langue
 import messages_erreur
+import reseau
 import routeur_nim
 from PySide6.QtCore import (
     Qt,
@@ -133,6 +134,31 @@ class DialogueStatut(_DialogueCarte):
         self.label_verif.setObjectName("sous")
         api.addWidget(self.label_verif)
         droite.addWidget(carte_api)
+
+        carte_resilience = QFrame()
+        carte_resilience.setObjectName("carte")
+        resilience = QVBoxLayout(carte_resilience)
+        resilience.setContentsMargins(18, 14, 18, 14)
+        resilience.setSpacing(6)
+        ligne_resilience = QHBoxLayout()
+        ligne_resilience.setSpacing(8)
+        titre_resilience = QLabel("Mode dégradé et résilience")
+        titre_resilience.setObjectName("carte_titre")
+        ligne_resilience.addWidget(titre_resilience)
+        ligne_resilience.addStretch(1)
+        self.pastille_resilience = QLabel("—")
+        self.pastille_resilience.setObjectName("pastille_attente")
+        ligne_resilience.addWidget(self.pastille_resilience)
+        resilience.addLayout(ligne_resilience)
+        self.texte_resilience = QLabel("—")
+        self.texte_resilience.setObjectName("sous")
+        self.texte_resilience.setWordWrap(True)
+        resilience.addWidget(self.texte_resilience)
+        self.label_file_attente = QLabel("File d'attente locale : —")
+        self.label_file_attente.setObjectName("sous")
+        self.label_file_attente.setWordWrap(True)
+        resilience.addWidget(self.label_file_attente)
+        droite.addWidget(carte_resilience)
         droite.addStretch(1)
         corps.addLayout(droite, 1)
         racine.addLayout(corps, 1)
@@ -206,10 +232,30 @@ class DialogueStatut(_DialogueCarte):
         super().showEvent(e)
         self._charger()
 
+    def _afficher_resilience(self):
+        etat = reseau.etat_resilience()
+        degrade = bool(etat["mode_degrade"])
+        self._appliquer(self.pastille_resilience, "pastille_ko" if degrade else "pastille_ok")
+        if etat["reseau_coupe"]:
+            texte = "Hors ligne"
+        elif etat["circuit_ouvert"]:
+            texte = "API dégradée"
+        else:
+            texte = "Service normal"
+        self.pastille_resilience.setText(texte)
+        self.texte_resilience.setText(reseau.resume_resilience())
+        self.label_file_attente.setText(
+            f"File d'attente locale : {etat['file_attente']} demande(s) en attente · "
+            "secours serveur_local prêt"
+            if degrade
+            else f"File d'attente locale : {etat['file_attente']} demande(s) en attente"
+        )
+
     def _charger(self):
         etat = self.fen.quota_nim.etat()
         self._etat = etat
         self._afficher_etat(etat)
+        self._afficher_resilience()
         self._appliquer(self.pastille, "pastille_attente")
         self.pastille.setText("Vérification…")
         self._appliquer(self.icone_acces, "acces_attente")
@@ -256,4 +302,5 @@ class DialogueStatut(_DialogueCarte):
         self.icone_acces.setText("✓" if ok else "✕")
         self.texte_acces.setText(message)
         self.label_verif.setText("Dernière vérification : à l'instant")
+        self._afficher_resilience()
         langue.traduire_interface(self)

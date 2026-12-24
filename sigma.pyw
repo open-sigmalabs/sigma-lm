@@ -44,7 +44,6 @@ from pathlib import (
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-# Theme choisi dans Reglages → Systeme (0.0.4) : lu avant d'importer theme.
 try:
     _choix_theme = str(QSettings("Sigma", "barre").value("theme", "sombre") or "sombre").lower()
     if _choix_theme in ("clair", "sombre"):
@@ -132,10 +131,13 @@ from theme import (
 
 from sigma_demande import (  # noqa: E402,F401
     _MOTIF_PASSAGER,
+    arreter_si_timeout_api,
+    demarrer_secours_local,
     erreur_passagere,
     normaliser_messages,
     _demander_local,
     charger_police,
+    verifier_circuit_api,
 )
 
 
@@ -370,7 +372,6 @@ class Sigma(
         self.lecteur = QTimer(self, interval=60, timeout=self.lire)
         self.minuteur_lecture = QTimer(self, interval=200, timeout=self._verifier_lecture)
         self.pulsation = QTimer(self, interval=16, timeout=self.pulser)
-        # consolidation de la memoire quand Sigma est au repos
         self.minuteur_memoire = QTimer(self, singleShot=True, interval=90000)
         self.minuteur_memoire.timeout.connect(self.consolider_memoire)
         self.minuteur_memoire.start()
@@ -382,16 +383,13 @@ class Sigma(
         ecran = QApplication.primaryScreen().availableGeometry()
         self.px_x = ecran.center().x() - (LARGEUR + 2 * MARGE) // 2
         self.bas = ecran.bottom() - 40
-        # on retrouve la position precedente si elle est encore a l'ecran
         self.reglages = QSettings("Sigma", "barre")
         self._migrer_cle()
-        # processus de calcul pret avant la premiere question
         self.calcul = calcul.Calculateur(self)
         self.calcul.demarrer()
         dossier_notes = str(self.reglages.value("dossier_notes", "") or "").strip()
         if dossier_notes:
             memoire_obsidian.regler_dossier(dossier_notes)
-        # precharge l'index memoire pendant que la fenetre s'installe
         threading.Thread(target=memoire_obsidian.precharger, daemon=True).start()
         self.modele = self.reglages.value("modele", MODEL)
         self.modele_nim = self.reglages.value("modele_nim", "auto")
@@ -524,10 +522,10 @@ class Sigma(
         self.busy = True
         self.recu = ""
         self._messages = messages
-        # la table (si elle existe) ne sert qu'a un envoi en ligne ; sinon on la vide
         table = self._table_pseudo if utiliser_cloud else None
         if not utiliser_cloud:
             self._purger_table()
+        demarrer_secours_local(utiliser_cloud, getattr(self, "_reessai_local", False))
         self._cloud_utilise = utiliser_cloud
         if utiliser_cloud:
             self._moteur_reponse = "Nvidia"
@@ -573,7 +571,6 @@ class Sigma(
                 table.purger()
 
     def _travailler(self, messages, file, stop, recherche, utiliser_cloud, table):
-        # ce fil ne touche jamais a Qt : tout passe par la file
         temperature = None if utiliser_cloud else 0.4
         profil = (
             web.profil_niveau(self._niveau(), (recherche or ("", ""))[1])
@@ -616,6 +613,7 @@ class Sigma(
         erreur = None
         try:
             if utiliser_cloud:
+                verifier_circuit_api()
                 cle = self.cle_nim()
                 sans_notes = self._preparer_envoi(messages)
                 choix = None if self.modele_nim in ("", "auto") else self.modele_nim
@@ -655,6 +653,7 @@ class Sigma(
                         break
                     except Exception as exc:
                         texte_exc = str(exc)
+                        arreter_si_timeout_api(exc)
                         refus = bool(
                             re.search(r"HTTP (401|403)|Autorisation NVIDIA|API key", texte_exc)
                         )
@@ -681,6 +680,7 @@ class Sigma(
                                 return
                             continue
                         raise
+                reseau.signaler_succes()
             else:
                 flux = _demander_local if getattr(self, "_sans_colab", False) else demander
                 for morceau in flux(messages, stop, self.modele, temperature):

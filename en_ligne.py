@@ -68,7 +68,9 @@ def decider(
     if forcer_local:
         return "local", "Local · demandé avec /local"
     if reseau.coupe():
-        return "local", "Local · réseau coupé (--sans-reseau)"
+        return "local", "Local · mode dégradé · réseau coupé (--sans-reseau)"
+    if reseau.circuit_ouvert():
+        return "local", "Local · mode dégradé · timeouts API (circuit ouvert)"
     if mode == "jamais":
         return "local", "Local · modèle en ligne désactivé"
     if entreprise_interdit:

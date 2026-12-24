@@ -165,6 +165,7 @@ class Envoi(Pieces):
         self._outil_exact = False
         self._outil = ""
         self._reessai_local = False
+        self._file_attente_ajoutee = False
         self._colab_consentement_propose = False
         self._tour_document = None
         self._skill_utilisee = ""
@@ -408,6 +409,14 @@ class Envoi(Pieces):
         if action == "local":
             if self._donnees_perso:
                 self._prive = True  # reponse locale : l'echange ne rejoint pas les envois
+            if (
+                not forcer_local
+                and not self.en_ligne_interdit()
+                and self.mode_en_ligne != "jamais"
+                and not self._donnees_perso
+                and (reseau.circuit_ouvert() or reseau.coupe())
+            ):
+                self._mettre_en_file_attente(contenu, messages, motif[:120])
             self._note_routage = motif[:90]
             self._demarrer_execution(messages, contenu, avec_historique, utiliser_cloud=False)
             return
@@ -467,6 +476,7 @@ class Envoi(Pieces):
         self._tour_document = (document, question, forcer_local)
         # historique et regeneration : jamais le contenu brut, seulement le nom et la question
         self.demande = (systeme, f"{documents.etiquette(document)} {question}", False)
+        self._file_attente_ajoutee = False
         self.recu, self._detail, self.sources = "", "", []
         self.hors_ligne = False
         self._image_utilisee = False
@@ -582,6 +592,7 @@ class Envoi(Pieces):
         self._image_utilisee = False
         self._outil_exact = True
         self._image_en_cours = True
+        self._file_attente_ajoutee = False
         self._image_creee = ""
         self._erreur_image = None
         self.busy = True
