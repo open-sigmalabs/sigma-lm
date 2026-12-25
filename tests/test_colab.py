@@ -362,8 +362,11 @@ class TestColab(unittest.TestCase):
             codes.append(code)
             if "OCTETS" in code:
                 return {"stdout": "READY\n"}
+            if "SIGMA_CLE" in code:
+                return {"stdout": "SIGMA_CLE:cle-publique\n"}
             return {"stdout": colab_sigma.MODELE_SERVI}
 
+        etapes = []
         with (
             tempfile.TemporaryDirectory() as tmp,
             mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
@@ -376,9 +379,11 @@ class TestColab(unittest.TestCase):
         ):
             colab_sigma.definir_projet("p")
             colab_sigma.definir_cache_drive(True)
-            colab_sigma.demarrer()
+            colab_sigma.demarrer(etape=etapes.append)
             self.assertTrue(colab_sigma.session_prete())
             self.assertIn("create_runtime", outils)
+            self.assertEqual(etapes, [0, 1, 2, 3, 6])
+            self.assertEqual(colab_sigma._lire()["cle_serveur"], "cle-publique")
 
     def test_projet_refuse_est_remplace(self):
         import io
@@ -550,81 +555,60 @@ class TestColab(unittest.TestCase):
                 self.assertTrue(fen._colab_consentement_propose)
             fen.close()
 
-    def test_demander_passe_par_mcp_colab(self):
+    def test_echanges_chiffres_de_bout_en_bout(self):
+        import threading
+
+        from tests.colab_simule import SECRET_QUESTION, SECRET_REPONSE, ColabSimule
         import colab_sigma
 
-        sortie = {"stdout": 'SIGMA_REPONSE:{"content": "Bonjour depuis Colab."}'}
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
-            mock.patch.object(colab_sigma, "connecte", return_value=True),
-            mock.patch.object(colab_sigma, "session_prete", return_value=True),
-            mock.patch.object(colab_sigma, "executer", return_value=sortie) as executer,
-        ):
-            texte = "".join(
+        with ColabSimule() as colab:
+            morceaux = list(
                 colab_sigma.demander(
-                    [
-                        {"role": "system", "content": "Tu es Sigma."},
-                        {"role": "user", "content": "Bonjour"},
-                    ],
-                    None,
-                    0.4,
+                    [{"role": "user", "content": SECRET_QUESTION}], threading.Event(), 0.4
                 )
             )
-            self.assertEqual(texte, "Bonjour depuis Colab.")
-            self.assertEqual(executer.call_count, 1)
-            self.assertIn(
-                f"127.0.0.1:{colab_sigma.PORT_LLAMA}/v1/chat/completions", executer.call_args[0][0]
-            )
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
-            mock.patch.object(colab_sigma, "session_prete", return_value=False),
-        ):
+            self.assertEqual("".join(morceaux), SECRET_REPONSE)
+            self.assertIn(SECRET_QUESTION, colab.recu_par_le_modele)
+            vu_par_google = "\n".join(colab.codes + colab.sorties) + colab.disque()
+            for secret in (SECRET_QUESTION, SECRET_REPONSE, "Bonjour", "depuis"):
+                self.assertNotIn(secret, vu_par_google)
+
+    def test_cle_perimee_redemande_une_cle(self):
+        from tests.colab_simule import ColabSimule
+        import colab_sigma
+
+        with ColabSimule() as colab:
+            list(colab_sigma.demander([{"role": "user", "content": "un"}]))
+            (colab.dossier / "cle_x25519").unlink()
+            with self.assertRaisesRegex(colab_sigma.ColabErreur, "clé de chiffrement"):
+                list(colab_sigma.demander([{"role": "user", "content": "deux"}]))
+            self.assertTrue(list(colab_sigma.demander([{"role": "user", "content": "trois"}])))
+
+    def test_reponse_tronquee_refusee(self):
+        from tests.colab_simule import ColabSimule
+        import colab_sigma
+
+        with ColabSimule() as colab:
+            colab.alterer = lambda flux: {**flux, "blocs": flux["blocs"][:-1]}
+            with self.assertRaisesRegex(colab_sigma.ColabErreur, "refusée"):
+                list(colab_sigma.demander([{"role": "user", "content": "x"}]))
+
+    def test_session_non_demarree_refusee(self):
+        import colab_sigma
+
+        with mock.patch.object(colab_sigma, "session_prete", return_value=False):
             with self.assertRaises(colab_sigma.ColabErreur):
                 list(colab_sigma.demander([{"role": "user", "content": "x"}]))
 
-    def test_demander_colab_flux_par_morceaux(self):
+    def test_sans_cle_rien_n_est_envoye(self):
+        from tests.colab_simule import ColabSimule
         import colab_sigma
 
-        appels = []
-
-        def faux(code, timeout=200):
-            appels.append(code)
-            if len(appels) == 1:
-                return {"stdout": "SIGMA_DEMARRE"}
-            if len(appels) == 2:
-                return {"stdout": 'SIGMA_FLUX:{"texte": "Bonjour", "fini": false, "erreur": ""}'}
-            return {
-                "stdout": 'SIGMA_FLUX:{"texte": "Bonjour depuis Colab.", '
-                '"fini": true, "erreur": ""}'
-            }
-
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
-            mock.patch.object(colab_sigma, "connecte", return_value=True),
-            mock.patch.object(colab_sigma, "session_prete", return_value=True),
-            mock.patch.object(colab_sigma, "executer", side_effect=faux),
-            mock.patch.object(colab_sigma.time, "sleep"),
-        ):
-            morceaux = list(
-                colab_sigma.demander([{"role": "user", "content": "Bonjour"}], None, 0.4)
-            )
-            self.assertEqual("".join(morceaux), "Bonjour depuis Colab.")
-            self.assertEqual(len(morceaux), 2)
-            self.assertEqual(len(appels), 3)
-            self.assertIn("subprocess.Popen", appels[0])
-            self.assertIn("SIGMA_DEMARRE", appels[0])
-            self.assertIn("SIGMA_FLUX", appels[1])
-
-    def test_erreur_modele_lisible(self):
-        import colab_sigma
-
-        with self.assertRaises(colab_sigma.ColabErreur):
-            colab_sigma._extraire_reponse({"stdout": 'SIGMA_ERREUR:{"erreur": "serveur absent"}'})
-        with self.assertRaises(colab_sigma.ColabErreur):
-            colab_sigma._extraire_reponse({"stdout": "rien"})
+        with ColabSimule():
+            with mock.patch.object(colab_sigma, "executer", return_value={"stdout": ""}) as ex:
+                with self.assertRaisesRegex(colab_sigma.ColabErreur, "rien n'a été envoyé"):
+                    list(colab_sigma.demander([{"role": "user", "content": "x"}]))
+                self.assertEqual(ex.call_count, 1)
 
 
 class TestGardeCI(unittest.TestCase):

@@ -156,6 +156,19 @@ class TestPipelineRelease(unittest.TestCase):
         ):
             self.assertIn(attendu, source)
 
+    def test_installer_verifie_archive_source(self):
+        script = (ROOT / "installer.ps1").read_text(encoding="utf-8")
+        for attendu in (
+            "$Commit =",
+            "$ArchiveSha256 =",
+            "$DefaultSourceSha256",
+            "archive/$ref.zip",
+            "Checksum mismatch for source archive",
+            "Get-FileHash -LiteralPath $zipPath",
+        ):
+            self.assertIn(attendu, script)
+        self.assertNotIn("refs/heads/$Branch.zip", script)
+
     def test_workflows_ci_et_release(self):
         ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")

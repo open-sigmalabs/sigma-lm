@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemins import DOSSIER_RESSOURCES
+import langue
 from design import RAYON_L, RAYON_M
 from theme import (
     SOMBRE,
@@ -216,38 +217,85 @@ def trois_points(p, origine, phase):
     p.restore()
 
 
-def trame_image(p, r, phase):
-    """Carré « image en cours » : trame de points colorés balayée par une lumière oblique."""
+PHRASES_IMAGE = (
+    (0, "Je lis ta description…"),
+    (3, "Je pose les formes et les couleurs…"),
+    (9, "J'ajoute les détails…"),
+    (20, "Encore un instant…"),
+)
+
+
+def phrase_image(ecoule):
+    """Phrase d'attente selon le temps ecoule (le service ne donne pas d'avancement)."""
+    return [phrase for seuil, phrase in PHRASES_IMAGE if ecoule >= seuil][-1]
+
+
+def trame_image(p, r, phase, ecoule=0.0):
+    """Carre « image en cours » : une mosaique qui s'affine sous des halos en mouvement."""
     p.save()
     forme = QPainterPath()
     forme.addRoundedRect(r, 20, 20)
     p.setClipPath(forme, Qt.IntersectClip)
-    p.fillRect(r, QColor("#1a1a1c"))
-    # bande de lumiere en diagonale, qui glisse d'un coin a l'autre
-    centre = 0.46 + 0.24 * math.sin(phase * 0.45)
-    bande = QLinearGradient(r.bottomLeft(), r.topRight())
-    for ecart, alpha in ((-0.34, 0), (-0.12, 70), (0.0, 125), (0.14, 55), (0.34, 0)):
-        bande.setColorAt(min(1.0, max(0.0, centre + ecart)), QColor(165, 160, 180, alpha))
-    p.fillRect(r, QBrush(bande))
-    paquets = {}
-    pas = 7
-    for j in range(int(r.height() // pas) + 1):
-        for i in range(int(r.width() // pas) + 1):
-            x, y = i * pas + (pas / 2 if j % 2 else 0), j * pas
-            u = (x / r.width() + 1 - y / r.height()) / 2
-            u += 0.025 * math.sin((x + y) * 0.022 + phase)
-            force = math.exp(-(((u - centre) / (0.23 if u < centre else 0.17)) ** 2))
-            niveau = int(force * 7 + 0.5)
-            if niveau:
-                paquets.setdefault(((i + 2 * j) % 4, niveau), []).append(
-                    QPointF(r.left() + x, r.top() + y)
-                )
-    teintes = ("#ff6fae", "#4fdc8a", "#5b8cff", "#f4d35e")
-    for (teinte, niveau), points in paquets.items():
-        couleur = QColor(teintes[teinte])
-        couleur.setAlpha(35 + niveau * 27)
-        p.setPen(QPen(couleur, 1.4 + niveau * 0.33, Qt.SolidLine, Qt.RoundCap))
-        p.drawPoints(points)
+    p.fillRect(r, QColor("#141418"))
+    netteté = 1 - math.exp(-ecoule / 9)  # tend vers 1 sans jamais annoncer la fin
+    halos = [
+        (
+            0.5 + 0.34 * math.sin(phase * 0.11 * (1 + i * 0.3) + i * 2.1),
+            0.5 + 0.34 * math.cos(phase * 0.09 * (1 + i * 0.4) + i * 1.3),
+            QColor(teinte),
+        )
+        for i, teinte in enumerate(("#3a6fd8", "#8b7cf6", "#ff6fae", "#4fdc8a", "#f4d35e"))
+    ]
+    # mosaique : grosses cases au debut, puis de plus en plus fines
+    cases = 7 + int(netteté * 17)
+    cote = r.width() / cases
+    p.setPen(Qt.NoPen)
+    for j in range(cases):
+        for i in range(cases):
+            u, v = (i + 0.5) / cases, (j + 0.5) / cases
+            rouge = vert = bleu = poids = 0.0
+            for x, y, teinte in halos:
+                w = math.exp(-((u - x) ** 2 + (v - y) ** 2) / 0.045)
+                rouge += w * teinte.red()
+                vert += w * teinte.green()
+                bleu += w * teinte.blue()
+                poids += w
+            grain = math.sin(i * 12.9 + j * 78.2 + phase * 0.8)
+            force = min(1.0, poids) * (0.72 + 0.28 * grain * (1 - 0.7 * netteté))
+            couleur = QColor(*(int(k / max(poids, 1e-6)) for k in (rouge, vert, bleu)))
+            couleur.setAlphaF(max(0.04, min(0.9, 0.85 * force)))
+            p.setBrush(couleur)
+            marge = cote * 0.08 * (1 - netteté)
+            case = QRectF(r.left() + i * cote, r.top() + j * cote, cote, cote)
+            p.drawRoundedRect(case.adjusted(marge, marge, -marge, -marge), marge * 3, marge * 3)
+    # reflet qui traverse le carre
+    centre = (phase * 0.09) % 1.6 - 0.3
+    reflet = QLinearGradient(r.topLeft(), r.bottomRight())
+    for ecart, alpha in ((-0.16, 0), (0.0, 62), (0.16, 0)):
+        reflet.setColorAt(min(1.0, max(0.0, centre + ecart)), QColor(255, 255, 255, alpha))
+    p.fillRect(r, QBrush(reflet))
+    # etincelles qui montent
+    for k in range(18):
+        t = (phase * (0.035 + (k % 5) * 0.006) + k * 0.137) % 1
+        x = r.left() + r.width() * ((k * 0.618) % 1) + 8 * math.sin(phase * 0.5 + k)
+        y = r.bottom() - r.height() * t
+        eclat = QColor(255, 255, 255, int(190 * math.sin(math.pi * t)))
+        p.setBrush(eclat)
+        taille = 1.2 + (k % 3) * 0.6
+        p.drawEllipse(QPointF(x, y), taille, taille)
+    # phrase d'etat et temps ecoule sur un voile lisible
+    voile = QLinearGradient(QPointF(0, r.bottom() - 74), QPointF(0, r.bottom()))
+    voile.setColorAt(0.0, QColor(0, 0, 0, 0))
+    voile.setColorAt(1.0, QColor(0, 0, 0, 200))
+    p.fillRect(QRectF(r.left(), r.bottom() - 74, r.width(), 74), QBrush(voile))
+    police = QFont(POLICE)
+    police.setPixelSize(13)
+    police.setWeight(QFont.DemiBold)
+    p.setFont(police)
+    bas = QRectF(r.left() + 18, r.bottom() - 36, r.width() - 36, 22)
+    p.setPen(QColor("#ffffff"))
+    p.drawText(bas, Qt.AlignLeft | Qt.AlignVCenter, langue.t(phrase_image(ecoule)))
+    p.drawText(bas, Qt.AlignRight | Qt.AlignVCenter, f"{int(ecoule)} s")
     p.restore()
 
 

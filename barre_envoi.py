@@ -22,6 +22,7 @@ import reseau
 import routage
 import skills
 import threading
+import time
 from PySide6.QtWidgets import (
     QApplication,
 )
@@ -599,6 +600,7 @@ class Envoi(Pieces):
         self._image_utilisee = False
         self._outil_exact = True
         self._image_en_cours = True
+        self._image_debut = time.monotonic()
         self._file_attente_ajoutee = False
         self._image_creee = ""
         self._erreur_image = None

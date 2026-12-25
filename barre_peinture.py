@@ -2,6 +2,7 @@
 
 import langue
 import math
+import time
 from PySide6.QtCore import (
     QPointF,
     QRectF,
@@ -192,7 +193,8 @@ class Peinture:
                     )
         if self.ouvert and self.busy and self._image_en_cours:
             cote = min(self.h_reponse - 84, LARGEUR - 40)
-            trame_image(p, QRectF(MARGE + (LARGEUR - cote) / 2, MARGE + 20, cote, cote), self.phase)
+            cadre_image = QRectF(MARGE + (LARGEUR - cote) / 2, MARGE + 20, cote, cote)
+            trame_image(p, cadre_image, self.phase, time.monotonic() - self._image_debut)
         elif self.ouvert and self.busy and not self.recu:
             trois_points(p, QPointF(MARGE + 34, MARGE + 36), self.phase)
         p.setOpacity(1.0)

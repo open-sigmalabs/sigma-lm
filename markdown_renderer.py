@@ -6,7 +6,15 @@ import math
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QUrl, Signal
+from PySide6.QtCore import (
+    QEasingCurve,
+    QPointF,
+    QPropertyAnimation,
+    QRectF,
+    Qt,
+    QUrl,
+    Signal,
+)
 from PySide6.QtGui import (
     QColor,
     QDesktopServices,
@@ -21,6 +29,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
+    QGraphicsOpacityEffect,
     QLabel,
     QScrollArea,
     QVBoxLayout,
@@ -463,9 +472,23 @@ class BlocImage(QWidget):
             self.image.setText(langue.t("Image introuvable."))
             self.texte.setText("")
         else:
+            self._apparaitre()
             self.texte.setText(langue.t("Image enregistrée : ") + self.chemin)
             self.texte.setToolTip(self.chemin)
             self.image.setToolTip(self.chemin)
+
+    def _apparaitre(self):
+        """Fondu a l'arrivee de l'image ; l'effet est retire a la fin."""
+        effet = QGraphicsOpacityEffect(self.image)
+        effet.setOpacity(0.0)
+        self.image.setGraphicsEffect(effet)
+        fondu = QPropertyAnimation(effet, b"opacity", effet)
+        fondu.setDuration(700)
+        fondu.setStartValue(0.0)
+        fondu.setEndValue(1.0)
+        fondu.setEasingCurve(QEasingCurve.OutCubic)
+        fondu.finished.connect(lambda: self.image.setGraphicsEffect(None))
+        fondu.start()
 
     def ouvrir(self):
         if self.chemin and Path(self.chemin).exists():

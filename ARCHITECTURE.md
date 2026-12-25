@@ -58,7 +58,7 @@ Trois règles structurent le code :
 | `routeur_nim.py` | envoi vers NVIDIA NIM (clé chiffrée, quota, catégories) |
 | `routeur_gemini.py` | envoi vers Gemini, quota Google, repli local |
 | `serveur_local.py` | démarrage de `llama-server.exe` et modèle servi |
-| `colab_sigma.py`, `colab_oauth.py`, `colab_mcp.py`, `colab_moteur.py` | session Colab T4 gratuite : façade, auth OAuth et Google Cloud, transport MCP, moteur d'exécution ; secret hors du code |
+| `colab_sigma.py`, `colab_oauth.py`, `colab_mcp.py`, `colab_moteur.py`, `colab_chiffre.py` | session Colab T4 gratuite : façade, auth OAuth et Google Cloud, transport MCP, moteur d'exécution, chiffrement des échanges ; secret hors du code |
 | `ia.py`, `modeles_locaux.py`, `packs.py`, `voix.py` | modèle local simple, catalogue de modèles, packs optionnels, voix cloud |
 | `web.py`, `image_web.py` | recherche web et création d'image |
 | `mcp.py` | client MCP : serveurs locaux (stdio) et distants (HTTPS), accord obligatoire |
@@ -194,7 +194,8 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `cles_maj.py` | `journal` |
 | `coding.py` | — |
 | `colab_mcp.py` | `colab_oauth` |
-| `colab_moteur.py` | `colab_mcp`, `colab_oauth`, `journal` |
+| `colab_chiffre.py` | — |
+| `colab_moteur.py` | `colab_chiffre`, `colab_mcp`, `colab_oauth`, `journal` |
 | `colab_oauth.py` | `chemins`, `journal`, `securite` |
 | `colab_sigma.py` | `colab_mcp`, `colab_moteur`, `colab_oauth` |
 | `config.py` | `langue` |
@@ -206,7 +207,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `dialogue_base.py` | `design`, `icones`, `interface`, `langue`, `theme`, `transitions` |
 | `dialogue_colab.py` | `colab_sigma`, `config`, `dialogue_base`, `interface`, `journal`, `langue`, `theme`, `widgets_ui` |
 | `dialogue_extras.py` | `config`, `dialogue_base`, `interface`, `langue`, `mcp`, `raccourcis`, `securite`, `theme` |
-| `dialogue_statut.py` | `config`, `dialogue_base`, `en_fond`, `interface`, `langue`, `messages_erreur`, `reseau`, `routeur_nim`, `widgets_ui` |
+| `dialogue_statut.py` | `config`, `dialogue_base`, `en_fond`, `interface`, `journal`, `langue`, `messages_erreur`, `reseau`, `routeur_nim`, `widgets_ui` |
 | `documents.py` | `filtre_sensible` |
 | `en_fond.py` | `journal` |
 | `en_ligne.py` | `filtre_sensible`, `reseau` |
@@ -226,7 +227,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `icones.py` | — |
 | `image_web.py` | `chemins`, `reseau` |
 | `installer_filtre.py` | `chemins`, `journal` |
-| `interface.py` | `chemins`, `design`, `theme`, `transitions` |
+| `interface.py` | `chemins`, `design`, `langue`, `theme`, `transitions` |
 | `journal.py` | — |
 | `langue.py` | `chemins`, `journal` |
 | `markdown_blocs.py` | `markdown_parser`, `markdown_styles`, `theme` |
@@ -260,7 +261,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `raccourcis.py` | — |
 | `racines.py` | — |
 | `rapport_support.py` | `config`, `diagnostic`, `journal` |
-| `reseau.py` | `journal` |
+| `reseau.py` | `journal`, `securite` |
 | `routage.py` | `apps_controle`, `cartes`, `devises`, `en_ligne`, `filtre_pii`, `filtre_sensible`, `journal`, `modeles_locaux`, `outils`, `problemes_texte`, `reseau`, `routeur_gemini`, `routeur_nim`, `securite` |
 | `routeur_gemini.py` | `chemins`, `journal`, `securite` |
 | `routeur_nim.py` | `chemins`, `config`, `journal`, `routeur_gemini` |
@@ -277,7 +278,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `verifier_version.py` | `journal` |
 | `voix.py` | `journal`, `reseau` |
 | `web.py` | `audit_reseau`, `filtre_sensible`, `reseau` |
-| `widgets_ui.py` | `theme` |
+| `widgets_ui.py` | `langue`, `theme` |
 | `sigma.pyw` | `audit_reseau`, `barre_disposition`, `barre_envoi`, `barre_peinture`, `barre_reponse`, `barre_voix`, `calcul`, `chemins`, `colab_sigma`, `config`, `demarrage`, `diagnostic`, `en_fond`, `en_ligne`, `fenetre_cloud`, `fenetre_maj`, `fenetre_modes`, `fenetre_reglages`, `filtre_pii`, `filtre_sensible`, `interface`, `journal`, `langue`, `markdown_vue`, `memoire_obsidian`, `migration`, `packs`, `palette`, `pseudonymisation`, `reseau`, `routeur_nim`, `serveur_local`, `sigma_demande`, `theme`, `transitions`, `voix`, `web` |
 
 ## Règles de dépendance

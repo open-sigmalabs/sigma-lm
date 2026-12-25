@@ -777,6 +777,19 @@
     "Dictée et lecture à voix haute, gratuites par défaut.": "Dictée et lecture à voix haute, gratuites par défaut.",
     "La saisie vocale a besoin de Windows.": "La saisie vocale a besoin de Windows.",
     "Démarrer la session Colab": "Démarrer la session Colab",
-    "La session Colab n'est pas démarrée. Démarre-la, puis clique sur Réessayer.": "La session Colab n'est pas démarrée. Démarre-la, puis clique sur Réessayer."
+    "La session Colab n'est pas démarrée. Démarre-la, puis clique sur Réessayer.": "La session Colab n'est pas démarrée. Démarre-la, puis clique sur Réessayer.",
+    "Compte et abonnement": "Compte et abonnement",
+    "Machine GPU T4": "Machine GPU T4",
+    "Noyau Python": "Noyau Python",
+    "Installation de llama.cpp": "Installation de llama.cpp",
+    "Téléchargement du modèle": "Téléchargement du modèle",
+    "Chargement sur le GPU": "Chargement sur le GPU",
+    "Test et chiffrement": "Test et chiffrement",
+    "Étape {n} sur {total}": "Étape {n} sur {total}",
+    "Messages et réponses chiffrés entre ce PC et la machine Colab. Google héberge cette machine : le modèle y lit le texte en mémoire, Google pourrait donc techniquement y accéder. Pour que rien ne sorte du PC, utilise le mode hors-ligne.": "Messages et réponses chiffrés entre ce PC et la machine Colab. Google héberge cette machine : le modèle y lit le texte en mémoire, Google pourrait donc techniquement y accéder. Pour que rien ne sorte du PC, utilise le mode hors-ligne.",
+    "Je lis ta description…": "Je lis ta description…",
+    "Je pose les formes et les couleurs…": "Je pose les formes et les couleurs…",
+    "J'ajoute les détails…": "J'ajoute les détails…",
+    "Encore un instant…": "Encore un instant…"
   }
 }

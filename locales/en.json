@@ -777,6 +777,19 @@
     "Dictée et lecture à voix haute, gratuites par défaut.": "Dictation and reading aloud, free by default.",
     "La saisie vocale a besoin de Windows.": "Voice typing needs Windows.",
     "Démarrer la session Colab": "Start the Colab session",
-    "La session Colab n'est pas démarrée. Démarre-la, puis clique sur Réessayer.": "The Colab session is not started. Start it, then click Retry."
+    "La session Colab n'est pas démarrée. Démarre-la, puis clique sur Réessayer.": "The Colab session is not started. Start it, then click Retry.",
+    "Compte et abonnement": "Account and subscription",
+    "Machine GPU T4": "T4 GPU machine",
+    "Noyau Python": "Python kernel",
+    "Installation de llama.cpp": "Installing llama.cpp",
+    "Téléchargement du modèle": "Downloading the model",
+    "Chargement sur le GPU": "Loading on the GPU",
+    "Test et chiffrement": "Test and encryption",
+    "Étape {n} sur {total}": "Step {n} of {total}",
+    "Messages et réponses chiffrés entre ce PC et la machine Colab. Google héberge cette machine : le modèle y lit le texte en mémoire, Google pourrait donc techniquement y accéder. Pour que rien ne sorte du PC, utilise le mode hors-ligne.": "Messages and replies are encrypted between this PC and the Colab machine. Google hosts that machine: the model reads the text there in memory, so Google could technically access it. To keep everything on this PC, use offline mode.",
+    "Je lis ta description…": "Reading your description…",
+    "Je pose les formes et les couleurs…": "Laying out shapes and colors…",
+    "J'ajoute les détails…": "Adding details…",
+    "Encore un instant…": "One more moment…"
   }
 }

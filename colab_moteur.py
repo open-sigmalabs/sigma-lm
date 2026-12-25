@@ -8,6 +8,7 @@ import json
 import time
 import uuid
 
+import colab_chiffre
 import colab_mcp
 import colab_oauth as oauth
 
@@ -223,12 +224,12 @@ def _serveur_repond() -> bool:
     return oauth.MODELE_SERVI in str(test.get("stdout", ""))
 
 
-def demarrer(progression=None, session_attendue=None) -> None:
+def demarrer(progression=None, session_attendue=None, etape=None) -> None:
     """Cree le runtime T4 si besoin, installe le modele et demarre llama-server."""
     if not oauth._verrou_demarrage.acquire(blocking=False):
         raise oauth.ColabErreur("Un démarrage Colab est déjà en cours.")
     try:
-        _demarrer(progression, session_attendue)
+        _demarrer(progression, session_attendue, etape)
     finally:
         oauth._verrou_demarrage.release()
 
@@ -263,7 +264,31 @@ def _verifier_projet(dire, verifier_annulation) -> None:
             oauth.activer_api_colab(oauth.projet_id(), dire)
 
 
-def _demarrer(progression, session_attendue) -> None:
+def _cle_serveur(renouveler: bool = False) -> str:
+    """Cle publique de la session Colab. Sans elle, rien n'est envoye."""
+    cle = "" if renouveler else str(oauth._lire().get("cle_serveur", "") or "")
+    if cle:
+        return cle
+    sortie = executer(colab_chiffre.code_cle_serveur(), timeout=90)
+    for ligne in str(sortie.get("stdout", "") or "").splitlines():
+        if ligne.startswith("SIGMA_CLE:"):
+            cle = ligne[len("SIGMA_CLE:") :].strip()
+            oauth._modifier(cle_serveur=cle)
+            return cle
+    raise oauth.ColabErreur(
+        "Impossible de chiffrer la liaison avec Colab : rien n'a été envoyé. Relance la session."
+    )
+
+
+def _demarrer(progression, session_attendue, etape=None) -> None:
+    def marquer(numero):
+        """Etape en cours, de 0 a 6 (voir ETAPES_DEMARRAGE)."""
+        if etape is not None:
+            try:
+                etape(numero)
+            except Exception as exc:
+                journal_systeme.exception("colab_moteur_progression", exc)
+
     def dire(texte):
         if progression is not None:
             try:
@@ -281,9 +306,11 @@ def _demarrer(progression, session_attendue) -> None:
         raise oauth.ColabErreur("Aucun projet Google Cloud : ouvre les réglages avancés.")
     cle = oauth.modele_choisi()
     modele = oauth.MODELES[cle]
+    marquer(0)
     dire("Vérification de l'abonnement Colab…")
     _verifier_projet(dire, verifier_annulation)
     verifier_annulation()
+    marquer(1)
     dire("Vérification du runtime T4…")
     if colab_mcp.etat_runtime() is None:
         dire("Recherche d'un T4 gratuit…")
@@ -311,10 +338,13 @@ def _demarrer(progression, session_attendue) -> None:
         if not isinstance(cree, dict):
             raise oauth.ColabErreur("Création du runtime Colab impossible.")
     verifier_annulation()
+    marquer(2)
     dire("Ouverture du noyau Python Colab…")
     nom = _ouvrir_session()
     oauth._modifier(session=nom, pret=False)
     if oauth._lire().get("modele_lance") == cle and _serveur_repond():
+        marquer(6)
+        _cle_serveur(renouveler=True)
         oauth._modifier(pret=True, modele=cle, quand=time.time())
         dire("Session Colab prête : Gemma 4 26B A4B répond.")
         return
@@ -346,6 +376,7 @@ def _demarrer(progression, session_attendue) -> None:
         "stderr=subprocess.STDOUT, start_new_session=True)\n"
         "print('STARTED')\n"
     )
+    marquer(3)
     executer(code, timeout=90)
     dire("Installation de llama.cpp sur la machine Colab…")
     debut = time.monotonic()
@@ -376,18 +407,20 @@ def _demarrer(progression, session_attendue) -> None:
             raise oauth.ColabErreur(
                 f"Échec du démarrage Colab : {etat.splitlines()[0]}\n{detail}".strip()
             )
-        dire(
-            texte_telechargement(etat, modele["go"])
-            or "Installation de llama.cpp sur la machine Colab…"
-        )
+        avancement = texte_telechargement(etat, modele["go"])
+        if avancement:
+            marquer(4 if avancement.startswith("Téléchargement") else 5)
+        dire(avancement or "Installation de llama.cpp sur la machine Colab…")
         time.sleep(12)
     else:
         raise oauth.ColabErreur("La session Colab n'est pas prête après 40 minutes. Réessaie.")
+    marquer(6)
     dire("Test du modèle…")
     if not _serveur_repond():
         raise oauth.ColabErreur(
             "Le serveur llama.cpp Colab répond, mais le modèle attendu est absent."
         )
+    _cle_serveur(renouveler=True)
     oauth._modifier(pret=True, session=nom, modele=cle, modele_lance=cle, quand=time.time())
     dire("Session Colab prête : Gemma 4 26B A4B répond.")
 
@@ -402,11 +435,11 @@ def arreter() -> None:
     except oauth.ColabErreur as exc:
         journal_systeme.exception("colab_moteur_runtime", exc)
     finally:
-        oauth._modifier(session=None, pret=False, modele_lance=None)
+        oauth._modifier(session=None, pret=False, modele_lance=None, cle_serveur=None)
 
 
 def _vider_session() -> None:
-    oauth._modifier(session=None, pret=False)
+    oauth._modifier(session=None, pret=False, cle_serveur=None)
 
 
 def _normaliser_messages(messages) -> list[dict]:
@@ -444,65 +477,17 @@ def _ajuster_contexte(messages: list[dict], contexte: int) -> list[dict]:
     return systeme + autres
 
 
-def _extraire_reponse(sortie: dict) -> str:
-    """Lit la ligne SIGMA_REPONSE ou SIGMA_ERREUR ecrite par le code Colab."""
-    texte = str(sortie.get("stdout", "") or "")
-    for ligne in texte.splitlines():
-        if ligne.startswith("SIGMA_REPONSE:"):
-            try:
-                contenu = json.loads(ligne[len("SIGMA_REPONSE:") :]).get("content", "")
-                return str(contenu or "").strip()
-            except ValueError:
-                return ""
-        if ligne.startswith("SIGMA_ERREUR:"):
-            try:
-                erreur = json.loads(ligne[len("SIGMA_ERREUR:") :]).get("erreur", "")
-            except ValueError:
-                erreur = ""
-            raise oauth.ColabErreur(
-                f"Le modèle Colab n'a pas répondu : {erreur or 'erreur inconnue'}"
-            )
-    raise oauth.ColabErreur("Réponse du modèle Colab illisible.")
-
-
-def _code_lancer_flux(ident: str, charge: dict) -> str:
-    """Code Colab : lance la generation en flux dans un processus separe."""
-    paquet = base64.b64encode(json.dumps(charge, ensure_ascii=False).encode()).decode()
-    travail = (
-        "import base64, json, pathlib, urllib.request\n"
-        f"p = json.loads(base64.b64decode({paquet!r}))\n"
-        "D = pathlib.Path('/content/sigma')\n"
-        f"T = D / 'reponse_{ident}.txt'\n"
-        f"E = D / 'etat_{ident}.json'\n"
-        "erreur = ''\n"
-        "try:\n"
-        "    req = urllib.request.Request(\n"
-        f"        'http://127.0.0.1:{oauth.PORT_LLAMA}/v1/chat/completions',\n"
-        "        data=json.dumps(p).encode(), headers={'Content-Type': 'application/json'})\n"
-        "    with urllib.request.urlopen(req, timeout=280) as r:\n"
-        "        with open(T, 'a', encoding='utf-8') as f:\n"
-        "            for brut in r:\n"
-        "                ligne = brut.decode('utf-8', 'replace').strip()\n"
-        "                if not ligne.startswith('data:'):\n"
-        "                    continue\n"
-        "                data = ligne[5:].strip()\n"
-        "                if data == '[DONE]':\n"
-        "                    break\n"
-        "                d = json.loads(data)\n"
-        "                for c in d.get('choices', []):\n"
-        "                    delta = c.get('delta', {}).get('content') or ''\n"
-        "                    if delta:\n"
-        "                        f.write(delta); f.flush()\n"
-        "except Exception as e:\n"
-        "    erreur = str(e)\n"
-        "E.write_text(json.dumps({'fini': True, 'erreur': erreur}, ensure_ascii=False), "
-        "encoding='utf-8')\n"
-    )
+def _code_lancer_flux(ident: str, paquet: dict) -> str:
+    """Code Colab : efface les anciens echanges et lance la generation a part."""
+    travail = colab_chiffre.code_travail(ident, paquet, oauth.PORT_LLAMA)
     return (
         "import pathlib, subprocess, sys\n"
         "D = pathlib.Path('/content/sigma'); D.mkdir(parents=True, exist_ok=True)\n"
+        "for motif in ('reponse_*.txt', 'etat_*.json', 'worker_*.py'):\n"
+        "    for ancien in D.glob(motif):\n"
+        "        ancien.unlink()\n"
         f"T = D / 'reponse_{ident}.txt'; E = D / 'etat_{ident}.json'\n"
-        "T.write_text('', encoding='utf-8')\n"
+        "T.write_text('', encoding='ascii')\n"
         'E.write_text(\'{"fini": false, "erreur": ""}\', encoding=\'utf-8\')\n'
         f"W = D / 'worker_{ident}.py'\n"
         f"W.write_text({travail!r}, encoding='utf-8')\n"
@@ -512,20 +497,20 @@ def _code_lancer_flux(ident: str, charge: dict) -> str:
     )
 
 
-def _code_lecture_flux(ident: str) -> str:
-    """Code Colab : lit le texte deja produit et l'etat de la generation."""
+def _code_lecture_flux(ident: str, depuis: int = 0) -> str:
+    """Code Colab : lit les blocs chiffres pas encore recus et l'etat."""
     return (
         "import json, pathlib\n"
         "D = pathlib.Path('/content/sigma')\n"
         f"T = D / 'reponse_{ident}.txt'; E = D / 'etat_{ident}.json'\n"
-        "contenu = T.read_text(encoding='utf-8') if T.exists() else ''\n"
+        # l'etat d'abord : s'il dit "fini", tous les blocs sont deja ecrits
         "try:\n"
         "    etat = json.loads(E.read_text(encoding='utf-8'))\n"
         "except Exception:\n"
         "    etat = {'fini': False, 'erreur': ''}\n"
-        "print('SIGMA_FLUX:' + json.dumps({'texte': contenu, "
-        "'fini': bool(etat.get('fini')), 'erreur': etat.get('erreur', '')}, "
-        "ensure_ascii=False))\n"
+        "brut = T.read_text(encoding='ascii') if T.exists() else ''\n"
+        f"etat['blocs'] = brut.split('\\n')[:-1][{int(depuis)}:]\n"
+        "print('SIGMA_FLUX:' + json.dumps(etat))\n"
     )
 
 
@@ -584,76 +569,55 @@ def demander(messages, stop=None, temperature: float = 0.4):
         "stream": True,
     }
     ident = uuid.uuid4().hex[:12]
-    premier = _executer_colab(_code_lancer_flux(ident, charge), timeout=90)
+    cle, paquet = colab_chiffre.chiffrer_demande(_cle_serveur(), ident, charge)
+    premier = _executer_colab(_code_lancer_flux(ident, paquet), timeout=90)
     if stop is not None and stop.is_set():
         return
-    texte_premier = str(premier.get("stdout", "") or "")
-    if "SIGMA_REPONSE:" in texte_premier or "SIGMA_ERREUR:" in texte_premier:
-        # Ancien format (ou reponse simulee) : une seule sortie complete.
-        try:
-            contenu = _extraire_reponse(premier)
-        except oauth.ColabErreur as exc:
-            if "connection refused" in str(exc).lower():
-                _vider_session()
-                raise oauth.ColabErreur(
-                    "Le modèle s'est arrêté sur Colab. Relance la session."
-                ) from None
-            raise
-        if not contenu:
-            raise oauth.ColabErreur(
-                "Le modèle Colab a renvoyé une réponse vide. Reformule ta demande."
-            )
-        for morceau in _decouper(contenu):
-            if stop is not None and stop.is_set():
-                return
-            yield morceau
-        return
-    if "SIGMA_DEMARRE" not in texte_premier:
+    if "SIGMA_DEMARRE" not in str(premier.get("stdout", "") or ""):
         raise oauth.ColabErreur("Le modèle Colab n'a pas démarré.")
 
     debut = time.monotonic()
-    envoye = 0
+    recus = 0
     while True:
         if stop is not None and stop.is_set():
             return
         if time.monotonic() - debut > 320:
             raise oauth.ColabErreur("Le modèle Colab met trop de temps à répondre.")
-        sortie = _executer_colab(_code_lecture_flux(ident), timeout=60)
-        flux = _extraire_flux(sortie)
-        texte = str(flux.get("texte") or "")
-        if len(texte) > envoye:
-            morceau = texte[envoye:]
-            envoye = len(texte)
+        flux = _extraire_flux(_executer_colab(_code_lecture_flux(ident, recus), timeout=60))
+        morceau = ""
+        for bloc in flux.get("blocs") or []:
+            morceau += _dechiffrer(cle, bloc, f"reponse:{ident}:{recus}")
+            recus += 1
+        if morceau:
             yield morceau
         erreur = str(flux.get("erreur") or "")
         if erreur:
+            if "SIGMA_CLE_PERIMEE" in erreur:
+                oauth._modifier(cle_serveur=None)
+                raise oauth.ColabErreur(
+                    "La clé de chiffrement de la session a changé. Repose ta question."
+                )
             if "connection refused" in erreur.lower():
                 _vider_session()
                 raise oauth.ColabErreur("Le modèle s'est arrêté sur Colab. Relance la session.")
             raise oauth.ColabErreur(f"Le modèle Colab n'a pas répondu : {erreur}")
         if flux.get("fini"):
+            # bloc de fin : prouve qu'aucun morceau n'a ete retire
+            _dechiffrer(cle, str(flux.get("fin") or ""), f"fin:{ident}:{recus}")
             break
         time.sleep(0.35)
-    if envoye == 0:
+    if recus == 0:
         raise oauth.ColabErreur("Le modèle Colab a renvoyé une réponse vide. Reformule ta demande.")
 
 
-def _decouper(texte: str, taille: int = 180) -> list[str]:
-    """Petits morceaux pour que l'interface s'affiche vite, comme un flux."""
-    if not texte:
-        return []
-    morceaux = []
-    courant = ""
-    for mot in texte.split(" "):
-        ajout = mot if not courant else " " + mot
-        if courant and len(courant) + len(ajout) > taille:
-            morceaux.append(courant)
-            courant = mot
-        else:
-            courant += ajout
-    if courant:
-        morceaux.append(courant)
-    return morceaux
+def _dechiffrer(cle: bytes, bloc: str, etiquette: str) -> str:
+    try:
+        return colab_chiffre.dechiffrer(cle, bloc, etiquette)
+    except Exception as exc:
+        journal_systeme.exception("colab_moteur_dechiffrement", exc)
+        raise oauth.ColabErreur(
+            "La réponse de Colab est incomplète ou a été modifiée : elle est refusée."
+        ) from None
 
 
 def statut_texte() -> str:

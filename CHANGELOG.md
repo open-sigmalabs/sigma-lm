@@ -7,6 +7,14 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 
 ## Unreleased
 
+- Colab : questions et réponses chiffrées entre le PC et la machine Colab (X25519 + AES-256-GCM). Le code envoyé, les sorties et les fichiers de la machine ne contiennent plus de texte en clair. Google héberge la machine et le modèle y lit le texte en mémoire : ce n'est pas une protection contre l'hébergeur.
+
+- Colab : le démarrage affiche ses 7 étapes, l'étape en cours et le temps écoulé.
+
+- Création d'image : nouvelle animation d'attente et apparition en fondu.
+
+- File d'attente locale : plus aucune écriture en clair, sur aucune plateforme. Sans DPAPI, elle reste en mémoire et l'erreur est affichée dans la fenêtre de statut. Une migration n'est réussie qu'après relecture du fichier chiffré ; si elle échoue, l'ancien fichier en clair est supprimé. Les entrées expirées ou sans date sont retirées du disque.
+
 - Refreshed screenshots: `screenshots/*-v005-3.png` show the current interface (bar, answer, Settings with titled cards, shortcuts help). `README.md` and `tests/test_colab.py` point to the new files.
 
 - Colab : quand la session n'est pas démarrée et que le compte et le projet sont déjà configurés, un bouton « Démarrer la session Colab » apparaît sous le message.

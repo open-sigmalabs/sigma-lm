@@ -1,6 +1,7 @@
 """Etat du quota et de l'acces en ligne."""
 
 import en_fond
+import journal
 import langue
 import messages_erreur
 import reseau
@@ -120,9 +121,12 @@ class DialogueStatut(_DialogueCarte):
         pied = QHBoxLayout()
         self.btn_actualiser = self._bouton("Actualiser", "secondaire")
         self.btn_actualiser.clicked.connect(self._charger)
+        self.btn_vider_file = self._bouton("Vider la file", "secondaire")
+        self.btn_vider_file.clicked.connect(self._vider_file)
         self.btn_fermer = self._bouton("Fermer", "primaire")
         self.btn_fermer.clicked.connect(self.accept)
         pied.addWidget(self.btn_actualiser)
+        pied.addWidget(self.btn_vider_file)
         pied.addStretch(1)
         pied.addWidget(self.btn_fermer)
         racine.addLayout(pied)
@@ -214,6 +218,19 @@ class DialogueStatut(_DialogueCarte):
             if degrade
             else f"File d'attente locale : {etat['file_attente']} demande(s) en attente"
         )
+        if etat["erreur_file"]:
+            self.label_file_attente.setText(
+                f"{self.label_file_attente.text()}\n⚠ {etat['erreur_file']}"
+            )
+        if hasattr(self, "btn_vider_file"):
+            self.btn_vider_file.setEnabled(bool(etat["file_attente"]))
+
+    def _vider_file(self):
+        try:
+            reseau.FILE_ATTENTE.vider()
+        except Exception as exc:
+            journal.exception("statut_vider_file", exc)
+        self._afficher_resilience()
 
     def _charger(self):
         etat = self.fen.quota_nim.etat()

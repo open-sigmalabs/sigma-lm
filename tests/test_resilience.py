@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+
 import en_ligne as en_ligne_58
 import reseau
 import routeur_nim
@@ -62,9 +64,86 @@ class TestFileAttenteLocale(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.chemin = Path(self.tmp.name) / "file_attente.json"
+        if sys.platform != "win32":  # DPAPI simule ; Windows utilise le vrai
+            self._simuler_dpapi()
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def _patcher(self, nom, fonction):
+        patch = mock.patch.object(reseau, nom, fonction)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def _simuler_dpapi(self):
+        self._patcher("_chiffrer_file", lambda t: "dpapi:" + t.encode("utf-8").hex())
+        self._patcher("_dechiffrer_file", lambda v: bytes.fromhex(v[6:]).decode("utf-8"))
+
+    def _ecrire_ancien_format(self, jours=0, contenu="alice@example.com"):
+        date = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=jours)
+        entree = {"id": "a", "date": date.isoformat(), "contenu": contenu}
+        self.chemin.write_text(json.dumps({"entrees": [entree]}), encoding="utf-8")
+
+    def _fichiers(self):
+        return sorted(p.name for p in Path(self.tmp.name).iterdir())
+
+    def test_sans_dpapi_rien_n_est_ecrit(self):
+        self._patcher("_chiffrer_file", lambda t: None)
+        file = reseau.FileAttenteLocale(self.chemin)
+        file.ajouter("alice@example.com")
+        self.assertEqual(file.taille(), 1, "la demande reste en memoire")
+        self.assertEqual(self._fichiers(), [])
+        self.assertIn("non enregistrée", file.erreur)
+
+    def test_migration_echouee_signalee_et_clair_supprime(self):
+        self._ecrire_ancien_format()
+        self._patcher("_chiffrer_file", lambda t: None)
+        file = reseau.FileAttenteLocale(self.chemin)
+        self.assertEqual(file.taille(), 1)
+        self.assertIn("non enregistrée", file.erreur)
+        self.assertEqual(self._fichiers(), [])
+
+    def test_migration_non_verifiee_n_est_pas_reussie(self):
+        self._simuler_dpapi()
+        self._ecrire_ancien_format()
+        self._patcher("_dechiffrer_file", lambda v: None)
+        file = reseau.FileAttenteLocale(self.chemin)
+        self.assertIn("non enregistrée", file.erreur)
+        self.assertEqual(self._fichiers(), [])
+
+    def test_vider_sans_dpapi_supprime_le_fichier(self):
+        file = reseau.FileAttenteLocale(self.chemin)
+        premiere = file.ajouter("question 1")
+        file.ajouter("question 2")
+        self._patcher("_chiffrer_file", lambda t: None)
+        self.assertTrue(file.retirer(premiere["id"]))
+        self.assertEqual(self._fichiers(), [], "l'entree retiree ne doit pas revenir")
+        file.vider()
+        self.assertEqual(file.erreur, "")
+
+    def test_ancien_fichier_entierement_expire_supprime(self):
+        self._ecrire_ancien_format(jours=30)
+        self.assertEqual(reseau.FileAttenteLocale(self.chemin).taille(), 0)
+        self.assertEqual(self._fichiers(), [])
+
+    def test_entree_expiree_retiree_du_disque(self):
+        file = reseau.FileAttenteLocale(self.chemin)
+        file.ajouter("question")
+        file._entrees[0]["date"] = "2000-01-01T00:00:00+00:00"
+        file._sauver()
+        self.assertEqual(reseau.FileAttenteLocale(self.chemin).taille(), 0)
+        self.assertEqual(self._fichiers(), [])
+
+    def test_fichier_chiffre_illisible_mis_de_cote(self):
+        reseau.FileAttenteLocale(self.chemin).ajouter("ancienne")
+        ancien = self.chemin.read_bytes()
+        with mock.patch.object(reseau, "_dechiffrer_file", lambda v: None):
+            file = reseau.FileAttenteLocale(self.chemin)
+        self.assertIn("illisible", file.erreur)
+        file.ajouter("nouvelle")
+        self.assertEqual(self.chemin.with_name("file_attente.json.illisible").read_bytes(), ancien)
+        file.vider()
+        self.assertEqual(self._fichiers(), [])
 
     def test_persistance_entre_deux_instances_et_borne(self):
         file = reseau.FileAttenteLocale(self.chemin, maximum=2)
@@ -98,6 +177,57 @@ class TestFileAttenteLocale(unittest.TestCase):
         self.assertEqual(reseau.FileAttenteLocale(self.chemin).taille(), 0)
         self.chemin.write_text('{"entrees": [{"id": "a"}]}', encoding="utf-8")
         self.assertEqual(reseau.FileAttenteLocale(self.chemin).lister(), [])
+
+    def test_file_chiffree_aucune_donnee_en_clair(self):
+        if sys.platform != "win32":
+            self.skipTest("DPAPI reserve a Windows")
+        file = reseau.FileAttenteLocale(self.chemin)
+        email = "alice.martin@example.com"
+        numero = "06 12 34 56 78"
+        file.ajouter(
+            f"Contacte-moi : {email}",
+            [{"role": "user", "content": f"Mon e-mail est {email} et mon numero {numero}"}],
+            raison="timeout",
+        )
+        brut = self.chemin.read_text(encoding="utf-8")
+        for secret in (email, numero, "Contacte-moi", "Mon e-mail"):
+            self.assertNotIn(secret, brut)
+        self.assertIn('"chiffrement": "dpapi"', brut)
+        rechargee = reseau.FileAttenteLocale(self.chemin)
+        self.assertEqual(rechargee.taille(), 1)
+        entree = rechargee.lister()[0]
+        self.assertEqual(entree["contenu"], f"Contacte-moi : {email}")
+        self.assertIn(email, entree["messages"][0]["content"])
+        self.assertEqual(rechargee.purger_perimees(), 0)
+
+    def test_retention_et_migration_du_clair(self):
+        if sys.platform != "win32":
+            self.skipTest("DPAPI reserve a Windows")
+        import datetime
+        import json
+
+        vieille = (
+            datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=30)
+        ).isoformat(timespec="seconds")
+        recente = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        self.chemin.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "entrees": [
+                        {"id": "a", "date": vieille, "contenu": "ancien@example.com"},
+                        {"id": "b", "date": recente, "contenu": "recent@example.com"},
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        file = reseau.FileAttenteLocale(self.chemin)
+        self.assertEqual([e["contenu"] for e in file.lister()], ["recent@example.com"])
+        brut = self.chemin.read_text(encoding="utf-8")
+        self.assertNotIn("recent@example.com", brut)
+        self.assertNotIn("ancien@example.com", brut)
+        self.assertIn('"chiffrement": "dpapi"', brut)
 
 
 class TestEnLigneDegrade(unittest.TestCase):

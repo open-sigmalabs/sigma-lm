@@ -283,21 +283,40 @@ def _est_dans(cible: str, racine: str) -> bool:
     return c.startswith(r.rstrip("\\/") + os.sep)
 
 
+def _racine_motif(motif: str) -> str:
+    """Dossier (ou prefixe) d'un motif avant le premier joker."""
+    positions = [motif.find(car) for car in "*?[" if motif.find(car) >= 0]
+    if not positions:
+        return motif
+    prefixe = motif[: min(positions)]
+    separateur = max(prefixe.rfind("\\"), prefixe.rfind("/"))
+    if separateur < 0:
+        return ""
+    return prefixe[: separateur + 1]
+
+
 def _chemin_autorise(cible: str, entrees: tuple[str, ...], base: str) -> bool:
     absolu = _resoudre_cible(cible, base)
     if not absolu or not entrees:
         return False
     reel = _resoudre_reel(absolu)
+    reel_normalise = os.path.normcase(reel).replace("\\", "/")
     for entree in entrees:
         if any(car in entree for car in "*?["):
+            racine_motif = _racine_motif(entree)
+            if not racine_motif:
+                racine_motif = base or os.getcwd()
+            racine_reelle = _resoudre_reel(_resoudre_cible(racine_motif, base))
+            # Le chemin reel doit rester dans le dossier du motif : un lien
+            # symbolique ou une jonction ne peut pas sortir de ce dossier.
+            if not _est_dans(reel, racine_reelle):
+                continue
             motif = os.path.normcase(entree).replace("\\", "/")
-            if fnmatch.fnmatch(
-                os.path.normcase(absolu).replace("\\", "/"), motif
-            ) or fnmatch.fnmatch(os.path.normcase(reel).replace("\\", "/"), motif):
+            if fnmatch.fnmatch(reel_normalise, motif):
                 return True
             continue
-        racine = _resoudre_reel(entree)
-        if _est_dans(reel, racine) or _est_dans(absolu, entree):
+        racine = _resoudre_reel(_resoudre_cible(entree, base))
+        if _est_dans(reel, racine):
             return True
     return False
 

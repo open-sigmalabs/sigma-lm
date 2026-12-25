@@ -6,7 +6,6 @@ import colab_sigma
 import html
 import langue
 import queue
-import re
 import threading
 import webbrowser
 from PySide6.QtCore import (
@@ -24,7 +23,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPlainTextEdit,
-    QProgressBar,
     QScrollArea,
     QVBoxLayout,
     QWidget,
@@ -43,6 +41,7 @@ from theme import (
     c,
 )
 from widgets_ui import (
+    EtapesDemarrage,
     Interrupteur,
 )
 
@@ -88,6 +87,7 @@ class DialogueColab(_DialogueCarte):
         page.setContentsMargins(0, 0, 8, 0)
         page.setSpacing(16)
         defilement.setWidget(contenu)
+        self.defilement = defilement
         racine.addWidget(defilement, 1)
 
         page.addWidget(
@@ -161,10 +161,9 @@ class DialogueColab(_DialogueCarte):
         self.label_statut.setWordWrap(True)
         self.label_statut.setTextInteractionFlags(Qt.TextSelectableByMouse)
         carte.addWidget(self.label_statut)
-        self.barre = QProgressBar()
-        self.barre.setTextVisible(False)
-        self.barre.hide()
-        carte.addWidget(self.barre)
+        self.etapes = EtapesDemarrage()
+        self.etapes.hide()
+        carte.addWidget(self.etapes)
         ligne = QHBoxLayout()
         self.btn_demarrer = self._bouton("Démarrer la session", "primaire")
         self.btn_demarrer.clicked.connect(self._demarrer)
@@ -177,6 +176,13 @@ class DialogueColab(_DialogueCarte):
         ligne.addWidget(self.btn_arreter)
         ligne.addStretch(1)
         carte.addLayout(ligne)
+        carte.addWidget(
+            self._aide(
+                "Messages et réponses chiffrés entre ce PC et la machine Colab. Google héberge "
+                "cette machine : le modèle y lit le texte en mémoire, Google pourrait donc "
+                "techniquement y accéder. Pour que rien ne sorte du PC, utilise le mode hors-ligne."
+            )
+        )
 
         # Reglages avances et journal, replies par defaut
         liens = QHBoxLayout()
@@ -360,7 +366,7 @@ class DialogueColab(_DialogueCarte):
         self.btn_oublier.setEnabled(libre)
         self.btn_demarrer.setVisible(not pret and not self._occupe)
         self.btn_demarrer.setEnabled(libre and connecte)
-        self.btn_annuler.setVisible(self._occupe and self.barre.isVisibleTo(self))
+        self.btn_annuler.setVisible(self._occupe and self.etapes.en_cours)
         self.btn_annuler.setEnabled(not self._annule)
         self.btn_arreter.setVisible(pret)
         self.btn_arreter.setEnabled(libre)
@@ -393,12 +399,8 @@ class DialogueColab(_DialogueCarte):
         self._etat(
             self.label_statut, "erreur" if erreur else "", texte.splitlines()[0] if texte else ""
         )
-        avancement = re.search(r"\((\d+) %\)", texte)
-        if avancement:
-            self.barre.setRange(0, 100)
-            self.barre.setValue(int(avancement.group(1)))
-        else:
-            self.barre.setRange(0, 0)
+        if self.etapes.en_cours:
+            self.etapes.informer(texte)
 
     def _lire_file(self):
         if not self._occupe:
@@ -425,6 +427,8 @@ class DialogueColab(_DialogueCarte):
                 break
             if genre == "log":
                 self._journal(valeur)
+            elif genre == "etape":
+                self.etapes.aller(valeur)
             elif genre == "auto":
                 self._occupe = False
                 self._auto_pending = False
@@ -433,7 +437,8 @@ class DialogueColab(_DialogueCarte):
                 ok, message = valeur
                 self._occupe = False
                 self._erreur = not ok
-                self.barre.hide()
+                self.etapes.terminer(ok)
+                self.label_statut.show()
                 self.champ_projet.setText(colab_sigma.projet_id())
                 self._journal(message, not ok)
                 if not ok and "\n" in message:
@@ -536,10 +541,11 @@ class DialogueColab(_DialogueCarte):
         self._occupe = True
         self._annule = False
         self._erreur = False
-        self.barre.setRange(0, 0)
-        self.barre.show()
+        self.label_statut.hide()  # le detail s'affiche sous l'etape en cours
+        self.etapes.demarrer()
         self._journal("Préparation…")
         self._rafraichir()
+        QTimer.singleShot(60, lambda: self.defilement.ensureWidgetVisible(self.etapes, 0, 40))
 
         def progres(texte):
             self._file.put(("log", texte))
@@ -548,7 +554,11 @@ class DialogueColab(_DialogueCarte):
             try:
                 if not colab_sigma.projet_id():
                     colab_sigma.configurer_automatiquement(progression=progres)
-                colab_sigma.demarrer(progression=progres, session_attendue=lambda: not self._annule)
+                colab_sigma.demarrer(
+                    progression=progres,
+                    session_attendue=lambda: not self._annule,
+                    etape=lambda numero: self._file.put(("etape", numero)),
+                )
                 self._file.put(
                     ("fini", (True, "Tout est prêt : Sigma répond avec Gemma 4 26B sur Colab."))
                 )

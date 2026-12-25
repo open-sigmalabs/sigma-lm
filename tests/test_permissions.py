@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -62,6 +65,47 @@ class TestManifeste(unittest.TestCase):
         self.assertTrue(man.permettre_reseau("api.test.fr"))
         self.assertFalse(man.permettre_reseau("exemple.fr.evil.test"))
         self.assertFalse(permissions.hote_dans_liste("evil.test", ["*.exemple.fr"]))
+
+    def _creer_lien_dossier(self, cible: Path, lien: Path):
+        with contextlib.suppress(OSError, NotImplementedError):
+            os.symlink(str(cible), str(lien), target_is_directory=True)
+            return
+        resultat = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(lien), str(cible)],
+            capture_output=True,
+            text=True,
+        )
+        if resultat.returncode != 0:
+            self.skipTest("creation de lien impossible dans cet environnement")
+
+    def test_lien_symbolique_et_jonction_refuses(self):
+        notes = self.base / "notes"
+        prive = self.base / "prive"
+        notes.mkdir()
+        prive.mkdir()
+        (prive / "secret.txt").write_text("secret", encoding="utf-8")
+        (notes / "ok.txt").write_text("ok", encoding="utf-8")
+        lien = notes / "lien"
+        self._creer_lien_dossier(prive, lien)
+        man = permissions.depuis_dict(
+            {"lecture": ["notes"], "confirmation": True}, base=str(self.base)
+        )
+        self.assertTrue(man.permettre_lecture(str(notes / "ok.txt")))
+        self.assertFalse(man.permettre_lecture(str(lien / "secret.txt")))
+        man2 = permissions.depuis_dict(
+            {"lecture": ["notes/*"], "confirmation": True}, base=str(self.base)
+        )
+        self.assertTrue(man2.permettre_lecture(str(notes / "ok.txt")))
+        self.assertFalse(man2.permettre_lecture(str(lien / "secret.txt")))
+        man3 = permissions.depuis_dict(
+            {"lecture": ["notes/*.txt"], "confirmation": True}, base=str(self.base)
+        )
+        self.assertTrue(man3.permettre_lecture(str(notes / "ok.txt")))
+        self.assertFalse(man3.permettre_lecture(str(lien / "secret.txt")))
+        ok, _raison = permissions.controler(
+            man2, "lecture", str(lien / "secret.txt"), confirme=True
+        )
+        self.assertFalse(ok)
 
     def test_manifeste_invalide_refuse(self):
         for objet in (

@@ -16,7 +16,15 @@
     Overrides the installation folder.
 
 .PARAMETER Branch
-    Branch downloaded in remote mode. Default: main.
+    Branch downloaded in remote mode when -Commit is empty. Default: main.
+
+.PARAMETER Commit
+    Commit (or tag) pinned for remote mode. Default: the verified release commit.
+    The archive SHA-256 must match before any file is extracted.
+
+.PARAMETER ArchiveSha256
+    Expected SHA-256 of the downloaded source archive. Required when -Commit or
+    -Branch changes the default source.
 
 .PARAMETER Model
     Optional local model to download during installation: a number from 1 to 5, a short
@@ -48,6 +56,8 @@ param(
     [string]$InstallDir,
     [ValidatePattern('^[\w.\-/]+$')]
     [string]$Branch = 'main',
+    [string]$Commit = '1974e89dfd5b756c11180ee22cadec90c22b2293',
+    [string]$ArchiveSha256 = '',
     [string]$Model = '',
     [switch]$SkipModel,
     [switch]$NoLaunch,
@@ -63,6 +73,8 @@ $AppName       = 'Sigma'
 $RepoOwner     = 'open-sigmalabs'
 $RepoName      = 'sigma-lm'
 $RequiredFiles = 'requirements.txt', 'sigma.pyw', 'logo.ico'
+$DefaultSourceCommit = '1974e89dfd5b756c11180ee22cadec90c22b2293'
+$DefaultSourceSha256 = '18fe4825e5568a157d223eee147e4019067c636095c5797d1e80ebea60914107'
 $CoreModules   = 'PySide6', 'sympy', 'cryptography', 'numpy', 'psutil', 'pygments', 'ddgs', 'tokenizers', 'onnxruntime'
 $LlamaRelease  = 'b13523'
 $LlamaAsset    = "llama-$LlamaRelease-bin-win-cpu-x64.zip"
@@ -157,20 +169,33 @@ function Test-LocalSource {
 function Save-Repository {
     param([Parameter(Mandatory)][string]$Destination)
 
-    $zipUrl     = "https://github.com/$RepoOwner/$RepoName/archive/refs/heads/$Branch.zip"
+    $ref = if ($Commit) { $Commit } else { $Branch }
+    $zipUrl     = "https://github.com/$RepoOwner/$RepoName/archive/$ref.zip"
     $workDir    = Join-Path ([IO.Path]::GetTempPath()) ('sigma-' + [guid]::NewGuid().ToString('N'))
     $zipPath    = Join-Path $workDir 'sigma.zip'
     $extractDir = Join-Path $workDir 'extract'
+    $expected   = $ArchiveSha256
+    if (-not $expected -and $Commit -eq $DefaultSourceCommit) {
+        $expected = $DefaultSourceSha256
+    }
+    if (-not $expected) {
+        throw 'ArchiveSha256 is required for a custom source. Refusing to install an unverified archive.'
+    }
 
     New-Item -ItemType Directory -Force -Path $extractDir | Out-Null
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Write-Step "Downloading $RepoOwner/$RepoName (branch: $Branch)..."
+        Write-Step "Downloading $RepoOwner/$RepoName (source: $ref)..."
         try {
             Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing -TimeoutSec 300
         } catch {
             throw "Download failed. Check your Internet connection or proxy. ($($_.Exception.Message))"
         }
+        $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($hash -ne $expected.ToLowerInvariant()) {
+            throw "Checksum mismatch for source archive. Expected $expected, got $hash."
+        }
+        Write-Done 'Source archive checksum verified'
         Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir -Force
         $root = Get-ChildItem -LiteralPath $extractDir -Directory | Select-Object -First 1
         if (-not $root) {
