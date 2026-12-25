@@ -50,7 +50,7 @@ class BlocCarte(QWidget):
         self.b_couche.setStyleSheet(
             c("""
             QPushButton { background: #ffffff; border: 1px solid #dde3ee;
-                          border-radius: 13px; padding: 3px 12px;
+                          border-radius: 13px; padding: 4px 12px;
                           color: #3c4043; font-size: 12px;
                           font-weight: 600; }
             QPushButton:hover { background: #f7f9fd; }

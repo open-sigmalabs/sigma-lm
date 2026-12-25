@@ -108,6 +108,31 @@ class Reponses:
         if self.question:
             self.champ.setText(self.question)
 
+    def colab_demarrable(self) -> bool:
+        """Vrai si la session peut etre lancee d'un clic : compte et projet deja en place."""
+        if reseau.coupe() or self._hors_ligne_force():
+            return False
+        return colab_sigma.connecte() and bool(colab_sigma.projet_id())
+
+    def colab_a_proposer(self) -> bool:
+        statuts = ("Colab non démarré", "Colab arrêté", "Confirmation requise")
+        return (
+            self._colab_a_demarrer
+            and not self.busy
+            and self.statut in [langue.t(s) for s in statuts]
+        )
+
+    def demarrer_colab(self):
+        """Ouvre la fenetre Colab (progression, annulation) et lance le demarrage."""
+        dialogue = getattr(self, "_dialogue_colab", None)
+        if dialogue is not None and dialogue._occupe:
+            dialogue.show()
+            dialogue.raise_()
+            dialogue.activateWindow()
+            return
+        self.ouvrir_colab()
+        self._dialogue_colab._lancer_auto()
+
     def regenerer(self):
         if self.busy or not self.demande:
             return
@@ -179,7 +204,7 @@ class Reponses:
         texte = langue.t_message(texte)
         self.reponse.regler_largeur(LARGEUR - 54)
         self.reponse.rendre(texte, couleur, self.sources if self.recu else ())
-        h = self.reponse.hauteur() + 90
+        h = self.reponse.hauteur() + 90 + self._ligne_colab()
         self.ouvert = True
         self.h_reponse = max(H_MIN, min(H_MAX, h))
         self.placer()
@@ -286,10 +311,12 @@ class Reponses:
                 QTimer.singleShot(0, self._proposer_consentement_colab)
             else:
                 self._colab_consentement_propose = False
-                msg += (
-                    "\n\nRelance la session Colab (menu « Modèle Colab (gratuit)… »), "
-                    "puis renvoie ta demande."
-                )
+                if not self.colab_demarrable():
+                    msg += (
+                        "\n\nRelance la session Colab (menu « Modèle Colab (gratuit)… »), "
+                        "puis renvoie ta demande."
+                    )
+            self._colab_a_demarrer = self.colab_demarrable()
             if rep:
                 msg = rep + "\n\n" + msg
             self.afficher(msg, ROUGE, statut="Colab arrêté")

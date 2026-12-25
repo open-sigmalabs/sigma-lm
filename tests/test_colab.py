@@ -647,13 +647,7 @@ class TestGardeCI(unittest.TestCase):
         self.assertIn("Sigma-Setup-0.0.5.exe", (_ICI / "README.md").read_text(encoding="utf-8"))
         self.assertIn("## [0.0.5]", (_ICI / "CHANGELOG.md").read_text(encoding="utf-8"))
         self.assertIn("0.0.5", (_ICI / "ROADMAP.md").read_text(encoding="utf-8"))
-        self.assertIn("Local voice", (_ICI / "SECURITY.md").read_text(encoding="utf-8"))
-
-    def test_dependance_voix_optionnelle(self):
-        texte = (_ICI / "requirements-voix.txt").read_text(encoding="utf-8").lower()
-        self.assertIn("faster-whisper", texte)
-        self.assertTrue((_ICI / "installer_voix.py").exists())
-        self.assertTrue((_ICI / "voix.py").exists())
+        self.assertIn("Cloud voice", (_ICI / "SECURITY.md").read_text(encoding="utf-8"))
 
     def test_installateur_leger_github(self):
         source = (_ICI / "installateur.cs").read_text(encoding="utf-8")
@@ -680,10 +674,10 @@ class TestGardeCI(unittest.TestCase):
 
     def test_captures_v005_presentes(self):
         for nom in (
-            "bar-v005-2.png",
-            "answer-v005-2.png",
-            "settings-v005-2.png",
-            "shortcuts-v005-2.png",
+            "bar-v005-3.png",
+            "answer-v005-3.png",
+            "settings-v005-3.png",
+            "shortcuts-v005-3.png",
         ):
             chemin = _ICI / "screenshots" / nom
             self.assertTrue(chemin.exists(), nom)

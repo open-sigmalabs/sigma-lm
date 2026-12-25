@@ -18,6 +18,7 @@ from config import (
 )
 from interface import (
     BLEU,
+    TEXTE,
     ECART,
     GRIS,
     H_BARRE,
@@ -53,9 +54,15 @@ class Disposition:
     def _adapter_hauteur_reponse(self):
         if not self.ouvert:
             return
-        h = self.reponse.hauteur() + 90
+        h = self.reponse.hauteur() + 92 + self._ligne_colab()
         self.h_reponse = max(H_MIN, min(H_MAX, h))
         self.placer()
+
+    def _ligne_colab(self) -> int:
+        """Place du bouton Colab quand il a sa propre ligne (relais vers NVIDIA)."""
+        attente = self.demande_en_attente
+        relais = bool(attente) and attente.get("type") == "relais"
+        return 44 if relais and self.colab_a_proposer() else 0
 
     def _texte_pastille_document(self):
         if self.document is None:
@@ -94,6 +101,7 @@ class Disposition:
             self.b_confirmer,
             self.b_annuler,
             self.b_voir,
+            self.b_colab,
             self.p_document,
             self.p_skill,
         ):
@@ -124,6 +132,7 @@ class Disposition:
             "b_confirmer",
             "b_annuler",
             "b_voir",
+            "b_colab",
             "p_document",
             "p_skill",
             "b_pause",
@@ -186,14 +195,14 @@ class Disposition:
             )
         police_choix = QFont(POLICE)
         police_choix.setPixelSize(13)
-        extra = max(0, QFontMetrics(police_choix).horizontalAdvance(texte_choix) + 50 - 102)
+        extra = max(0, QFontMetrics(police_choix).horizontalAdvance(texte_choix) + 50 - 100)
         ligne = self.champ.fontMetrics().lineSpacing()
         haut_champ = self.h_barre - H_BARRE + ligne + 6
         self.champ.setGeometry(
             MARGE + 72, yb + (self.h_barre - haut_champ) // 2, LARGEUR - 330 - extra, haut_champ
         )
         self.b_choix.setText(texte_choix)
-        self.b_choix.setGeometry(MARGE + LARGEUR - 254 - extra, bas - 54, 102 + extra, 36)
+        self.b_choix.setGeometry(MARGE + LARGEUR - 256 - extra, bas - 54, 100 + extra, 36)
         self.b_micro.setGeometry(MARGE + LARGEUR - 148, bas - 56, 40, 40)
         self.b_micro.setVisible(bool(self.dictee_active))
         x = MARGE + 14
@@ -216,8 +225,18 @@ class Disposition:
 
         en_confirm = self.ouvert and self.demande_en_attente is not None
         self.reponse.setVisible(self.ouvert)
-        self.b_copier.setVisible(self.ouvert and not en_confirm)
-        self.b_nouveau.setVisible(self.ouvert and not en_confirm)
+        avec_colab = self.ouvert and self.colab_a_proposer()
+        if avec_colab and en_confirm:  # seul le relais apres panne Colab garde le bouton
+            avec_colab = self.demande_en_attente.get("type") == "relais"
+        self.b_colab.setVisible(avec_colab)
+        # Accent seulement quand c'est l'unique action mise en avant (regle 60-30-10).
+        self.b_colab.couleurs = (
+            (GRIS, c("#e2e6ec"), TEXTE, TEXTE)
+            if en_confirm
+            else (BLEU, c("#2f5fc0"), c("#ffffff"), c("#ffffff"))
+        )
+        self.b_copier.setVisible(self.ouvert and not en_confirm and not avec_colab)
+        self.b_nouveau.setVisible(self.ouvert and not en_confirm and not avec_colab)
         self.b_refaire.setVisible(
             self.ouvert and not en_confirm and not self.busy and self.demande is not None
         )
@@ -237,7 +256,10 @@ class Disposition:
             and (not self.busy or self.lecture_active)
         )
         if self.ouvert:
-            self.reponse.setGeometry(MARGE + 28, MARGE + 22, LARGEUR - 46, self.h_reponse - 86)
+            ligne_colab = self._ligne_colab()
+            self.reponse.setGeometry(
+                MARGE + 24, MARGE + 24, LARGEUR - 40, self.h_reponse - 88 - ligne_colab
+            )
             yf = MARGE + self.h_reponse - 52
             if en_confirm:
                 if self.demande_en_attente.get("type") == "app_fermeture":
@@ -266,30 +288,41 @@ class Disposition:
                         else "Voir l'envoi"
                     )
                     self.b_voir.setGeometry(MARGE + 352, yf, 170, 36)
+                    if avec_colab:  # sa propre ligne, au-dessus du choix NVIDIA
+                        self._ranger_boutons((self.b_colab,), yf - 44, MARGE + LARGEUR - 16)
             else:
                 self.b_etapes.setText("Réduire" if self._detail_ouvert else "Étapes")
-                langue.traduire_interface(self)  # mesurer le libelle affiche
-                police_action = QFont(POLICE)
-                police_action.setPixelSize(13)
-                police_action.setWeight(QFont.DemiBold)
-                mesures = QFontMetrics(police_action)
-                x = MARGE + 14
-                boutons = [
-                    (b, mesures.horizontalAdvance(b.text()) + 44)
-                    for b in (self.b_copier, self.b_nouveau, self.b_refaire, self.b_etapes)
-                ]
-                dispo = MARGE + LARGEUR - 52 - x
-                total = sum(large for _, large in boutons) + 4 * (len(boutons) - 1)
-                echelle = min(1.0, dispo / total) if total > dispo and total > 0 else 1.0
-                for bouton, large in boutons:
-                    large = int(large * echelle)
-                    bouton.setGeometry(x, yf, large, 36)
-                    if not bouton.isHidden():
-                        x += large + 4
+                self._ranger_boutons(
+                    (self.b_colab, self.b_copier, self.b_nouveau, self.b_refaire, self.b_etapes),
+                    yf,
+                    MARGE + LARGEUR - 52,
+                )
                 self.b_lire.setGeometry(MARGE + LARGEUR - 50, yf, 36, 36)
         langue.traduire_interface(self)
         self._transitions()
         self.update()
+
+    def _ranger_boutons(self, liste, y, droite):
+        """Pose les boutons cote a cote, a la largeur de leur libelle, sans depasser."""
+        langue.traduire_interface(self)  # mesurer le libelle affiche
+        police = QFont(POLICE)
+        police.setPixelSize(13)
+        police.setWeight(QFont.DemiBold)
+        mesures = QFontMetrics(police)
+        x = MARGE + 16
+        boutons = [(b, mesures.horizontalAdvance(b.text()) + 52) for b in liste]
+        visibles = [(b, large) for b, large in boutons if not b.isHidden()]
+        total = sum(large for _, large in visibles) + 4 * max(0, len(visibles) - 1)
+        echelle = min(1.0, (droite - x) / total) if total > 0 else 1.0
+        for bouton, large in visibles:
+            large = int(large * echelle)
+            bouton.setGeometry(x, y, large, 36)
+            x += large + 4
+        for bouton, large in boutons:  # bouton masque : reste dans la zone libre
+            if bouton.isHidden():
+                large = max(0, min(int(large * echelle), droite - x))
+                bouton.setGeometry(x, y, large, 36)
+                x += large + 4
 
     def etat_bouton(self):
         if self.busy:

@@ -59,7 +59,7 @@ Trois règles structurent le code :
 | `routeur_gemini.py` | envoi vers Gemini, quota Google, repli local |
 | `serveur_local.py` | démarrage de `llama-server.exe` et modèle servi |
 | `colab_sigma.py`, `colab_oauth.py`, `colab_mcp.py`, `colab_moteur.py` | session Colab T4 gratuite : façade, auth OAuth et Google Cloud, transport MCP, moteur d'exécution ; secret hors du code |
-| `ia.py`, `modeles_locaux.py`, `packs.py`, `voix.py`, `installer_voix.py` | modèle local simple, catalogue de modèles, packs optionnels, voix |
+| `ia.py`, `modeles_locaux.py`, `packs.py`, `voix.py` | modèle local simple, catalogue de modèles, packs optionnels, voix cloud |
 | `web.py`, `image_web.py` | recherche web et création d'image |
 | `mcp.py` | client MCP : serveurs locaux (stdio) et distants (HTTPS), accord obligatoire |
 | `agent.py`, `coding.py` | mode Agent (outils locaux) et mode Coding (fichiers d'un dossier) |
@@ -183,7 +183,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `barre_reponse.py` | `barre_texte`, `colab_sigma`, `config`, `etapes`, `interface`, `journal`, `langue`, `memoire_obsidian`, `messages_erreur`, `reseau`, `securite`, `verificateur` |
 | `barre_telechargement.py` | `theme` |
 | `barre_texte.py` | `markdown_vue` |
-| `barre_voix.py` | `barre_texte`, `interface`, `langue`, `packs`, `serveur_local`, `voix` |
+| `barre_voix.py` | `barre_texte`, `chemins`, `filtre_sensible`, `interface`, `langue`, `packs`, `reseau`, `routeur_gemini`, `securite`, `serveur_local`, `voix` |
 | `bloc_carte.py` | `carte_statique`, `en_fond`, `journal`, `theme` |
 | `calcul.py` | `journal`, `maths_numworks` |
 | `capture.py` | — |
@@ -226,7 +226,6 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `icones.py` | — |
 | `image_web.py` | `chemins`, `reseau` |
 | `installer_filtre.py` | `chemins`, `journal` |
-| `installer_voix.py` | `chemins` |
 | `interface.py` | `chemins`, `design`, `theme`, `transitions` |
 | `journal.py` | — |
 | `langue.py` | `chemins`, `journal` |
@@ -252,7 +251,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `modeles_locaux.py` | `chemins`, `journal` |
 | `modes.py` | `chemins` |
 | `outils.py` | — |
-| `packs.py` | `chemins`, `filtre_pii`, `installer_filtre`, `installer_voix`, `journal`, `modeles_locaux`, `serveur_local`, `voix` |
+| `packs.py` | `chemins`, `filtre_pii`, `installer_filtre`, `journal`, `modeles_locaux`, `serveur_local` |
 | `palette.py` | `design`, `interface`, `langue` |
 | `piily_onnx.py` | — |
 | `problemes_texte.py` | `maths_numworks` |
@@ -276,7 +275,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `verif_windows.py` | `apps_controle`, `calcul`, `journal`, `markdown_vue`, `maths_numworks`, `securite` |
 | `verificateur.py` | — |
 | `verifier_version.py` | `journal` |
-| `voix.py` | `chemins`, `journal` |
+| `voix.py` | `journal`, `reseau` |
 | `web.py` | `audit_reseau`, `filtre_sensible`, `reseau` |
 | `widgets_ui.py` | `theme` |
 | `sigma.pyw` | `audit_reseau`, `barre_disposition`, `barre_envoi`, `barre_peinture`, `barre_reponse`, `barre_voix`, `calcul`, `chemins`, `colab_sigma`, `config`, `demarrage`, `diagnostic`, `en_fond`, `en_ligne`, `fenetre_cloud`, `fenetre_maj`, `fenetre_modes`, `fenetre_reglages`, `filtre_pii`, `filtre_sensible`, `interface`, `journal`, `langue`, `markdown_vue`, `memoire_obsidian`, `migration`, `packs`, `palette`, `pseudonymisation`, `reseau`, `routeur_nim`, `serveur_local`, `sigma_demande`, `theme`, `transitions`, `voix`, `web` |

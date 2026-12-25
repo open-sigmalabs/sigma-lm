@@ -33,38 +33,27 @@ import modes
 import theme
 from config import VERSION
 from fenetre_dialogue import _STYLE_REGLAGES
-from interface import DOSSIER, G_BLEU, POLICE
+from interface import DOSSIER, POLICE
 
 LARGEUR_MENU = 424
 RAYON_FEUILLE = 20
 
 
 def _palette() -> dict:
-    if theme.SOMBRE:
-        return {
-            "feuille": "#2f3033",
-            "carte": "#202124",
-            "survol": "#3a3b3f",
-            "bord": "#47494d",
-            "texte": "#e3e3e3",
-            "doux": "#aeb1b6",
-            "accent": "#a8c7fa",
-            "choix": "#1f2f4d",
-            "quitter": "#f28b82",
-            "eteint": "#76797e",
-        }
-    return {
-        "feuille": "#e9eef6",
+    """Roles du menu : feuille secondaire, cartes claires, un seul accent."""
+    k = {
+        "feuille": theme.SECONDAIRE,
         "carte": "#ffffff",
-        "survol": "#dde3ee",
-        "bord": "#c4c7c5",
+        "survol": "#e2e6ec",
+        "bord": "#d5d9de",
         "texte": "#1f1f1f",
-        "doux": "#5f6368",
-        "accent": "#0842a0",
-        "choix": "#d3e3fd",
+        "doux": "#686b6e",
+        "accent": "#1f4fb4",
+        "choix": "#e4ecfb",
         "quitter": "#b3261e",
         "eteint": "#a8adb4",
     }
+    return {nom: theme.c(valeur) for nom, valeur in k.items()}
 
 
 def _style_menu() -> str:
@@ -88,23 +77,23 @@ def _style_menu() -> str:
             border-radius: 18px; padding: 0; }}
         QPushButton#fermer_menu:hover {{ background: {k["survol"]}; }}
         QPushButton#contour {{ background: transparent; color: {k["texte"]};
-            border: 1px solid {k["bord"]}; border-radius: 12px; padding: 9px 18px;
+            border: 1px solid {k["bord"]}; border-radius: 12px; padding: 7px 15px;
             font-size: 13px; font-weight: 600; }}
         QPushButton#contour:hover {{ background: {k["survol"]}; }}
-        QPushButton#contour:focus {{ border: 2px solid #4285f4; padding: 8px 17px; }}
+        QPushButton#contour:focus {{ border: 2px solid {theme.c(theme.ACCENT)}; padding: 6px 14px; }}
         QPushButton#segment, QPushButton#segment_ctx {{ background: transparent; color: {k["doux"]};
-            border: 1px solid {k["bord"]}; border-radius: 13px; min-height: 16px; padding: 6px 10px;
+            border: 1px solid {k["bord"]}; border-radius: 13px; min-height: 16px; padding: 7px 11px;
             font-size: 12px; font-weight: 600; }}
         QPushButton#segment:hover, QPushButton#segment_ctx:hover {{ background: {k["survol"]}; }}
         QPushButton#segment:checked, QPushButton#segment_ctx:checked {{ background: {k["choix"]};
             color: {k["accent"]}; border-color: {k["choix"]}; }}
-        QPushButton#segment:focus, QPushButton#segment_ctx:focus {{ border: 2px solid #4285f4; padding: 5px 9px; }}
+        QPushButton#segment:focus, QPushButton#segment_ctx:focus {{ border: 2px solid {theme.c(theme.ACCENT)}; padding: 6px 10px; }}
         QPushButton#segment:disabled, QPushButton#segment_ctx:disabled {{ color: {k["eteint"]}; }}
         QPushButton#pied, QPushButton#quitter {{ background: transparent; border: 1px solid transparent;
-            border-radius: 14px; padding: 6px 12px; font-size: 12px; font-weight: 500; color: {k["doux"]}; }}
+            border-radius: 14px; padding: 7px 11px; font-size: 12px; font-weight: 500; color: {k["doux"]}; }}
         QPushButton#quitter {{ color: {k["quitter"]}; }}
         QPushButton#pied:hover, QPushButton#quitter:hover {{ background: {k["survol"]}; }}
-        QPushButton#pied:focus, QPushButton#quitter:focus {{ border-color: #4285f4; }}
+        QPushButton#pied:focus, QPushButton#quitter:focus {{ border-color: {theme.c(theme.ACCENT)}; }}
     """
     )
 
@@ -140,7 +129,7 @@ class Rangee(QPushButton):
             p.setBrush(QColor(k["survol"]))
             p.drawRoundedRect(r, 16, 16)
         if self.hasFocus():
-            p.setPen(QPen(QColor("#4285f4"), 1.5))
+            p.setPen(QPen(QColor(theme.c(theme.ACCENT)), 1.5))
             p.setBrush(Qt.NoBrush)
             p.drawRoundedRect(r, 16, 16)
         texte = QColor(k["texte"] if self.isEnabled() else k["eteint"])
@@ -203,7 +192,7 @@ class PanneauMenu(QFrame):
         QShortcut(QKeySequence("Escape"), self, self.close)
 
         racine = QVBoxLayout(self)
-        racine.setContentsMargins(12, 14, 12, 10)
+        racine.setContentsMargins(12, 12, 12, 12)
         racine.setSpacing(8)
 
         # --- en-tete : fermer a gauche, titre centre
@@ -243,12 +232,12 @@ class PanneauMenu(QFrame):
         carte = QFrame()
         carte.setObjectName("carte_menu")
         dans = QVBoxLayout(carte)
-        dans.setContentsMargins(8, 14, 8, 8)
-        dans.setSpacing(2)
+        dans.setContentsMargins(8, 12, 8, 8)
+        dans.setSpacing(4)
 
         identite = QHBoxLayout()
-        identite.setContentsMargins(10, 0, 6, 0)
-        identite.setSpacing(14)
+        identite.setContentsMargins(16, 0, 8, 0)
+        identite.setSpacing(12)
         logo = QLabel()
         pix = QPixmap(str(DOSSIER / "logo_barre.png"))
         if not pix.isNull():
@@ -260,7 +249,7 @@ class PanneauMenu(QFrame):
             logo.setPixmap(pix)
         identite.addWidget(logo)
         noms = QVBoxLayout()
-        noms.setSpacing(1)
+        noms.setSpacing(4)
         nom = QLabel(f"Sigma {VERSION}")
         nom.setObjectName("nom")
         modele = QLabel(str(getattr(fen, "modele", "")))
@@ -271,7 +260,7 @@ class PanneauMenu(QFrame):
         dans.addLayout(identite)
 
         nouvelle = QHBoxLayout()
-        nouvelle.setContentsMargins(64, 6, 0, 8)
+        nouvelle.setContentsMargins(68, 8, 0, 8)
         act = self._action("Nouvelle discussion  (Ctrl+N)")
         bouton = QPushButton("Nouvelle discussion")
         bouton.setObjectName("contour")
@@ -298,11 +287,10 @@ class PanneauMenu(QFrame):
             "Joindre une image ou un document…  (Ctrl+O)",
             "document",
             "Joindre une image ou un document…",
-            teinte=G_BLEU,
             raccourci="Ctrl+O",
         )
-        self._rangee(dans, "Créer une image…", "image", teinte=G_BLEU)
-        self._rangee(dans, "Rechercher sur le web", "globe", teinte=G_BLEU)
+        self._rangee(dans, "Créer une image…", "image")
+        self._rangee(dans, "Rechercher sur le web", "globe")
         self._rangee(
             dans,
             "Capturer une zone de l'écran…  (Ctrl+Maj+S)",
@@ -317,8 +305,8 @@ class PanneauMenu(QFrame):
         # --- mode
         corps.addWidget(self._titre_section("Mode"))
         grille = QGridLayout()
-        grille.setContentsMargins(6, 0, 6, 6)
-        grille.setSpacing(6)
+        grille.setContentsMargins(8, 0, 8, 8)
+        grille.setSpacing(8)
         groupe = QButtonGroup(self)
         sous_mode = self._sous_menu("Choisir le mode")
         actions_mode = sous_mode.actions() if sous_mode is not None else []
@@ -338,12 +326,12 @@ class PanneauMenu(QFrame):
         corps.addLayout(grille)
 
         # --- modele
-        self._rangee(corps, "Modèle local", "ecran_local", detail=str(getattr(fen, "modele", "")))
+        self._rangee(corps, "Modèle local", "ecran_local", "Sigma Nano 3", detail="Local")
         self._rangee(corps, "Modèle en ligne", "nuage", detail=self._coche("Modèle en ligne"))
         corps.addWidget(self._titre_section("Contexte en ligne"))
         niveaux = QHBoxLayout()
-        niveaux.setContentsMargins(6, 0, 6, 6)
-        niveaux.setSpacing(6)
+        niveaux.setContentsMargins(8, 0, 8, 8)
+        niveaux.setSpacing(8)
         groupe_ctx = QButtonGroup(self)
         sous_ctx = self._sous_menu("Contexte en ligne")
         actions_ctx = sous_ctx.actions() if sous_ctx is not None else []
@@ -423,7 +411,7 @@ class PanneauMenu(QFrame):
     def _titre_section(self, texte):
         etiquette = QLabel(texte)
         etiquette.setObjectName("section")
-        etiquette.setContentsMargins(14, 8, 0, 4)
+        etiquette.setContentsMargins(16, 16, 0, 8)
         return etiquette
 
     def _segment(self, nom_objet, libelle, actif, action):
@@ -483,7 +471,7 @@ class PanneauMenu(QFrame):
         from widgets_ui import Interrupteur
 
         cadre = QHBoxLayout()
-        cadre.setContentsMargins(14, 4, 14, 4)
+        cadre.setContentsMargins(16, 4, 16, 4)
         cadre.setSpacing(16)
         picto = QLabel()
         picto.setPixmap(icones.icone("actualiser", self._k["doux"], 20).pixmap(20, 20))

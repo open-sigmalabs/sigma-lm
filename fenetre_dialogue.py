@@ -27,6 +27,8 @@ from dialogue_base import (
     _STYLE_STATUT,
     _onglet,
 )
+from design import COLONNE, E1, E2, E3, E4, E6
+from theme import SECONDAIRE
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QBrush,
@@ -34,6 +36,7 @@ from PySide6.QtGui import (
     QFont,
     QLinearGradient,
     QPainter,
+    QPainterPath,
     QPen,
     QPixmap,
 )
@@ -44,7 +47,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFileDialog,
-    QFormLayout,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -115,11 +117,10 @@ class DialogueReglages(_DialogueCarte):
         self.fen = fen
         self.setWindowTitle(f"Sigma {VERSION} — Réglages")
         self.setStyleSheet(_STYLE_REGLAGES)
-        self.resize(800, 580)
+        self.resize(880, 600)
         racine = QVBoxLayout(self)
-        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
-        racine.setSpacing(10)
-        self._entete(racine, "Réglages")
+        racine.setContentsMargins(MARGE + E6, MARGE + E6, MARGE + E6, MARGE + E6)
+        racine.setSpacing(E4)
         onglets = QTabWidget()
         self.onglets = onglets
         pages = (
@@ -136,23 +137,52 @@ class DialogueReglages(_DialogueCarte):
             (self._page_systeme(), "Système", "Langue, thème, démarrage et mises à jour."),
             (self._page_mcp(), "MCP", "Outils externes, appelés seulement après ton accord."),
             (self._page_mode(), "Mode", "Choisis la façon dont Sigma travaille."),
-            (self._page_voix(), "Voix", "Dictée et lecture à voix haute, en local."),
+            (self._page_voix(), "Voix", "Dictée et lecture à voix haute, gratuites par défaut."),
         )
         for page, titre, description in pages:
-            onglets.addTab(_onglet(page, titre, description), titre)
+            defilement = QScrollArea()
+            defilement.setWidgetResizable(True)
+            defilement.setFrameShape(QFrame.NoFrame)
+            defilement.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            contenu = _onglet(page, titre, description)
+            page.setContentsMargins(0, 0, E2, 0)
+            defilement.setWidget(contenu)
+            contenu.setAutoFillBackground(False)
+            onglets.addTab(defilement, titre)
         onglets.tabBar().hide()  # la navigation est la barre laterale (icones + texte)
+        # colonne secondaire (30 %) : identite et navigation ; le reste est la page
+        colonne = QVBoxLayout()
+        colonne.setSpacing(E6)
+        self._entete(colonne, "Réglages")
+        navigation = self._construire_barre_laterale()
+        colonne.addWidget(navigation, 1)
+        page = QVBoxLayout()
+        page.setSpacing(E4)
+        page.addWidget(onglets, 1)
         corps = QHBoxLayout()
-        corps.setSpacing(14)
-        corps.addWidget(self._construire_barre_laterale())
-        corps.addWidget(onglets, 1)
+        corps.setSpacing(2 * E6)  # E6 de chaque cote de la limite
+        corps.addLayout(colonne)
+        corps.addLayout(page, 1)
         racine.addLayout(corps, 1)
         ligne = QHBoxLayout()
         ligne.addStretch(1)
         bouton = self._bouton("Fermer", "secondaire")
         bouton.clicked.connect(self.accept)
         ligne.addWidget(bouton)
-        racine.addLayout(ligne)
+        page.addLayout(ligne)
         self._fixer_ordre_tabulation()
+
+    def paintEvent(self, evenement):
+        super().paintEvent(evenement)
+        carte = QRectF(self.rect()).adjusted(MARGE, MARGE, -MARGE, -MARGE)
+        forme = QPainterPath()
+        forme.addRoundedRect(carte.adjusted(1, 1, -1, -1), RAYON - 1, RAYON - 1)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setClipPath(forme)
+        p.fillRect(
+            QRectF(carte.left(), carte.top(), COLONNE, carte.height()), QColor(c(SECONDAIRE))
+        )
 
     def _fixer_ordre_tabulation(self):
         """Tab : la barre laterale, puis les champs de la page, puis retour a la barre."""
@@ -180,7 +210,7 @@ class DialogueReglages(_DialogueCarte):
         """Liste verticale : une icone et un texte par page, la page active est surlignee."""
         barre = QListWidget()
         barre.setObjectName("barre_laterale")
-        barre.setFixedWidth(176)
+        barre.setFixedWidth(COLONNE - 2 * E6)
         barre.setIconSize(QSize(20, 20))
         barre.setFocusPolicy(Qt.StrongFocus)
         barre.setAccessibleName("Pages des réglages")
@@ -224,7 +254,9 @@ class DialogueReglages(_DialogueCarte):
     # ---------- onglet 1 ----------
     def _page_modele(self):
         page = QVBoxLayout()
-        form = QFormLayout()
+        page.setSpacing(E3)
+        modeles = self._bloc(page, "Modèles")
+        form = self._formulaire(modeles)
         self.combo_local = QComboBox()
         noms = list(getattr(self.fen, "_modeles", []) or [])
         if self.fen.modele and self.fen.modele not in noms:
@@ -257,11 +289,13 @@ class DialogueReglages(_DialogueCarte):
             lambda _i: self.fen.choisir_niveau(self.combo_niveau.currentData())
         )
         form.addRow("Contexte en ligne :", self.combo_niveau)
+        reponses = self._bloc(page, "Réponses")
 
         self.case_notes = QCheckBox("Joindre mes notes pertinentes (Medium et High)")
         self.case_notes.setChecked(bool(getattr(self.fen, "notes_en_ligne", False)))
         self.case_notes.toggled.connect(lambda actif: self.fen.basculer_notes_en_ligne(bool(actif)))
-        form.addRow("", self.case_notes)
+        reponses.addWidget(self.case_notes)
+        form = self._formulaire(reponses)
 
         self.combo_web = QComboBox()
         for mode, libelle in (
@@ -277,45 +311,35 @@ class DialogueReglages(_DialogueCarte):
             lambda _i: self.fen.choisir_web(self.combo_web.currentData())
         )
         form.addRow("Recherche web :", self.combo_web)
-        page.addLayout(form)
 
-        packs_titre = QLabel("Packs optionnels (téléchargés seulement à la demande)")
-        packs_titre.setStyleSheet("font-weight: 600; margin-top: 8px;")
-        page.addWidget(packs_titre)
+        local = self._bloc(page, "Packs optionnels (téléchargés seulement à la demande)")
         self.case_hors_ligne = QCheckBox(
             "Mode hors-ligne (secours local : llama.cpp + gemma-3-1b-it, ~850 Mo)"
         )
         self.case_hors_ligne.setChecked(bool(getattr(self.fen, "mode_hors_ligne", False)))
         self.case_hors_ligne.toggled.connect(lambda actif: self.fen.activer_hors_ligne(bool(actif)))
-        page.addWidget(self.case_hors_ligne)
+        local.addWidget(self.case_hors_ligne)
         self.etat_pack_hors_ligne = QLabel(
             "Secours local : installé."
             if packs.hors_ligne_installe()
             else "Secours local : non installé (Colab et NVIDIA NIM fonctionnent sans lui)."
         )
         self.etat_pack_hors_ligne.setWordWrap(True)
-        page.addWidget(self.etat_pack_hors_ligne)
-        ligne_secours = QHBoxLayout()
+        local.addWidget(self.etat_pack_hors_ligne)
         self.btn_secours = self._bouton("Installer le secours local", "secondaire")
         self.btn_secours.setEnabled(not packs.hors_ligne_installe())
         self.btn_secours.clicked.connect(self._installer_secours)
-        ligne_secours.addWidget(self.btn_secours)
         self.combo_pack_modele = QComboBox()
         for modele in modeles_locaux.MODELES:
             self.combo_pack_modele.addItem(f"{modele.nom} · {modele.taille}", modele.cle)
-        ligne_secours.addWidget(self.combo_pack_modele)
         self.btn_pack_modele = self._bouton("Installer ce modèle local", "secondaire")
         self.btn_pack_modele.setToolTip("Télécharge llama.cpp si besoin, puis le modèle choisi.")
         self.btn_pack_modele.clicked.connect(self._installer_modele_local)
-        ligne_secours.addWidget(self.btn_pack_modele)
-        page.addLayout(ligne_secours)
-
-        ligne = QHBoxLayout()
+        local.addWidget(self.combo_pack_modele)
+        self._boutons(local, self.btn_pack_modele)
         self.btn_statut = self._bouton("Quota && statut NVIDIA…", "secondaire")
         self.btn_statut.clicked.connect(self._statut_nim)
-        ligne.addWidget(self.btn_statut)
-        ligne.addStretch(1)
-        page.addLayout(ligne)
+        self._boutons(local, self.btn_secours, self.btn_statut)
         page.addStretch(1)
         return page
 
@@ -326,6 +350,8 @@ class DialogueReglages(_DialogueCarte):
     # ---------- onglet 2 ----------
     def _page_confidentialite(self):
         page = QVBoxLayout()
+        page.setSpacing(E3)
+        filtre = self._bloc(page, "Filtre de données personnelles")
         etat = (
             "regex + pack renforcé piily-small"
             if filtre_pii.disponible()
@@ -337,7 +363,7 @@ class DialogueReglages(_DialogueCarte):
             "est facultatif et se trouve ci-dessous, dans les réglages avancés."
         )
         info.setWordWrap(True)
-        page.addWidget(info)
+        filtre.addWidget(info)
         self.case_filtre_pii = QCheckBox(
             "Utiliser le pack renforcé en plus de la regex (noms, adresses, numéros)"
         )
@@ -345,11 +371,9 @@ class DialogueReglages(_DialogueCarte):
             str(self.fen.reglages.value("filtre_pii", True)).lower() in ("true", "1")
         )
         self.case_filtre_pii.toggled.connect(lambda actif: self._basculer_filtre(bool(actif)))
-        page.addWidget(self.case_filtre_pii)
+        filtre.addWidget(self.case_filtre_pii)
 
-        avance = QLabel("Réglages avancés — pack Confidentialité renforcée (~107 Mo)")
-        avance.setStyleSheet("font-weight: 600; margin-top: 8px;")
-        page.addWidget(avance)
+        pack = self._bloc(page, "Réglages avancés — pack Confidentialité renforcée (~107 Mo)")
         self.label_pack_pii = QLabel(
             "Pack installé."
             if packs.confidentialite_installe()
@@ -357,30 +381,30 @@ class DialogueReglages(_DialogueCarte):
             "et adresses sans format (piily-small ONNX, ~107 Mo)."
         )
         self.label_pack_pii.setWordWrap(True)
-        page.addWidget(self.label_pack_pii)
+        pack.addWidget(self.label_pack_pii)
         self.btn_pack_pii = self._bouton(
             "Installer le pack Confidentialité renforcée (~107 Mo)", "secondaire"
         )
         self.btn_pack_pii.setEnabled(not packs.confidentialite_installe())
         self.btn_pack_pii.clicked.connect(self._installer_pack_pii)
-        page.addWidget(self.btn_pack_pii, alignment=Qt.AlignLeft)
+        pack.addWidget(self.btn_pack_pii, alignment=Qt.AlignLeft)
 
-        form = QFormLayout()
+        cles = self._bloc(page, "Accès en ligne")
+        form = self._formulaire(cles)
         self.champ_cle = QLineEdit()
         self.champ_cle.setEchoMode(QLineEdit.PasswordEchoOnEdit)
         actuelle = securite.reveler(str(self.fen.reglages.value("nim_api_key", "") or ""))
         self.champ_cle.setPlaceholderText("vide pour effacer")
         self.champ_cle.setText(actuelle)
         form.addRow("Clé API NVIDIA :", self.champ_cle)
-        page.addLayout(form)
         self.btn_enregistrer_cle = self._bouton("Enregistrer la clé", "primaire")
         self.btn_enregistrer_cle.clicked.connect(self._enregistrer_cle)
-        page.addWidget(self.btn_enregistrer_cle, alignment=Qt.AlignLeft)
+        cles.addWidget(self.btn_enregistrer_cle, alignment=Qt.AlignLeft)
         self.label_cle = QLabel("")
-        page.addWidget(self.label_cle)
+        cles.addWidget(self.label_cle)
         avert = QLabel(f"Confidentialité : {routeur_nim.AVERTISSEMENT}")
         avert.setWordWrap(True)
-        page.addWidget(avert)
+        cles.addWidget(avert)
         page.addStretch(1)
         return page
 
@@ -445,7 +469,9 @@ class DialogueReglages(_DialogueCarte):
     # ---------- onglet 3 ----------
     def _page_systeme(self):
         page = QVBoxLayout()
-        form = QFormLayout()
+        page.setSpacing(E3)
+        affichage = self._bloc(page, "Affichage")
+        form = self._formulaire(affichage)
         self.combo_langue = QComboBox()
         for code, nom in langue.LANGUES:
             self.combo_langue.addItem(nom, code)
@@ -463,6 +489,7 @@ class DialogueReglages(_DialogueCarte):
             self.combo_theme.setCurrentIndex(index)
         self.combo_theme.currentIndexChanged.connect(self._changer_theme)
         form.addRow("Thème / Theme", self.combo_theme)
+        entretien = self._bloc(page, "Mises à jour et support")
         self.case_maj_auto = QCheckBox("Vérifier les mises à jour au démarrage")
         self.case_maj_auto.setChecked(
             str(self.fen.reglages.value("maj_auto", True)).lower() in ("true", "1")
@@ -470,22 +497,24 @@ class DialogueReglages(_DialogueCarte):
         self.case_maj_auto.toggled.connect(
             lambda actif: self.fen.reglages.setValue("maj_auto", bool(actif))
         )
-        form.addRow("", self.case_maj_auto)
-        page.addLayout(form)
+        entretien.addWidget(self.case_maj_auto)
         self.btn_maj = self._bouton("Rechercher une mise à jour…", "secondaire")
         self.btn_maj.clicked.connect(self._verifier_maj)
-        page.addWidget(self.btn_maj, alignment=Qt.AlignLeft)
+        entretien.addWidget(self.btn_maj, alignment=Qt.AlignLeft)
         self.btn_verif = self._bouton("Vérifier l'installation…", "secondaire")
         self.btn_verif.setToolTip("Même contrôle que « sigma --verif » : lecture seule.")
         self.btn_verif.clicked.connect(self._verifier_installation)
-        page.addWidget(self.btn_verif, alignment=Qt.AlignLeft)
+        entretien.addWidget(self.btn_verif, alignment=Qt.AlignLeft)
         self.btn_rapport = self._bouton("Exporter le rapport de support…", "secondaire")
         self.btn_rapport.setToolTip(
             "Contrôle d'installation et journal. Ni questions, ni réponses, ni clés."
         )
         self.btn_rapport.clicked.connect(self._exporter_rapport)
-        page.addWidget(self.btn_rapport, alignment=Qt.AlignLeft)
-        page.addWidget(QLabel(f"Version {VERSION} {langue.t('— dossier :')} {DOSSIER_APP}"))
+        entretien.addWidget(self.btn_rapport, alignment=Qt.AlignLeft)
+        version = QLabel(f"Version {VERSION} {langue.t('— dossier :')} {DOSSIER_APP}")
+        version.setObjectName("aide")
+        version.setWordWrap(True)  # un long chemin ne doit pas elargir la fenetre
+        page.addWidget(version)
         page.addStretch(1)
         return page
 
@@ -513,46 +542,76 @@ class DialogueReglages(_DialogueCarte):
         en_fond.lancer(travail, fini, self)
 
     def _page_voix(self):
-        """Dictee et lecture : tout reste sur la machine, aucun audio n'est ecrit sur le disque."""
+        """Dictee et lecture par le cloud : la cle, puis un bloc par fonction."""
         import voix
 
         page = QVBoxLayout()
-        note = QLabel(
-            "La voix reste sur cet ordinateur : aucun son n'est enregistré dans un "
-            "fichier ni envoyé en ligne, même si le mode en ligne est actif."
+        page.setSpacing(E3)
+
+        service = self._bloc(page, "Voix plus naturelle (facultatif)")
+        service.addWidget(
+            self._texte(
+                "Sans clé, Sigma utilise la voix de Windows : gratuite et sans limite. "
+                "Avec une clé Gemini (offre payante en Europe), la voix est plus naturelle "
+                "et l'audio est envoyé à Google."
+            )
         )
-        note.setWordWrap(True)
-        page.addWidget(note)
+        form = self._formulaire(service)
+        self.champ_cle_voix = QLineEdit()
+        self.champ_cle_voix.setEchoMode(QLineEdit.PasswordEchoOnEdit)
+        self.champ_cle_voix.setPlaceholderText("vide pour effacer")
+        self.champ_cle_voix.setText(
+            securite.reveler(str(self.fen.reglages.value("gemini_api_key", "") or ""))
+        )
+        form.addRow("Clé API Gemini :", self.champ_cle_voix)
+        enregistrer = self._bouton("Enregistrer la clé", "primaire")
+        enregistrer.clicked.connect(self._enregistrer_cle_voix)
+        self.label_cle_voix = self._texte("")
+        self._boutons(service, enregistrer, self.label_cle_voix)
+
+        dictee = self._bloc(page, "Dictée")
         self.case_dictee = QCheckBox("Dictée vocale (micro, Ctrl+Maj+Espace)")
         self.case_dictee.setChecked(
             str(self.fen.reglages.value("voix_dictee", True)).lower() in ("true", "1")
         )
-        self.case_lecture = QCheckBox("Lecture à voix haute de la réponse (voix neuronale locale)")
+        dictee.addWidget(self.case_dictee)
+        ok, raison = voix.disponibilite()
+        self.etat_voix = self._texte(
+            "Sans clé : saisie vocale de Windows (Win+H), en ligne chez Microsoft."
+            if ok
+            else raison
+        )
+        dictee.addWidget(self.etat_voix)
+
+        lecture = self._bloc(page, "Lecture à voix haute")
+        self.case_lecture = QCheckBox("Lecture à voix haute de la réponse")
         self.case_lecture.setChecked(
             str(self.fen.reglages.value("voix_lecture", False)).lower() in ("true", "1")
         )
+        lecture.addWidget(self.case_lecture)
+        form = self._formulaire(lecture)
+        self.combo_voix = QComboBox()
+        self.combo_voix.addItems(voix.VOIX)
+        self.combo_voix.setCurrentText(str(self.fen.reglages.value("voix_nom", voix.VOIX[0])))
+        self.combo_voix.currentTextChanged.connect(
+            lambda nom: self.fen.reglages.setValue("voix_nom", nom)
+        )
+        form.addRow("Voix :", self.combo_voix)
+        lecture_ok, raison_lecture = voix.lecture_disponible()
+        self.etat_lecture = self._texte("" if lecture_ok else raison_lecture)
+        self.etat_lecture.setVisible(not lecture_ok)
+        lecture.addWidget(self.etat_lecture)
+
         for case, cle in ((self.case_dictee, "voix_dictee"), (self.case_lecture, "voix_lecture")):
             case.toggled.connect(lambda actif, k=cle: self._regler_voix(k, actif))
-            page.addWidget(case)
-        ok, raison = voix.disponibilite()
-        lecture_ok, raison_lecture = voix.lecture_disponible()
-        self.etat_voix = QLabel("Dictée : prête." if ok else raison)
-        self.etat_voix.setWordWrap(True)
-        page.addWidget(self.etat_voix)
-        self.etat_lecture = QLabel("Lecture : prête." if lecture_ok else raison_lecture)
-        self.etat_lecture.setWordWrap(True)
-        page.addWidget(self.etat_lecture)
-        etat_pack = (
-            "Pack Voix : installé."
-            if packs.voix_installe()
-            else "Pack Voix (~300 Mo) : non installé. Il se télécharge "
-            "automatiquement au premier clic sur Lire ou le micro."
-        )
-        self.etat_pack_voix = QLabel(etat_pack)
-        self.etat_pack_voix.setWordWrap(True)
-        page.addWidget(self.etat_pack_voix)
         page.addStretch(1)
         return page
+
+    def _enregistrer_cle_voix(self):
+        cle = self.champ_cle_voix.text().strip()
+        self.fen.reglages.setValue("gemini_api_key", securite.proteger(cle))
+        self.fen.reglages.sync()
+        self.label_cle_voix.setText("Clé enregistrée." if cle else "Clé effacée.")
 
     def _regler_voix(self, cle, actif):
         self.fen.reglages.setValue(cle, bool(actif))
@@ -594,13 +653,16 @@ class DialogueReglages(_DialogueCarte):
 
         fen = self.fen
         page = QVBoxLayout()
+        page.setSpacing(E3)
+        bloc = self._bloc(page, "Mode de travail")
         intro = QLabel(
             "Chaque mode s'ajoute au comportement normal : filtre des données personnelles, "
             "règle local/en ligne et confirmations restent obligatoires."
         )
         intro.setWordWrap(True)
-        page.addWidget(intro)
-        form = QFormLayout()
+        intro.setObjectName("aide")
+        bloc.addWidget(intro)
+        form = self._formulaire(bloc)
         self.choix_mode = QComboBox()
         for m in modes.MODES:
             self.choix_mode.addItem(modes.LIBELLES[m], m)
@@ -633,11 +695,10 @@ class DialogueReglages(_DialogueCarte):
         self.spin_etapes.setValue(fen.etapes_agent)
         self.spin_etapes.valueChanged.connect(fen.regler_etapes_agent)
         form.addRow("Étapes de l'agent", self.spin_etapes)
-        page.addLayout(form)
         if fen.verrouille_liste():
             note = QLabel("Verrouillé par l'entreprise : " + ", ".join(fen.verrouille_liste()))
             note.setWordWrap(True)
-            page.addWidget(note)
+            bloc.addWidget(note)
         page.addStretch(1)
         return page
 
@@ -660,19 +721,24 @@ class DialogueReglages(_DialogueCarte):
     # ---------- onglet 4 ----------
     def _page_mcp(self):
         page = QVBoxLayout()
+        page.setSpacing(E3)
+        bloc = self._bloc(page, "Serveurs")
         intro = QLabel(
             "Serveurs MCP locaux (stdio) ou distants (HTTPS, liste blanche d'hôtes). "
             "Aucun serveur n'est lancé au démarrage.\n"
             "Chaque appel d'outil demande ta confirmation et est noté dans le journal local."
         )
         intro.setWordWrap(True)
-        page.addWidget(intro)
+        intro.setObjectName("aide")
+        bloc.addWidget(intro)
         self.liste_mcp = QListWidget()
         self._remplir_mcp()
-        page.addWidget(self.liste_mcp)
+        self.liste_mcp.setMinimumHeight(120)
+        bloc.addWidget(self.liste_mcp)
         config = QLabel(f"Configuration : {mcp.CONFIG}  (modèle : mcp.exemple.json)")
         config.setWordWrap(True)
-        page.addWidget(config)
+        config.setObjectName("aide")
+        bloc.addWidget(config)
         ligne = QHBoxLayout()
         self.btn_mcp_recharger = self._bouton("Recharger", "secondaire")
         self.btn_mcp_recharger.clicked.connect(self._remplir_mcp)
@@ -681,7 +747,7 @@ class DialogueReglages(_DialogueCarte):
         ligne.addWidget(self.btn_mcp_recharger)
         ligne.addWidget(self.btn_mcp_appeler)
         ligne.addStretch(1)
-        page.addLayout(ligne)
+        bloc.addLayout(ligne)
         page.addStretch(1)
         return page
 

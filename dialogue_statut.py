@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QProgressBar,
-    QSizePolicy,
     QVBoxLayout,
 )
 from config import (
@@ -40,162 +39,84 @@ class DialogueStatut(_DialogueCarte):
         self._etat = None
         self.setWindowTitle(f"Sigma {VERSION} — Quota et statut NVIDIA")
         self.setStyleSheet(_STYLE_STATUT)
-        self.resize(760, 690)
+        self.resize(600, 640)
         racine = QVBoxLayout(self)
-        racine.setContentsMargins(MARGE + 24, MARGE + 16, MARGE + 24, MARGE + 12)
-        racine.setSpacing(12)
+        racine.setContentsMargins(MARGE + 24, MARGE + 24, MARGE + 24, MARGE + 24)
+        racine.setSpacing(16)
         self._entete(racine, "Quota et statut NVIDIA")
 
-        # Corps : a gauche le debit par minute, a droite le jour et l'API
-        corps = QHBoxLayout()
-        corps.setSpacing(12)
-
-        # Debit par minute : jauge circulaire
-        carte_minute = QFrame()
-        carte_minute.setObjectName("carte")
-        gauche = QVBoxLayout(carte_minute)
-        gauche.setContentsMargins(18, 16, 18, 16)
-        gauche.setSpacing(8)
-        titre_minute = QLabel("Débit par minute")
-        titre_minute.setObjectName("carte_titre")
-        gauche.addWidget(titre_minute)
-        gauche.addStretch(1)
+        # 1. La question principale : combien d'appels reste-t-il maintenant ?
+        minute = self._carte(racine)
+        ligne = self._ligne(minute, "Débit par minute")
+        self.dispo_minute = self._etiquette("—", "pastille_info")
+        ligne.addWidget(self.dispo_minute)
         self.barre_minute = Jauge()
-        gauche.addWidget(self.barre_minute, 0, Qt.AlignHCenter)
-        gauche.addStretch(1)
-        self.dispo_minute = QLabel("—")
-        self.dispo_minute.setObjectName("pastille_info")
-        self.dispo_minute.setAlignment(Qt.AlignCenter)
-        gauche.addWidget(self.dispo_minute, 0, Qt.AlignHCenter)
-        self.valeur_minute = QLabel("—")
+        minute.addWidget(self.barre_minute)
+        self.valeur_minute = QLabel("—", self)
         self.valeur_minute.hide()
-        self.sous_minute = QLabel("requêtes restantes")
+        self.sous_minute = QLabel("requêtes restantes", self)
         self.sous_minute.hide()
-        corps.addWidget(carte_minute, 1)
 
-        # Colonne droite : aujourd'hui, puis API NVIDIA
-        droite = QVBoxLayout()
-        droite.setSpacing(12)
-
-        carte_jour = QFrame()
-        carte_jour.setObjectName("carte")
-        jour = QVBoxLayout(carte_jour)
-        jour.setContentsMargins(18, 16, 18, 16)
-        jour.setSpacing(6)
-        titre_jour = QLabel("Aujourd'hui (heure du Pacifique)")
-        titre_jour.setObjectName("carte_titre")
-        jour.addWidget(titre_jour)
-        self.valeur_jour = QLabel("—")
-        self.valeur_jour.setObjectName("grand")
-        jour.addWidget(self.valeur_jour)
-        self.texte_jour = QLabel("appels effectués")
-        self.texte_jour.setObjectName("sous")
-        jour.addWidget(self.texte_jour)
-        ligne_jour = QHBoxLayout()
-        ligne_jour.setSpacing(8)
-        self.sous_jour = QLabel("")
-        self.sous_jour.setObjectName("pastille_info")
-        self.sous_jour.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
-        ligne_jour.addWidget(self.sous_jour)
-        self.barre_jour = QProgressBar()
-        self.barre_jour.setTextVisible(False)
-        self.barre_jour.setRange(0, 100)
-        self.barre_jour.setValue(0)
-        ligne_jour.addWidget(self.barre_jour, 1)
-        jour.addLayout(ligne_jour)
-        droite.addWidget(carte_jour)
-
-        carte_api = QFrame()
-        carte_api.setObjectName("carte")
-        api = QVBoxLayout(carte_api)
-        api.setContentsMargins(18, 14, 18, 14)
-        api.setSpacing(8)
-        ligne_api = QHBoxLayout()
-        ligne_api.setSpacing(8)
-        titre_api = QLabel("API NVIDIA")
-        titre_api.setObjectName("carte_titre")
-        ligne_api.addWidget(titre_api)
-        ligne_api.addStretch(1)
-        self.pastille = QLabel("Vérification…")
-        self.pastille.setObjectName("pastille_attente")
-        ligne_api.addWidget(self.pastille)
-        api.addLayout(ligne_api)
-        statut = QHBoxLayout()
-        statut.setSpacing(8)
-        self.icone_acces = QLabel("•")
-        self.icone_acces.setObjectName("acces_attente")
-        statut.addWidget(self.icone_acces)
-        self.texte_acces = QLabel("Test de la clé API et de l'accès NVIDIA en cours…")
-        self.texte_acces.setObjectName("texte_acces")
-        self.texte_acces.setWordWrap(True)
-        statut.addWidget(self.texte_acces, 1)
-        api.addLayout(statut)
-        self.label_verif = QLabel("")
-        self.label_verif.setObjectName("sous")
-        api.addWidget(self.label_verif)
-        droite.addWidget(carte_api)
-
-        carte_resilience = QFrame()
-        carte_resilience.setObjectName("carte")
-        resilience = QVBoxLayout(carte_resilience)
-        resilience.setContentsMargins(18, 14, 18, 14)
-        resilience.setSpacing(6)
-        ligne_resilience = QHBoxLayout()
-        ligne_resilience.setSpacing(8)
-        titre_resilience = QLabel("Mode dégradé et résilience")
-        titre_resilience.setObjectName("carte_titre")
-        ligne_resilience.addWidget(titre_resilience)
-        ligne_resilience.addStretch(1)
-        self.pastille_resilience = QLabel("—")
-        self.pastille_resilience.setObjectName("pastille_attente")
-        ligne_resilience.addWidget(self.pastille_resilience)
-        resilience.addLayout(ligne_resilience)
-        self.texte_resilience = QLabel("—")
-        self.texte_resilience.setObjectName("sous")
-        self.texte_resilience.setWordWrap(True)
-        resilience.addWidget(self.texte_resilience)
-        self.label_file_attente = QLabel("File d'attente locale : —")
-        self.label_file_attente.setObjectName("sous")
-        self.label_file_attente.setWordWrap(True)
-        resilience.addWidget(self.label_file_attente)
-        droite.addWidget(carte_resilience)
-        droite.addStretch(1)
-        corps.addLayout(droite, 1)
-        racine.addLayout(corps, 1)
-
-        self.alerte = QLabel()
-        self.alerte.setObjectName("alerte")
+        self.alerte = self._etiquette("", "alerte")
         self.alerte.setWordWrap(True)
         self.alerte.hide()
         racine.addWidget(self.alerte)
 
-        # Modeles en ligne : trois petites cartes cote a cote
-        titre_modeles = QLabel("Modèles en ligne")
-        titre_modeles.setObjectName("section")
-        racine.addWidget(titre_modeles)
-        rangee = QHBoxLayout()
-        rangee.setSpacing(12)
-        for categorie in ("profond", "generaliste", "rapide"):
-            carte = QFrame()
-            carte.setObjectName("carte")
-            v = QVBoxLayout(carte)
-            v.setContentsMargins(14, 10, 14, 10)
-            v.setSpacing(2)
-            nom = QLabel(routeur_nim.NOMS_COURTS.get(categorie, categorie))
-            nom.setObjectName("modele_nom")
-            v.addWidget(nom)
-            identifiant = QLabel(routeur_nim.modele_pour(categorie))
-            identifiant.setObjectName("modele_id")
-            identifiant.setWordWrap(True)
-            v.addWidget(identifiant)
-            rangee.addWidget(carte, 1)
-        racine.addLayout(rangee)
+        # 2. Etat : acces, journee, resilience, en lignes separees par un filet
+        etat = self._carte(racine)
+        ligne = self._ligne(etat, "API NVIDIA")
+        self.pastille = self._etiquette("Vérification…", "pastille_attente")
+        ligne.addWidget(self.pastille)
+        self.icone_acces = QLabel("•", self)  # l'etat est deja dit par la pastille
+        self.icone_acces.hide()
+        self.texte_acces = self._etiquette(
+            "Test de la clé API et de l'accès NVIDIA en cours…", "sous"
+        )
+        self.texte_acces.setWordWrap(True)
+        self.texte_acces.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        etat.addWidget(self.texte_acces)
+        self.label_verif = self._etiquette("", "sous")
+        etat.addWidget(self.label_verif)
+        etat.addWidget(self._filet())
 
-        # Pied : filet fin, Actualiser a gauche, Fermer a droite
-        filet = QFrame()
-        filet.setObjectName("filet")
-        filet.setFixedHeight(1)
-        racine.addWidget(filet)
+        ligne = self._ligne(etat, "Aujourd'hui (heure du Pacifique)")
+        self.valeur_jour = self._etiquette("—", "modele_nom")
+        ligne.addWidget(self.valeur_jour)
+        self.texte_jour = self._etiquette("appels effectués", "sous")
+        ligne.addWidget(self.texte_jour)
+        self.sous_jour = self._etiquette("", "sous")
+        etat.addWidget(self.sous_jour)
+        self.barre_jour = QProgressBar()
+        self.barre_jour.setTextVisible(False)
+        self.barre_jour.setRange(0, 100)
+        self.barre_jour.setValue(0)
+        etat.addWidget(self.barre_jour)
+        etat.addWidget(self._filet())
+
+        ligne = self._ligne(etat, "Mode dégradé et résilience")
+        self.pastille_resilience = self._etiquette("—", "pastille_attente")
+        ligne.addWidget(self.pastille_resilience)
+        self.texte_resilience = self._etiquette("—", "sous")
+        self.texte_resilience.setWordWrap(True)
+        etat.addWidget(self.texte_resilience)
+        self.label_file_attente = self._etiquette("File d'attente locale : —", "sous")
+        self.label_file_attente.setWordWrap(True)
+        etat.addWidget(self.label_file_attente)
+
+        # 3. Modeles en ligne : une ligne par modele
+        racine.addWidget(self._etiquette("Modèles en ligne", "section"))
+        modeles = self._carte(racine)
+        for categorie in ("profond", "generaliste", "rapide"):
+            rangee = QHBoxLayout()
+            rangee.setSpacing(12)
+            rangee.addWidget(
+                self._etiquette(routeur_nim.NOMS_COURTS.get(categorie, categorie), "modele_nom")
+            )
+            rangee.addStretch(1)
+            rangee.addWidget(self._etiquette(routeur_nim.modele_pour(categorie), "modele_id"))
+            modeles.addLayout(rangee)
+
+        racine.addStretch(1)
         pied = QHBoxLayout()
         self.btn_actualiser = self._bouton("Actualiser", "secondaire")
         self.btn_actualiser.clicked.connect(self._charger)
@@ -205,6 +126,48 @@ class DialogueStatut(_DialogueCarte):
         pied.addStretch(1)
         pied.addWidget(self.btn_fermer)
         racine.addLayout(pied)
+
+    @staticmethod
+    def _etiquette(texte, nom):
+        etiquette = QLabel(texte)
+        etiquette.setObjectName(nom)
+        return etiquette
+
+    @staticmethod
+    def _carte(racine):
+        carte = QFrame()
+        carte.setObjectName("carte")
+        dedans = QVBoxLayout(carte)
+        dedans.setContentsMargins(16, 16, 16, 16)
+        dedans.setSpacing(8)
+        racine.addWidget(carte)
+        return dedans
+
+    def _ligne(self, carte, titre):
+        """Titre a gauche ; ce que l'appelant ajoute se place a droite."""
+        ligne = QHBoxLayout()
+        ligne.setSpacing(8)
+        ligne.addWidget(self._etiquette(titre, "carte_titre"))
+        ligne.addStretch(1)
+        carte.addLayout(ligne)
+        return ligne
+
+    @staticmethod
+    def _filet():
+        filet = QFrame()
+        filet.setObjectName("filet")
+        filet.setFixedHeight(1)
+        return filet
+
+    def _ajuster_hauteur(self):
+        """Un message long s'affiche en entier : la fenetre grandit au lieu de le rogner."""
+        for texte in (self.texte_acces, self.texte_resilience, self.label_file_attente):
+            largeur = self.width() - 2 * (MARGE + 24) - 32
+            texte.setMinimumHeight(texte.heightForWidth(largeur))
+        self.layout().activate()
+        voulue = self.layout().minimumSize().height()
+        if voulue > self.height():
+            self.resize(self.width(), voulue)
 
     @staticmethod
     def _appliquer(widget, nom):
@@ -244,6 +207,7 @@ class DialogueStatut(_DialogueCarte):
             texte = "Service normal"
         self.pastille_resilience.setText(texte)
         self.texte_resilience.setText(reseau.resume_resilience())
+        self.texte_resilience.setVisible(degrade)  # en temps normal, la pastille suffit
         self.label_file_attente.setText(
             f"File d'attente locale : {etat['file_attente']} demande(s) en attente · "
             "secours serveur_local prêt"
@@ -304,3 +268,4 @@ class DialogueStatut(_DialogueCarte):
         self.label_verif.setText("Dernière vérification : à l'instant")
         self._afficher_resilience()
         langue.traduire_interface(self)
+        self._ajuster_hauteur()

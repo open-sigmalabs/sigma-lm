@@ -7,7 +7,15 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 
 ## Unreleased
 
-- Refreshed screenshots: `screenshots/*-v005-2.png` are generated from the current interface (bar with the Auto model selector, answer with Copy the answer / New chat / Try again / Read, Settings System page, keyboard shortcuts help). `README.md` and `tests/test_colab.py` point to the new files.
+- Refreshed screenshots: `screenshots/*-v005-3.png` show the current interface (bar, answer, Settings with titled cards, shortcuts help). `README.md` and `tests/test_colab.py` point to the new files.
+
+- Colab : quand la session n'est pas démarrée et que le compte et le projet sont déjà configurés, un bouton « Démarrer la session Colab » apparaît sous le message.
+
+- Voice now runs in the cloud (Gemini API): dictation uses `gemini-3.5-transcribe`, reading aloud uses `gemini-3.8-flash-tts`. The local voice pack (Whisper, Piper, MOSS) is removed. Without a key, Windows voice typing and the Windows voice are used instead.
+- Settings pages are grouped in titled cards and scroll.
+
+## Unreleased
+
 - Coverage report and CI floor (SIG-05): `.coveragerc` measures the application code and omits `tests/*`, `tests_*.py`, `evals/*`, `llama/*`, `archive/*`, `build/*`, `dist/*` and the synthetic PySide6 modules (`shibokensupport*`, `pyscript`, `signature_bootstrap.py`), so `coverage report` no longer stops with `No source for code`. The CI tests job installs `coverage==7.18.0`, runs the test suite under `python -m coverage run`, prints the readable report with `python -m coverage report --show-missing` in the logs and fails under the floor (`--fail-under=65`). `tests/test_release_pipeline.py` checks the omit list and the CI steps.
 - Dependency audit and lock hashes (SIG-04): `requirements.lock` now uses valid pip line continuations (` \` before each `--hash=sha256:` line), so `pip install --require-hashes -r requirements.lock` really checks every wheel hash. The CI adds an `audit` job on Windows that installs `pip-audit==2.10.1` and runs `python -m pip_audit -r requirements.lock --require-hashes --strict --progress-spinner off` (no `--no-deps`), auditing all locked transitive dependencies with their hashes. The build and release workflows also install the lock with `--require-hashes`. `tests/test_release_pipeline.py` checks the audit job and the lock format.
 - Strict typing for sensitive modules (SIG-03): `pyproject.toml` now includes `filtre_sensible.py` in the strict mypy set alongside `securite.py`, `filtre_pii.py`, `mcp.py` and `agent.py` (13 modules checked in CI). `filtre_sensible.py` gets full annotations (`Iterable`, `list[dict[str, Any]]`, return types), the unnecessary `type: ignore` in `mcp.py` is removed by typing the redirect whitelist as `Iterable[str] | None`, and the remaining `type: ignore` in `filtre_pii.py` is justified. `tests/test_typage.py` checks the module list and that every `type: ignore` in these five modules has a justification.

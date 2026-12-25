@@ -35,14 +35,14 @@ _STYLE_AIDE = _STYLE_REGLAGES + c(
     "QListWidget::item { padding: 0px; border-radius: 12px; }"
     "QWidget#ligne { background: transparent; }"
     "QLabel#touche { background: #f1f4f9; color: #1f1f1f; border: 1px solid #e3e6ea; "
-    "border-radius: 10px; padding: 4px 10px; font-family: Consolas, monospace; "
+    "border-radius: 10px; padding: 4px 12px; font-family: Consolas, monospace; "
     "font-size: 12px; font-weight: 600; }"
 )
 
 
 _STYLE_CLE = _STYLE_REGLAGES + c(
     "QLabel#alerte { color: #b3261e; background: #fce8e6; border-radius: 10px; "
-    "padding: 8px 10px; font-size: 13px; }"
+    "padding: 8px 12px; font-size: 13px; }"
 )
 
 
@@ -55,8 +55,8 @@ class DialogueAide(_DialogueCarte):
         self.setStyleSheet(_STYLE_AIDE)
         self.resize(600, 620)
         racine = QVBoxLayout(self)
-        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
-        racine.setSpacing(10)
+        racine.setContentsMargins(MARGE + 24, MARGE + 24, MARGE + 24, MARGE + 24)
+        racine.setSpacing(16)
         self._entete(racine, "Aide et raccourcis clavier")
         intro = QLabel("Touche ? dans le champ vide pour ouvrir cette liste.")
         intro.setWordWrap(True)
@@ -80,7 +80,7 @@ class DialogueAide(_DialogueCarte):
         ligne = QWidget()
         ligne.setObjectName("ligne")
         rangee = QHBoxLayout(ligne)
-        rangee.setContentsMargins(8, 2, 8, 2)
+        rangee.setContentsMargins(8, 4, 8, 4)
         rangee.setSpacing(12)
         cle = QLabel(touche)
         cle.setObjectName("touche")
@@ -110,8 +110,8 @@ class DialogueCle(_DialogueCarte):
         self.resize(560, 400)
         actuelle = securite.reveler(str(fen.reglages.value("nim_api_key", "") or ""))
         racine = QVBoxLayout(self)
-        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
-        racine.setSpacing(10)
+        racine.setContentsMargins(MARGE + 24, MARGE + 24, MARGE + 24, MARGE + 24)
+        racine.setSpacing(16)
         self._entete(racine, "Clé API NVIDIA")
         intro = QLabel(
             "Crée une clé sur build.nvidia.com, puis colle-la ici. "
@@ -170,8 +170,8 @@ class DialogueMcp(_DialogueCarte):
         self.setStyleSheet(_STYLE_MCP)
         self.resize(560, 500)
         racine = QVBoxLayout(self)
-        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
-        racine.setSpacing(8)
+        racine.setContentsMargins(MARGE + 24, MARGE + 24, MARGE + 24, MARGE + 24)
+        racine.setSpacing(16)
         self._entete(racine, "Outil MCP")
         intro = QLabel(
             "Choisis un serveur MCP local ou distant et un outil. "
@@ -265,8 +265,8 @@ class DialogueConfirmer(_DialogueCarte):
         self.setStyleSheet(_STYLE_REGLAGES)
         self.resize(560, 420)
         racine = QVBoxLayout(self)
-        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
-        racine.setSpacing(8)
+        racine.setContentsMargins(MARGE + 24, MARGE + 24, MARGE + 24, MARGE + 24)
+        racine.setSpacing(16)
         self._entete(racine, titre)
         self.corps = QPlainTextEdit(corps)
         self.corps.setReadOnly(True)
@@ -291,8 +291,8 @@ class DialogueLecon(_DialogueCarte):
         self.setStyleSheet(_STYLE_REGLAGES)
         self.resize(560, 460)
         racine = QVBoxLayout(self)
-        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
-        racine.setSpacing(8)
+        racine.setContentsMargins(MARGE + 24, MARGE + 24, MARGE + 24, MARGE + 24)
+        racine.setSpacing(16)
         self._entete(racine, "Enregistrer une leçon ?")
         racine.addWidget(QLabel("Titre proposé :"))
         self.champ_titre = QLineEdit(titre)

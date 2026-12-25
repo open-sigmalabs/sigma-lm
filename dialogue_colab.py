@@ -69,8 +69,8 @@ class DialogueColab(_DialogueCarte):
         self.resize(640, min(780, haut - 40))
 
         racine = QVBoxLayout(self)
-        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
-        racine.setSpacing(12)
+        racine.setContentsMargins(MARGE + 24, MARGE + 24, MARGE + 24, MARGE + 24)
+        racine.setSpacing(16)
         entete = QHBoxLayout()
         self._entete(entete, "Modèle Colab (gratuit)")
         self.pastille = QLabel("")
@@ -85,8 +85,8 @@ class DialogueColab(_DialogueCarte):
         contenu = QWidget()
         contenu.setObjectName("contenu")
         page = QVBoxLayout(contenu)
-        page.setContentsMargins(0, 0, 6, 0)
-        page.setSpacing(12)
+        page.setContentsMargins(0, 0, 8, 0)
+        page.setSpacing(16)
         defilement.setWidget(contenu)
         racine.addWidget(defilement, 1)
 
@@ -195,7 +195,7 @@ class DialogueColab(_DialogueCarte):
         self.zone_avancee = QFrame()
         self.zone_avancee.setObjectName("carte")
         avance = QVBoxLayout(self.zone_avancee)
-        avance.setContentsMargins(18, 14, 18, 16)
+        avance.setContentsMargins(16, 16, 16, 16)
         avance.setSpacing(8)
         avance.addWidget(
             self._aide(
@@ -294,10 +294,10 @@ class DialogueColab(_DialogueCarte):
         cadre = QFrame()
         cadre.setObjectName("carte")
         boite = QVBoxLayout(cadre)
-        boite.setContentsMargins(18, 14, 18, 16)
+        boite.setContentsMargins(16, 16, 16, 16)
         boite.setSpacing(8)
         entete = QHBoxLayout()
-        entete.setSpacing(10)
+        entete.setSpacing(8)
         pastille = QLabel(numero)
         pastille.setObjectName("numero")
         pastille.setFixedSize(26, 26)

@@ -55,11 +55,11 @@ class Interrupteur(QCheckBox):
 
 
 class Jauge(QWidget):
-    """Jauge circulaire : anneau de progression et texte centre (valeur + sous-titre)."""
+    """Debit par minute : valeur en grand, puis une case par appel autorise."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedSize(176, 176)
+        self.setFixedHeight(80)
         self.valeur = "—"
         self.sous_titre = ""
         self.part = 0.0
@@ -71,31 +71,39 @@ class Jauge(QWidget):
             self.part = max(0.0, min(1.0, float(part)))
         except (TypeError, ValueError):
             self.part = 0.0
+        self.setAccessibleName(f"{self.valeur} {self.sous_titre}")
         self.update()
 
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        r = QRectF(16, 16, self.width() - 32, self.height() - 32)
-        p.setBrush(Qt.NoBrush)
-        p.setPen(QPen(QColor(c("#e3e6ea")), 9, Qt.SolidLine, Qt.RoundCap))
-        p.drawEllipse(r)
-        if self.part > 0:
-            p.setPen(QPen(QColor(c("#3a6fd8")), 9, Qt.SolidLine, Qt.RoundCap))
-            p.drawArc(r, 90 * 16, int(-self.part * 360 * 16))
-        police = QFont(self.font())
-        police.setPixelSize(24)
-        police.setBold(True)
-        p.setFont(police)
+        restant, _sep, limite = self.valeur.partition(" / ")
+
+        grande = QFont(self.font())
+        grande.setPixelSize(40)
+        grande.setBold(True)
+        p.setFont(grande)
         p.setPen(QColor(c("#1f1f1f")))
-        centre = r.center().y()
-        p.drawText(QRectF(0, centre - 32, self.width(), 38), Qt.AlignCenter, self.valeur)
+        p.drawText(QRectF(0, 0, self.width(), 48), Qt.AlignLeft | Qt.AlignBottom, restant)
+        x = p.fontMetrics().horizontalAdvance(restant) + 8
+
         petite = QFont(self.font())
-        petite.setPixelSize(11)
+        petite.setPixelSize(13)
         p.setFont(petite)
         p.setPen(QColor(c("#686b6e")))
-        p.drawText(
-            QRectF(8, centre + 6, self.width() - 16, 30),
-            Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
-            self.sous_titre,
-        )
+        suite = f"/ {limite}  {self.sous_titre}" if limite else self.sous_titre
+        p.drawText(QRectF(x, 0, self.width() - x, 40), Qt.AlignLeft | Qt.AlignBottom, suite)
+
+        cases = int(limite) if limite.isdigit() and 0 < int(limite) <= 60 else 1
+        ecart = 4 if cases > 1 else 0
+        large = (self.width() - ecart * (cases - 1)) / cases
+        pleines = self.part * cases
+        p.setPen(Qt.NoPen)
+        for i in range(cases):
+            case = QRectF(i * (large + ecart), 60, large, 16)
+            p.setBrush(QColor(c("#d5d9de")))
+            p.drawRoundedRect(case, 3, 3)
+            rempli = max(0.0, min(1.0, pleines - i))
+            if rempli:
+                p.setBrush(QColor(c("#3a6fd8")))
+                p.drawRoundedRect(QRectF(case.left(), 60, large * rempli, 16), 3, 3)

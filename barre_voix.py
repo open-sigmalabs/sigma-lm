@@ -1,11 +1,18 @@
 """Packs optionnels, dictee et lecture a voix haute."""
 
+import filtre_sensible
 import langue
 import packs
+import reseau
+import routeur_gemini
+import securite
 import serveur_local
 import threading
+import sys
 import voix
+from PySide6.QtCore import QTimer
 from barre_texte import texte_a_copier
+from chemins import DOSSIER_APP
 from interface import (
     ROUGE,
 )
@@ -68,27 +75,31 @@ class Voix:
                 f"**Téléchargement impossible.**\n\n{message}", ROUGE, statut="Pack indisponible"
             )
 
-    def _apres_pack_lire(self, ok, message):
-        self._lecture_apres_pack = False
-        if ok:
-            self.basculer_lecture()
-            return
-        self.statut = "Pack Voix indisponible : voix Windows utilisée."
-        self.update()
-        self._lecture_sans_pack = True
-        try:
-            self.basculer_lecture()
-        finally:
-            self._lecture_sans_pack = False
+    def cle_voix(self):
+        """Cle Gemini de la voix : reglage chiffre, sinon variable d'environnement ou .env."""
+        cle = securite.reveler(str(self.reglages.value("gemini_api_key", "") or ""))
+        return routeur_gemini.lire_cle_gemini(cle, DOSSIER_APP)
 
-    def _apres_pack_dictee(self, ok, message):
-        self._dictee_apres_pack = False
-        if ok:
-            self.basculer_dictee()
-        else:
-            self.afficher(
-                f"**Pack Voix indisponible.**\n\n{message}", ROUGE, statut="Dictée indisponible"
-            )
+    def _refus_voix(self):
+        """Raison qui interdit tout envoi vocal, ou « » si l'envoi est permis."""
+        if self.en_ligne_interdit():
+            return "L'envoi en ligne est interdit par ton entreprise."
+        if reseau.coupe():
+            return "Le réseau est coupé : la voix a besoin du cloud."
+        return ""
+
+    def _dicter_avec_windows(self):
+        """Sans cle : la saisie vocale de Windows ecrit directement dans le champ."""
+        refus = self._refus_voix()
+        if not refus and sys.platform != "win32":
+            refus = "La saisie vocale a besoin de Windows."
+        if refus:
+            self.afficher(refus, statut="Dictée indisponible")
+            return
+        self.activateWindow()
+        self.champ.setFocus()
+        # laisser le temps au focus et au raccourci clavier de se relacher
+        QTimer.singleShot(300, voix.dictee_windows)
 
     # ---------- voix ----------
     def maj_voix(self):
@@ -122,17 +133,18 @@ class Voix:
             return
         if not self.dictee_active:
             return
-        if self.voix._source is None and not self._dictee_apres_pack and not packs.voix_installe():
-            self._dictee_apres_pack = True
-            self.statut = "Téléchargement du pack Voix (~300 Mo)…"
-            self.update()
-            self.lancer_pack("voix", suite=self._apres_pack_dictee)
+        if self.voix._source is None and not self.cle_voix():
+            self._dicter_avec_windows()
+            return
+        refus = self._refus_voix() if self.voix._source is None else ""
+        if refus:
+            self.afficher(refus, statut="Dictée indisponible")
             return
         ok, raison = self.voix.disponible()
         if not ok:
             self.afficher(raison, statut="Dictée indisponible")
             return
-        self._dictee_base = self.champ.text()
+        self._dictee_base = self._dictee_vue = self.champ.text()
         self.voix.definir_langue(langue.langue())
         if not self.voix.demarrer():
             return
@@ -155,7 +167,7 @@ class Voix:
             self.voix.arreter()
             self.anim_ecoute.stop()
         self.champ.regler_discret(False)
-        self.champ.setPlaceholderText("Demande à Sigma")
+        self.champ.setPlaceholderText("Transcription…" if self.voix.attente else "Demande à Sigma")
         self.b_micro.icone = "micro"
         self.b_micro.setToolTip("Dicter  (Ctrl+Maj+Espace)")
         self.b_micro.update()
@@ -165,13 +177,21 @@ class Voix:
             self.champ.setFocus()
 
     def _dictee_provisoire(self, texte):
-        self.champ.setText(self._dictee_base + texte)
-        self.champ.regler_discret(True)
-        self.etat_bouton()
+        self._ecrire_dictee(texte, discret=True)
 
     def _dictee_confirme(self, texte):
-        self.champ.setText(self._dictee_base + texte)
-        self.champ.regler_discret(False)
+        self._ecrire_dictee(texte, discret=False)
+
+    def _ecrire_dictee(self, texte, discret):
+        # la transcription peut arriver apres l'arret : ne pas ecraser un champ deja modifie
+        if not self.voix.ecoute:
+            if self.champ.text() != self._dictee_vue:
+                return
+            if not self.voix.attente:
+                self.champ.setPlaceholderText("Demande à Sigma")
+        self._dictee_vue = self._dictee_base + texte
+        self.champ.setText(self._dictee_vue)
+        self.champ.regler_discret(discret and self.voix.ecoute)
         self.etat_bouton()
 
     def _dictee_erreur(self, message):
@@ -186,21 +206,18 @@ class Voix:
         texte = texte_a_copier(self.recu.strip())
         if not texte or self.busy:
             return
-        if (
-            not self._lecture_sans_pack
-            and not self._lecture_apres_pack
-            and not packs.voix_installe()
-        ):
-            self._lecture_apres_pack = True
-            self.statut = "Téléchargement du pack Voix (~300 Mo)…"
-            self.update()
-            self.lancer_pack("voix", suite=self._apres_pack_lire)
-            return
         ok, raison = voix.lecture_disponible()
         if not ok:
             self.afficher(raison, statut="Lecture indisponible")
             return
-        if not voix.lire(texte):
+        cle = self.cle_voix()
+        # voix naturelle si une cle existe et que l'envoi est permis, sinon voix Windows
+        naturelle = bool(cle) and not self._refus_voix() and not filtre_sensible.detecter(texte)[0]
+        if naturelle:
+            lancee = voix.lire(texte, cle, str(self.reglages.value("voix_nom", voix.VOIX[0])))
+        else:
+            lancee = voix.lire_windows(texte)
+        if not lancee:
             self.afficher(
                 "La lecture à voix haute est indisponible ici.", statut="Lecture indisponible"
             )
@@ -222,6 +239,9 @@ class Voix:
             self.lecture_active = False
             self.minuteur_lecture.stop()
             self._maj_lecture()
+            if voix.derniere_erreur:
+                self.statut = voix.derniere_erreur
+                self.update()
 
     def _maj_lecture(self):
         if self.lecture_active:

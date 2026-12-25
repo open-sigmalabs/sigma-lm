@@ -184,7 +184,7 @@ class TestDesignMaquettes(unittest.TestCase):
                 "Réglages…",
                 "Quitter",
                 "Quota",
-                "Modèle local",
+                "Sigma Nano 3",
                 "Recherche web",
             ],
             "en": [

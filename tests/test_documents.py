@@ -265,7 +265,9 @@ class TestDocumentDansLaBarre(_AvecFenetre, unittest.TestCase):
                 fen.p_document.click()
                 self.assertIsNone(fen.document)
                 self.assertTrue(fen.p_document.isHidden())
-                self.assertEqual(fen.height(), h1 - 36 - 10)  # H_PASTILLE + ECART
+                from interface import ECART, H_PASTILLE
+
+                self.assertEqual(fen.height(), h1 - H_PASTILLE - ECART)
             finally:
                 fen.close()
 

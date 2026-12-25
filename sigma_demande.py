@@ -121,6 +121,6 @@ def charger_police(app):
     app.setStyleSheet(
         c(
             "QToolTip { background: #f0f2f5; color: #1f1f1f; border: 1px solid #d5d9de; "
-            "border-radius: 8px; padding: 6px 10px; font-size: 12px; }"
+            "border-radius: 8px; padding: 4px 12px; font-size: 12px; }"
         )
     )

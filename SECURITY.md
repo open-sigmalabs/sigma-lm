@@ -95,7 +95,7 @@ Never commit private keys (`*.pem`, `*.key` are ignored by git).
 - **Skills:** skills are written by the user. They are not a mechanism for running code.
 - **Guided setup:** makes no network call, and local mode is the default choice.
 - **Local data:** the local model and notes stay on the machine. `Memoire/` and `.env` are never committed.
-- **Local voice:** dictation captures the microphone in memory only (no audio file) and transcribes with a local model; reading aloud uses a local neural voice (Piper) in memory, with the offline Windows voice (SAPI) as fallback. Audio is never sent over the network, even when online mode is on.
+- **Cloud voice:** without a key, dictation opens Windows voice typing (audio goes to Microsoft's online speech service) and reading aloud uses the offline Windows voice. With a Gemini key, sentences go to `gemini-3.5-transcribe` and answers to `gemini-3.8-flash-tts`. No dictation starts when the company policy forbids online use or the network is cut. Answers with detected personal data are read with the Windows voice only. Spoken audio cannot be filtered. Google's terms require Paid Services for apps offered to users in the EEA, Switzerland or the UK.
 
 ## Existing Security Measures
 

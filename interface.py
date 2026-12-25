@@ -89,7 +89,7 @@ MARGE = 18  # place pour l'ombre
 H_BARRE = 72
 
 
-ECART = 10
+ECART = 8
 
 
 RAYON = RAYON_L  # arrondi des cartes

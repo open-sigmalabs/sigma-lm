@@ -167,6 +167,7 @@ class Envoi(Pieces):
         self._reessai_local = False
         self._file_attente_ajoutee = False
         self._colab_consentement_propose = False
+        self._colab_a_demarrer = False
         self._tour_document = None
         self._skill_utilisee = ""
         self._sans_colab = False
@@ -392,7 +393,13 @@ class Envoi(Pieces):
             cle_refusee=self._cle_nim_invalide,
         )
         if decision.action == "refus":
-            self.afficher(langue.t(decision.message), DOUX, statut=decision.statut)
+            message = langue.t(decision.message)
+            if decision.statut == "Colab non démarré" and self.colab_demarrable():
+                self._colab_a_demarrer = True
+                message = langue.t(
+                    "La session Colab n'est pas démarrée. Démarre-la, puis clique sur Réessayer."
+                )
+            self.afficher(message, DOUX, statut=decision.statut)
             return
         action, motif = decision.action, decision.motif
         self._sans_colab, self._categorie_nim = decision.sans_colab, decision.categorie_nim

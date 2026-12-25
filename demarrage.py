@@ -257,10 +257,10 @@ class EcranDemarrage(QWidget):
         )
 
         racine = QVBoxLayout(self)
-        racine.setContentsMargins(MARGE + 26, MARGE + 20, MARGE + 26, MARGE + 20)
-        racine.setSpacing(10)
+        racine.setContentsMargins(MARGE + 24, MARGE + 24, MARGE + 24, MARGE + 24)
+        racine.setSpacing(16)
 
-        racine.addSpacing(50)
+        racine.addSpacing(48)
 
         self.barre = _BarreProgression(self)
         racine.addWidget(self.barre)
@@ -287,13 +287,13 @@ class EcranDemarrage(QWidget):
             "QPushButton { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
             "border-radius: 18px; padding: 8px 16px; font-size: 13px; font-weight: 600; }"
             "QPushButton:hover { background: #f1f4f9; }"
-            "QPushButton:focus { border: 2px solid #3a6fd8; padding: 7px 15px; }"
+            "QPushButton:focus { border: 2px solid #3a6fd8; padding: 6px 14px; }"
         )
         style_pri = c(
             "QPushButton { background: #3a6fd8; color: #ffffff; border: 1px solid #3a6fd8; "
             "border-radius: 18px; padding: 8px 16px; font-size: 13px; font-weight: 600; }"
             "QPushButton:hover { background: #2f5fc0; border-color: #2f5fc0; }"
-            "QPushButton:focus { border: 2px solid #1f4fb4; padding: 7px 15px; }"
+            "QPushButton:focus { border: 2px solid #1f4fb4; padding: 6px 14px; }"
         )
         self.b_reessayer.setStyleSheet(style_btn)
         self.b_cle.setStyleSheet(style_btn)

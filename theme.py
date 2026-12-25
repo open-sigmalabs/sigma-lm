@@ -33,6 +33,11 @@ def _sombre():
 
 SOMBRE = _sombre()
 
+# Regle 60-30-10 (valeurs claires ; c() donne l'equivalent sombre)
+DOMINANTE = "#f8f9fb"  # 60 % : fond des fenetres
+SECONDAIRE = "#f0f2f5"  # 30 % : colonne de navigation, cartes, feuille du menu
+ACCENT = "#3a6fd8"  # 10 % : action principale, selection, focus. Jamais en decor.
+
 # couleur claire -> couleur sombre (Material 3 : surfaces tonales, palette Google)
 _NUIT = {
     # page, surfaces tonales et contours fins

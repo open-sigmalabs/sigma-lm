@@ -9,6 +9,16 @@ from PySide6.QtGui import QColor, QPen
 
 from theme import SOMBRE
 
+# Espacement : grille de 4 px. Le pas dit la relation entre deux elements.
+E1 = 4  # un libelle et sa valeur ou sa description
+E2 = 8  # controles d'un meme groupe
+E3 = 12  # marge interne horizontale, icone et texte
+E4 = 16  # blocs d'une meme page, marge interne d'une carte
+E6 = 24  # marges de fenetre, sections
+E8 = 32  # grande separation
+CONTROLE = 36  # hauteur des boutons et champs
+COLONNE = 252  # colonne secondaire des reglages : 30 % de la carte (844 px)
+
 # Rayons (px) : une echelle courte, du plus petit au plus grand
 RAYON_S = 10  # lignes de menu, petits controles
 RAYON_M = 16  # menus flottants

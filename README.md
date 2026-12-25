@@ -34,23 +34,23 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 ## Screenshots
 
 <p align="center">
-  <img src="screenshots/bar-v005-2.png" alt="Sigma floating bar" width="520">
+  <img src="screenshots/bar-v005-3.png" alt="Sigma floating bar" width="520">
 </p>
 
-<p align="center"><i>The floating bar: input field, online model selector (Auto), microphone, Send and Close.</i></p>
+<p align="center"><i>The floating bar: the Auto model selector, the microphone, send and close buttons, and the input field.</i></p>
 
 <p align="center">
-  <img src="screenshots/answer-v005-2.png" alt="Answer in the floating bar" width="520">
+  <img src="screenshots/answer-v005-3.png" alt="Answer in the floating bar" width="520">
 </p>
 
 <p align="center"><i>An answer in the bar, with Copy the answer, New chat, Try again and Read.</i></p>
 
 <p align="center">
-  <img src="screenshots/settings-v005-2.png" alt="Settings window" width="420">
-  <img src="screenshots/shortcuts-v005-2.png" alt="Shortcuts help window" width="400">
+  <img src="screenshots/settings-v005-3.png" alt="Settings window" width="420">
+  <img src="screenshots/shortcuts-v005-3.png" alt="Shortcuts help window" width="400">
 </p>
 
-<p align="center"><i>Left: settings (Model and send, Privacy, System, MCP, Mode, Voice). Right: shortcuts help.</i></p>
+<p align="center"><i>Left: settings with titled cards (Model and sending, Privacy, System, MCP, Mode, Voice). Right: shortcuts help.</i></p>
 
 ## Highlights
 
@@ -59,7 +59,7 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 | **Interface** | Floating bar toggled with `Ctrl+Alt+G`, system tray icon, single instance. |
 | **Base (lightweight)** | `Sigma.exe` + the regex PII filter (zero MB) + SymPy. Colab T4 (Gemma 4 26B) and NVIDIA NIM work right away without any local model, voice model or PII model. |
 | **Optional offline pack (~850 MB)** | llama.cpp (`llama-server.exe`) + a GGUF model of your choice (`gemma-3-1b-it` Q4_K_M recommended). Downloaded only when you enable the offline mode, click **Installer le secours local**, or install a local model in Settings. Sigma starts the server at `http://127.0.0.1:1234` and keeps it running. |
-| **Optional voice pack (~300 MB)** | Piper (read-aloud) and faster-whisper tiny (dictation). Downloaded only the first time you click **Lire** or the microphone button. The offline Windows voice remains the fallback for read-aloud. |
+| **Voice (free)** | Windows voice typing (Win+H) and the Windows voice. No key, no model to install. A Gemini key optionally gives a more natural voice. |
 | **Optional privacy pack (~107 MB)** | piily-small ONNX model (names, addresses, numbers without a fixed format). Offered only in **Réglages → Confidentialité**, under advanced settings. |
 | **Free Colab model (optional)** | Menu **Modèle Colab (gratuit)…**: sign in with Google (paste the code Google shows), then **Démarrer la session**. Sigma creates or reuses a Google Cloud project, opens a free T4 Colab session through the official Colab API/MCP endpoint, and installs llama.cpp and Gemma 4 26B A4B (`UD-IQ3_XXS`, 11.4 GB) inside Colab. No public tunnel, no model on the PC. An optional switch (off by default) keeps a copy of the model in your Google Drive (11 to 14 GB) for faster restarts. If the session expires, Sigma never calls NVIDIA without consent. Needs Internet; Google's free limits apply. |
 | **Online models** | NVIDIA Nemotron Ultra 550B for online text (pseudonymised first), Nemotron VL for images. Optional, consent-gated. |
@@ -107,9 +107,9 @@ To report a vulnerability, **do not open a public issue**. Use the private advis
 
 - Windows 10 or 11
 - Python 3.12 (tested with 3.12.10), only for the command-line install; the lightweight installer and the executable need no Python
-- No local model is needed by default: Colab (Gemma 4 26B) and NVIDIA NIM work immediately. Optional packs are downloaded on demand with SHA-256 verification: offline pack (~850 MB: llama.cpp `b13523` CPU build + chosen GGUF model, only when offline mode is enabled or **Installer le secours local** is clicked), privacy pack (~107 MB, piily-small ONNX, only in Réglages → Confidentialité) and voice pack (~300 MB: Piper + faster-whisper tiny + their Python wheels in `modeles/voix_py/`, downloaded the first time you click **Lire** or the microphone). `installer.ps1` downloads llama.cpp and a model only when you pass `-Model`.
+- No local model is needed by default: Colab (Gemma 4 26B) and NVIDIA NIM work immediately. Optional packs are downloaded on demand with SHA-256 verification: offline pack (~850 MB: llama.cpp `b13523` CPU build + chosen GGUF model, only when offline mode is enabled or **Installer le secours local** is clicked), privacy pack (~107 MB, piily-small ONNX, only in Réglages → Confidentialité). `installer.ps1` downloads llama.cpp and a model only when you pass `-Model`.
 - *(Optional)* An NVIDIA API key for remote models and vision
-- *(Optional)* Local voice: microphone dictation and read-aloud, downloaded automatically as the voice pack on first click. Reading aloud uses the local neural Piper voice (`fr_FR-siwis-medium`), with the offline Windows voice as fallback. A cloned voice can replace Piper: put the reference sample in `modeles/voix_clonee/reference.wav` and a 4-second extract in `reference_moss.wav`, the MOSS-TTS-Nano ONNX models (int8, about 280 MB, no PyTorch) in `modeles/voix_clonee/moss/MOSS-TTS-Nano-100M-ONNX/` and `modeles/voix_clonee/moss/MOSS-Audio-Tokenizer-Nano-ONNX/`, and the small runtime (`onnx_tts_runtime.py`, `ort_cpu_runtime.py`, soundfile, sentencepiece, onnxruntime) in `modeles/voix_clonee/moss/py/`; Sigma then reads aloud with the cloned voice, entirely offline.
+- *(Optional)* Voice: free by default (Windows voice typing sends audio to Microsoft; reading aloud is offline). With a Gemini key in Settings → Voice, dictation and reading use the Gemini API; users in the EEA, Switzerland or the UK need a key with billing enabled.
 
 ## Installation
 
@@ -263,7 +263,7 @@ Requests are routed in the following order:
 | `securite.py` | Post-quantum key envelope and block neutralization |
 | `memoire_obsidian.py` | Markdown notes, vectors, context recovery |
 | `serveur_local.py`, `modeles_locaux.py` | Local model management: starts `llama-server.exe` (`llama/`, `modeles/`, `modeles/choisi.txt`), keeps it running after Sigma exits, downloads optional GGUF models (SHA-256 verified) |
-| `packs.py` | Optional packs downloaded on demand with progress and SHA-256 checks: offline (`hors_ligne`: llama.cpp + GGUF), privacy (`confidentialite`: piily-small ONNX) and voice (`voix`: Piper + faster-whisper tiny + Python wheels in `modeles/voix_py/`) |
+| `packs.py` | Optional packs downloaded on demand with progress and SHA-256 checks: offline (`hors_ligne`: llama.cpp + GGUF) and privacy (`confidentialite`: piily-small ONNX) |
 | `colab_sigma.py` | Free Colab model: Google OAuth flow, automatic Google Cloud project creation and Colab API enabling, optional Google Drive model cache, official Colab API/MCP calls, free T4 session creation, llama.cpp + Gemma 4 26B A4B setup in Colab, per-question requests through the authenticated MCP endpoint, session stop. No public tunnel |
 | `chemins.py`, `build_exe.ps1` | Resource and data folders (source and frozen exe); PyInstaller build of `dist\Sigma.exe` |
 | `langue.py` | Interface language: English (default) or French. Setting in Réglages → Système or in the first setup page; the value is stored in QSettings key `langue`; changing it restarts Sigma. Translates widgets, menus, dialogs, status messages and model instructions |

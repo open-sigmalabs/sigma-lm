@@ -1,176 +1,189 @@
-"""Voix locale de Sigma (0.0.5) : dictee en temps reel et lecture a voix haute.
+"""Voix de Sigma, sans modele vocal a installer.
 
-Tout reste sur la machine :
-- la dictee capte le micro avec QAudioSource (mono, 16 kHz), garde l'audio EN MEMOIRE
-  seulement (jamais de fichier), et le transcrit avec un modele de parole local
-  (faster-whisper, dossier `modeles/whisper-tiny`) ;
-- la lecture utilise la voix clonee locale (MOSS-TTS-Nano ONNX, reference audio
-  dans `modeles/voix_clonee/reference_moss.wav` et moteur dans
-  `modeles/voix_clonee/moss/`), sinon la voix neuronale Piper (`modeles/piper/`),
-  sinon la voix Windows (SAPI).
-Aucune donnee ne part sur le reseau, meme si le mode en ligne est actif.
+Sans cle (par defaut, gratuit) : saisie vocale de Windows (Win+H, cloud Microsoft)
+pour dicter, voix de Windows (SAPI) pour lire.
+Avec une cle Gemini (facultative), pour une voix plus naturelle :
+- Dictee : le micro est capte en memoire (16 kHz mono, jamais de fichier) ; chaque
+  phrase, coupee sur un silence, est envoyee a `gemini-3.5-transcribe`.
+- Lecture : la reponse est envoyee a `gemini-3.8-flash-tts`, qui rend un WAV joue
+  en memoire.
 
-Le module s'importe sans QtMultimedia ni faster-whisper : s'il manque quelque chose,
-`disponibilite()` le dit et l'interface grise le bouton, sans jamais planter.
+L'audio et le texte lu quittent donc la machine, vers Google, avec la cle de
+l'utilisateur. Les controles (entreprise, reseau coupe, donnees personnelles)
+sont faits par `barre_voix` avant l'envoi.
 """
 
 from __future__ import annotations
 import journal
 
+import base64
 import importlib.util
 import io
-import os
+import json
+import queue
 import re
 import subprocess
 import sys
-import tempfile
 import threading
-import time
+import urllib.error
+import urllib.request
 import wave
 from array import array
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from chemins import DOSSIER_APP
+import reseau
+
+API = "https://generativelanguage.googleapis.com/v1beta/models/"
+MODELE_DICTEE = "gemini-3.5-transcribe"
+MODELE_LECTURE = "gemini-3.8-flash-tts"
+VOIX = ("Kore", "Aoede", "Leda", "Puck", "Charon")
+CODES_LANGUE = {"fr": "fr-FR", "en": "en-US"}
 
 FREQUENCE = 16000  # Hz, mono, 16 bits
 OCTETS_PAR_SECONDE = FREQUENCE * 2
-PAS = 1.0  # une transcription par seconde d'audio recu
-MAX_SEGMENT = 10.0  # au-dela, le texte du segment est « confirme » et l'audio repart a zero
-SILENCE_RMS = 5  # en dessous : silence (int16)
-SILENCE_DUREE = 0.8  # secondes de silence qui confirment un segment
-NOM_MODELE = "tiny"
-DOSSIER_MODELE = DOSSIER_APP / "modeles" / "whisper-tiny"
-DOSSIER_PIPER = DOSSIER_APP / "modeles" / "piper"
-NOM_VOIX_PIPER = "fr_FR-siwis-medium"
-FICHIER_PIPER = DOSSIER_PIPER / f"{NOM_VOIX_PIPER}.onnx"
-DOSSIER_CLONE = DOSSIER_APP / "modeles" / "voix_clonee"
-REFERENCE_CLONE = DOSSIER_CLONE / "reference_moss.wav"
-DOSSIER_MOSS = DOSSIER_CLONE / "moss"
-DOSSIER_PY_CLONE = DOSSIER_MOSS / "py"
-DOSSIER_MOSS_LM = DOSSIER_MOSS / "MOSS-TTS-Nano-100M-ONNX"
-DOSSIER_MOSS_CODEC = DOSSIER_MOSS / "MOSS-Audio-Tokenizer-Nano-ONNX"
-DOSSIER_VOIX_PY = DOSSIER_APP / "modeles" / "voix_py"
-_runtime_voix_prepare = False
+MAX_SEGMENT = 20.0  # sans silence, on envoie quand meme apres ce delai
+SEUIL_VOIX = 80  # niveau efficace au-dessus duquel on considere que quelqu'un parle
+SILENCE_DUREE = 0.8  # secondes de silence qui terminent une phrase
 
 
-def preparer_runtime_voix_py() -> None:
-    """Rend le moteur du pack Voix importable (roues extraites dans modeles/voix_py)."""
-    global _runtime_voix_prepare
-    if not DOSSIER_VOIX_PY.is_dir() or _runtime_voix_prepare:
-        return
-    _runtime_voix_prepare = True
-    chemin = str(DOSSIER_VOIX_PY)
-    if chemin not in sys.path:
-        sys.path.insert(0, chemin)
-    if hasattr(os, "add_dll_directory"):
-        for dossier in [DOSSIER_VOIX_PY, *DOSSIER_VOIX_PY.rglob("*")]:
-            if not dossier.is_dir():
-                continue
-            try:
-                if any(p.suffix.lower() in (".pyd", ".dll") for p in dossier.iterdir()):
-                    os.add_dll_directory(str(dossier))
-            except Exception as exc:
-                journal.exception("voix_dll", exc)
-    try:
-        importlib.invalidate_caches()
-    except Exception as exc:
-        journal.exception("voix_cache", exc)
-
-
-def _whisper_present() -> bool:
-    return (DOSSIER_MODELE / "model.bin").is_file() and (DOSSIER_MODELE / "config.json").is_file()
-
-
-def pack_voix_pret() -> bool:
-    """Vrai si le pack Voix (Piper + faster-whisper + modeles) est complet."""
-    preparer_runtime_voix_py()
-    return bool(
-        _piper_pret()
-        and _whisper_present()
-        and importlib.util.find_spec("faster_whisper") is not None
+def _appeler(modele: str, corps: dict, cle: str, delai: float = 30.0) -> list:
+    """Un appel generateContent ; rend les « parts » de la reponse."""
+    url = f"{API}{modele}:generateContent"
+    reseau.verifier(url)
+    requete = urllib.request.Request(
+        url,
+        data=json.dumps(corps).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-goog-api-key": cle},
     )
-
-
-# ------------------------------------------------------------ disponibilite
-def _audio_present() -> bool:
-    """Un module de capture audio est-il disponible (sounddevice, sinon QtMultimedia) ?"""
-    for nom in ("sounddevice", "PySide6.QtMultimedia"):
-        try:
-            if importlib.util.find_spec(nom) is not None:
-                return True
-        except Exception as exc:
-            journal.exception("voix_capture_disponible", exc)
     try:
-        from PySide6 import QtMultimedia  # noqa: F401
+        with urllib.request.urlopen(requete, timeout=delai) as reponse:
+            donnees = json.load(reponse)
+    except urllib.error.HTTPError as exc:
+        journal.evenement("voix_cloud_http", code=exc.code)
+        if exc.code in (401, 403):
+            raise RuntimeError("Clé Gemini refusée : vérifie-la dans Réglages → Voix.") from exc
+        if exc.code == 429:
+            raise RuntimeError("Quota Gemini atteint : réessaie dans une minute.") from exc
+        raise RuntimeError(f"Le service vocal a répondu par une erreur ({exc.code}).") from exc
+    except OSError as exc:
+        raise RuntimeError("Service vocal injoignable : vérifie la connexion.") from exc
+    candidats = donnees.get("candidates") or [{}]
+    return (candidats[0].get("content") or {}).get("parts") or []
 
-        return True
-    except Exception:
-        return False
+
+def _wav(pcm: bytes, frequence: int) -> bytes:
+    tampon = io.BytesIO()
+    with wave.open(tampon, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(frequence)
+        w.writeframes(pcm)
+    return tampon.getvalue()
+
+
+def transcrire(donnees: bytes, langue: str = "fr", cle: str = "") -> str:
+    """Transcrit un morceau d'audio (PCM 16 kHz mono 16 bits)."""
+    if not donnees:
+        return ""
+    audio = base64.b64encode(_wav(donnees, FREQUENCE)).decode("ascii")
+    corps = {
+        "contents": [{"parts": [{"inlineData": {"mimeType": "audio/wav", "data": audio}}]}],
+        "generationConfig": {
+            "audioTranscriptionConfig": {"languageCodes": [CODES_LANGUE.get(langue, "fr-FR")]}
+        },
+    }
+    parts = _appeler(MODELE_DICTEE, corps, cle)
+    return " ".join(str(p.get("text", "")).strip() for p in parts).strip()
+
+
+def synthetiser(texte: str, cle: str, voix: str = VOIX[0]) -> bytes:
+    """Rend le texte lu, au format WAV."""
+    corps = {
+        "contents": [{"role": "user", "parts": [{"text": texte}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"voice": voix if voix in VOIX else VOIX[0]}},
+        },
+    }
+    for part in _appeler(MODELE_LECTURE, corps, cle, delai=60.0):
+        if "inlineData" in part:
+            son = base64.b64decode(part["inlineData"]["data"])
+            return son if son[:4] == b"RIFF" else _wav(son, 24000)
+    raise RuntimeError("Le service vocal n'a pas renvoyé de son.")
+
+
+def _audio_present() -> bool:
+    return any(importlib.util.find_spec(m) for m in ("sounddevice", "PySide6.QtMultimedia"))
 
 
 def disponibilite() -> tuple[bool, str]:
-    """La dictee locale peut-elle demarrer ? (module audio, pack Voix telecharge)."""
-    preparer_runtime_voix_py()
+    """La dictee peut-elle demarrer ? (il faut seulement de quoi capter le micro)."""
     if not _audio_present():
-        return False, ("La dictée a besoin du module audio de PySide6 (QtMultimedia), absent ici.")
-    if importlib.util.find_spec("faster_whisper") is None or not _whisper_present():
-        return False, (
-            "La dictée a besoin du pack Voix (~300 Mo). Il se télécharge "
-            "automatiquement au premier clic sur le micro."
-        )
+        return False, "La dictée a besoin du module audio de PySide6 (QtMultimedia), absent ici."
     return True, ""
-
-
-def _piper_pret() -> bool:
-    """Voix neuronale locale installee (module piper_tts + modele fr_FR-siwis-medium) ?"""
-    preparer_runtime_voix_py()
-    if importlib.util.find_spec("piper_tts") is None:
-        return False
-    return FICHIER_PIPER.is_file() and FICHIER_PIPER.with_suffix(".onnx.json").is_file()
-
-
-def _preparer_clone() -> None:
-    """Rend le moteur MOSS (installe dans `modeles/voix_clonee/moss/py`) importable."""
-    if not DOSSIER_PY_CLONE.is_dir():
-        return
-    chemin = str(DOSSIER_PY_CLONE)
-    if chemin in sys.path:
-        sys.path.remove(chemin)
-    sys.path.insert(0, chemin)
-    if hasattr(os, "add_dll_directory"):
-        for dossier in (
-            DOSSIER_PY_CLONE,
-            DOSSIER_PY_CLONE / "sentencepiece.libs",
-            DOSSIER_PY_CLONE / "_soundfile_data",
-        ):
-            if dossier.is_dir():
-                try:
-                    os.add_dll_directory(str(dossier))
-                except Exception as exc:
-                    journal.exception("voix_dll_clone", exc)
-
-
-def _voix_clonee_pret() -> bool:
-    """Voix clonee prete : reference audio, modeles MOSS et moteur importable ?"""
-    if not REFERENCE_CLONE.is_file():
-        return False
-    if not (DOSSIER_MOSS_LM / "moss_tts_prefill.onnx").is_file():
-        return False
-    if not (DOSSIER_MOSS_CODEC / "moss_audio_tokenizer_decode_full.onnx").is_file():
-        return False
-    try:
-        _preparer_clone()
-        return importlib.util.find_spec("onnx_tts_runtime") is not None
-    except Exception:
-        return False
 
 
 def lecture_disponible() -> tuple[bool, str]:
-    """La lecture a voix haute est locale (Piper, ou voix Windows SAPI en repli)."""
+    """La lecture passe par le lecteur audio de Windows."""
     if sys.platform != "win32":
-        return False, "La lecture à voix haute utilise la voix Windows : indisponible ici."
+        return False, "La lecture à voix haute utilise le son de Windows : indisponible ici."
     return True, ""
+
+
+# ------------------------------------------------------------ sans cle : Windows
+def dictee_windows() -> bool:
+    """Ouvre la saisie vocale de Windows (Win+H) : gratuite, sans cle, cloud Microsoft.
+
+    Le texte est saisi par Windows dans le champ qui a le focus.
+    """
+    if sys.platform != "win32":
+        return False
+    import ctypes
+
+    appuyer = getattr(ctypes, "windll").user32.keybd_event
+    ctrl, maj, windows, h, relache = 0x11, 0x10, 0x5B, 0x48, 0x2
+    for touche in (ctrl, maj):  # encore enfoncees si on vient du raccourci Ctrl+Maj+Espace
+        appuyer(touche, 0, relache, 0)
+    appuyer(windows, 0, 0, 0)
+    appuyer(h, 0, 0, 0)
+    appuyer(h, 0, relache, 0)
+    appuyer(windows, 0, relache, 0)
+    return True
+
+
+def lire_windows(texte: str) -> bool:
+    """Lit avec la voix installee dans Windows (SAPI), en francais si disponible."""
+    global _processus_lecture, derniere_erreur
+    arreter_lecture()
+    texte = _texte_lisible(texte)
+    if not texte or sys.platform != "win32":
+        return False
+    derniere_erreur = ""
+    script = (
+        "Add-Type -AssemblyName System.Speech;"
+        "[Console]::InputEncoding = [System.Text.Encoding]::UTF8;"
+        "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
+        "try { $s.SelectVoiceByHints('NotSet', 'NotSet', 0, "
+        "[System.Globalization.CultureInfo]'fr-FR') } catch {};"
+        "$t = [Console]::In.ReadToEnd();"
+        "if ($t) { $s.Speak($t) }"
+    )
+    try:
+        _processus_lecture = subprocess.Popen(
+            ["powershell", "-NoProfile", "-Command", script],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        _processus_lecture.stdin.write(texte.encode("utf-8"))
+        _processus_lecture.stdin.close()
+    except OSError as exc:
+        journal.exception("voix_windows", exc)
+        _processus_lecture = None
+        return False
+    return True
 
 
 # ------------------------------------------------------------ audio
@@ -185,41 +198,6 @@ def _rms(donnees: bytes) -> float:
     if not echantillons:
         return 0.0
     return (sum(v * v for v in echantillons) / len(echantillons)) ** 0.5
-
-
-_transcripteur = None
-
-
-def transcrire(donnees: bytes, langue: str = "fr") -> str:
-    """Transcrit un morceau d'audio (PCM 16 kHz mono 16 bits) avec le modele local."""
-    global _transcripteur
-    if not donnees:
-        return ""
-    preparer_runtime_voix_py()
-    try:
-        import numpy as np
-        from faster_whisper import WhisperModel
-    except Exception as exc:
-        raise RuntimeError(
-            "La dictée a besoin du pack Voix (~300 Mo). Il se télécharge "
-            "automatiquement au premier clic sur le micro."
-        ) from exc
-    if _transcripteur is None:
-        if not _whisper_present():
-            raise RuntimeError(
-                "Le modèle vocal est absent : télécharge le pack Voix "
-                "(premier clic sur le micro ou Lire)."
-            )
-        _transcripteur = WhisperModel(str(DOSSIER_MODELE), device="cpu", compute_type="int8")
-    flottants = np.frombuffer(donnees[: len(donnees) // 2 * 2], dtype="<i2").astype("float32")
-    flottants = flottants / 32768.0
-    niveau = _rms(donnees)
-    if niveau > 8:  # micro faible : on remonte le signal avant Whisper
-        flottants = flottants * min(40.0, 3000.0 / niveau)
-    segments, _info = _transcripteur.transcribe(
-        flottants, language=(langue or "fr"), beam_size=1, vad_filter=False
-    )
-    return " ".join(s.text.strip() for s in segments).strip()
 
 
 class _FluxSon:
@@ -326,32 +304,39 @@ class _SourceQt:
 
 # ------------------------------------------------------------ dictee
 class Dictee(QObject):
-    """Dictee locale : capte le micro, transcrit par morceaux d'une seconde.
+    """Capte le micro et transcrit chaque phrase dans un fil a part.
 
     Signaux :
-    - `provisoire(texte)` : texte en cours (confirme + segment courant) ;
-    - `confirme(texte)` : texte du segment fige (apres un silence ou 10 s) ;
-    - `erreur(message)` : probleme lisible (micro, modele...).
+    - `provisoire(texte)` : texte dicte jusqu'ici ;
+    - `confirme(texte)` : le meme, une fois une phrase transcrite ;
+    - `erreur(message)` : probleme lisible (micro, cle, reseau...).
     """
 
     provisoire = Signal(str)
     confirme = Signal(str)
     erreur = Signal(str)
     etat = Signal(bool)
+    _resultat = Signal(int, str, str)  # session, texte, erreur
 
-    def __init__(self, parent=None, source=None, transcribe=None, langue="fr"):
+    def __init__(self, parent=None, source=None, transcribe=None, langue="fr", cle=None):
         super().__init__(parent)
         self._parent = parent
         self._source = source  # fourni par les tests (faux micro)
-        self._transcribe = transcribe or transcrire
+        self._cle = cle or (lambda: "")
+        self._transcribe = transcribe or (lambda d, lg: transcrire(d, lg, self._cle()))
         self._langue = langue or "fr"
         self._ecoute = False
         self._appareil = None
         self._segment = bytearray()
+        self._parle = False
         self._confirme = ""
-        self._dernier = ""
+        self._session = 0
+        self.attente = 0  # phrases envoyees, pas encore revenues
         self.en_pause = False
         self.volume = 0.0  # niveau du dernier morceau (anime l'ecran d'ecoute)
+        self._file: queue.Queue = queue.Queue()
+        self._fil = None
+        self._resultat.connect(self._recevoir)
         self._timer = QTimer(self, interval=100, timeout=self._lire)
 
     @property
@@ -363,7 +348,6 @@ class Dictee(QObject):
             self._langue = langue
 
     def disponible(self) -> tuple[bool, str]:
-        """Pret a demarrer ? Une source fournie (tests, autre materiel) dispense du controle."""
         if self._source is not None:
             return True, ""
         return disponibilite()
@@ -386,9 +370,11 @@ class Dictee(QObject):
             self._appareil = None
             self.erreur.emit(str(exc))
             return False
+        self._session += 1
+        self.attente = 0
         self._segment = bytearray()
+        self._parle = False
         self._confirme = ""
-        self._dernier = ""
         self._ecoute = True
         self.en_pause = False
         self.volume = 0.0
@@ -405,18 +391,8 @@ class Dictee(QObject):
         if not self.en_pause:  # en pause, le micro est deja coupe
             self._couper_source()
         self.en_pause = False
-        self._vider_segment()
+        self._envoyer_segment()
         self.etat.emit(False)
-
-    def _vider_segment(self) -> None:
-        """Transcrit le dernier morceau pour ne rien perdre."""
-        segment, self._segment = self._segment, bytearray()
-        dernier, self._dernier = self._dernier, ""
-        self.volume = 0.0
-        if segment:
-            texte = self._transcrire(segment) or dernier
-            if texte:
-                self._confirmer(texte)
 
     def mettre_en_pause(self) -> None:
         """Coupe vraiment le micro, sans perdre le texte deja dicte."""
@@ -426,7 +402,7 @@ class Dictee(QObject):
         self._appareil = None
         self._couper_source()
         self.en_pause = True
-        self._vider_segment()
+        self._envoyer_segment()
 
     def reprendre(self) -> bool:
         if not self._ecoute or not self.en_pause:
@@ -459,74 +435,63 @@ class Dictee(QObject):
         if donnees:
             self.traiter(donnees)
 
-    # --- traitement (appele par le timer, ou directement en test)
     def traiter(self, donnees: bytes) -> None:
-        """Ajoute de l'audio (PCM 16 kHz mono). Une transcription par seconde d'audio."""
+        """Ajoute de l'audio ; une phrase part au cloud quand un silence la termine."""
         if not donnees or self.en_pause:
             return
         self.volume = _rms(donnees)
+        self._parle = self._parle or self.volume >= SEUIL_VOIX
         self._segment.extend(donnees)
-        if len(self._segment) < int(PAS * OCTETS_PAR_SECONDE):
+        if not self._parle:  # rien a envoyer : on ne garde qu'une seconde d'amorce
+            del self._segment[:-OCTETS_PAR_SECONDE]
             return
-        texte = self._transcrire(self._segment)
+        fin = self._segment[-int(SILENCE_DUREE * OCTETS_PAR_SECONDE) :]
+        if _rms(fin) < SEUIL_VOIX or len(self._segment) >= MAX_SEGMENT * OCTETS_PAR_SECONDE:
+            self._envoyer_segment()
+
+    def _envoyer_segment(self) -> None:
+        segment, self._segment = bytes(self._segment), bytearray()
+        parle, self._parle = self._parle, False
+        self.volume = 0.0
+        if not parle:
+            return
+        if self._fil is None:
+            self._fil = threading.Thread(target=self._travailler, daemon=True)
+            self._fil.start()
+        self.attente += 1
+        self._file.put((self._session, segment, self._langue))
+
+    def _travailler(self) -> None:
+        """Un seul fil : les phrases reviennent dans l'ordre ou elles ont ete dites."""
+        while True:
+            session, segment, langue = self._file.get()
+            try:
+                texte, probleme = str(self._transcribe(segment, langue) or "").strip(), ""
+            except Exception as exc:
+                texte, probleme = "", str(exc)
+            try:
+                self._resultat.emit(session, texte, probleme)
+            except RuntimeError:
+                return  # fenetre fermee pendant l'appel
+
+    def _recevoir(self, session: int, texte: str, probleme: str) -> None:
+        if session != self._session:
+            return
+        self.attente -= 1
+        if probleme:
+            self.erreur.emit(probleme)
+            return
         if texte:
-            self._dernier = texte
-        provisoire = (self._confirme + " " + (texte or self._dernier)).strip()
-        if provisoire:
-            self.provisoire.emit(provisoire)
-        fin_audio = self._segment[-int(SILENCE_DUREE * OCTETS_PAR_SECONDE) :]
-        duree = len(self._segment) / OCTETS_PAR_SECONDE
-        if _rms(fin_audio) < SILENCE_RMS or duree >= MAX_SEGMENT:
-            suite = texte or self._dernier
-            self._segment = bytearray()
-            self._dernier = ""
-            if suite:
-                self._confirmer(suite)
-
-    def _transcrire(self, donnees) -> str:
-        try:
-            return str(self._transcribe(bytes(donnees), self._langue) or "").strip()
-        except Exception as exc:
-            self.erreur.emit(str(exc))
-            return ""
-
-    def _confirmer(self, texte: str) -> None:
-        ancre = self._confirme
-        if ancre and texte.startswith(ancre):
-            self._confirme = texte
-        else:
             self._confirme = (self._confirme + " " + texte).strip()
         self.provisoire.emit(self._confirme)
         self.confirme.emit(self._confirme)
 
 
-# ------------------------------------------------------------ lecture (Piper, repli SAPI)
-_processus_lecture = None
-_voix_piper = None
-_voix_moss = None
+# ------------------------------------------------------------ lecture
 _fil_lecture = None
 _arret_lecture = None
-_fin_lecture = 0.0
-
-
-def _charger_piper():
-    global _voix_piper
-    if _voix_piper is None and _piper_pret():
-        from piper_tts import PiperVoice
-
-        _voix_piper = PiperVoice.load(str(FICHIER_PIPER))
-    return _voix_piper
-
-
-def _charger_moss():
-    """Charge le moteur MOSS-TTS-Nano (voix clonee) une seule fois, en local."""
-    global _voix_moss
-    if _voix_moss is None and _voix_clonee_pret():
-        _preparer_clone()
-        from onnx_tts_runtime import OnnxTtsRuntime
-
-        _voix_moss = OnnxTtsRuntime(model_dir=str(DOSSIER_MOSS), thread_count=4)
-    return _voix_moss
+derniere_erreur = ""
+_processus_lecture = None
 
 
 def _texte_lisible(texte: str) -> str:
@@ -537,43 +502,7 @@ def _texte_lisible(texte: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
-def _lire_piper(texte: str, arret: threading.Event) -> None:
-    """Synthese neuronale locale puis lecture en memoire (aucun fichier)."""
-    global _fin_lecture
-    try:
-        import winsound
-
-        voix_piper = _charger_piper()
-        if voix_piper is None:
-            return
-        morceaux = list(voix_piper.synthesize(texte))
-        if arret.is_set() or not morceaux:
-            return
-        premier = morceaux[0]
-        tampon = io.BytesIO()
-        with wave.open(tampon, "wb") as w:
-            w.setnchannels(premier.sample_channels)
-            w.setsampwidth(premier.sample_width)
-            w.setframerate(premier.sample_rate)
-            octets = 0
-            for morceau in morceaux:
-                donnees = morceau.audio_int16_bytes
-                w.writeframes(donnees)
-                octets += len(donnees)
-        if arret.is_set():
-            return
-        duree = octets / max(
-            1, premier.sample_rate * premier.sample_width * premier.sample_channels
-        )
-        if not arret.is_set():
-            _fin_lecture = time.monotonic() + duree
-            winsound.PlaySound(tampon.getvalue(), winsound.SND_MEMORY)
-            _fin_lecture = 0.0
-    except Exception:
-        _fin_lecture = 0.0
-
-
-def _decouper_texte(texte: str, taille: int = 280) -> list[str]:
+def _decouper_texte(texte: str, taille: int = 1200) -> list[str]:
     """Decoupe un texte long en phrases (chaque phrase est lue separement)."""
     phrases = [p.strip() for p in re.split(r"(?<=[.!?…])\s+", texte) if p.strip()]
     morceaux: list[str] = []
@@ -589,126 +518,47 @@ def _decouper_texte(texte: str, taille: int = 280) -> list[str]:
     return morceaux or [texte]
 
 
-def _lire_moss(texte: str, arret: threading.Event) -> None:
-    """Synthese avec la voix clonee (MOSS-TTS-Nano ONNX) puis lecture en memoire."""
-    global _fin_lecture
+def _jouer(texte: str, cle: str, voix: str, arret: threading.Event) -> None:
+    global derniere_erreur
     try:
-        import numpy as np
         import winsound
 
-        moteur = _charger_moss()
-        if moteur is None:
-            return
         for morceau in _decouper_texte(texte):
             if arret.is_set():
                 return
-            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-                chemin = tmp.name
-            try:
-                sortie = moteur.synthesize(
-                    text=morceau,
-                    prompt_audio_path=str(REFERENCE_CLONE),
-                    output_audio_path=chemin,
-                    sample_mode="fixed",
-                    enable_wetext=False,
-                    enable_normalize_tts_text=True,
-                )
-            finally:
-                try:
-                    os.remove(chemin)
-                except OSError as exc:
-                    journal.exception("voix_fichier_temporaire", exc)
-            audio = np.asarray(sortie["waveform"], dtype=np.float32)
-            if audio.ndim == 2:
-                audio = audio.mean(axis=1)
-            frequence = int(sortie["sample_rate"])
-            pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype("<i2")
-            tampon = io.BytesIO()
-            with wave.open(tampon, "wb") as w:
-                w.setnchannels(1)
-                w.setsampwidth(2)
-                w.setframerate(frequence)
-                w.writeframes(pcm.tobytes())
+            son = synthetiser(morceau, cle, voix)
             if arret.is_set():
                 return
-            _fin_lecture = time.monotonic() + len(pcm) / frequence
-            winsound.PlaySound(tampon.getvalue(), winsound.SND_MEMORY)
-        _fin_lecture = 0.0
-    except Exception:
-        _fin_lecture = 0.0
-        _lire_repli(texte, arret)
+            winsound.PlaySound(son, winsound.SND_MEMORY)
+    except Exception as exc:
+        journal.exception("voix_lecture_cloud", exc)
+        derniere_erreur = str(exc)
 
 
-def _lire_repli(texte: str, arret: threading.Event) -> None:
-    """Si la voix clonee echoue, lit avec Piper ou la voix Windows."""
-    if arret.is_set():
-        return
-    if _piper_pret():
-        _lire_piper(texte, arret)
-    else:
-        _lancer_sapi(texte)
-
-
-def _lancer_sapi(texte: str) -> bool:
-    """Lit `texte` avec la voix Windows (SAPI) via PowerShell."""
-    global _processus_lecture
-    script = (
-        "Add-Type -AssemblyName System.Speech;"
-        "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-        "$t = [Console]::In.ReadToEnd();"
-        "if ($t) { $s.Speak($t) }"
-    )
-    try:
-        _processus_lecture = subprocess.Popen(
-            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        _processus_lecture.stdin.write(str(texte).encode("utf-8"))
-        _processus_lecture.stdin.close()
-    except Exception:
-        _processus_lecture = None
+def lire(texte: str, cle: str, voix: str = VOIX[0]) -> bool:
+    """Lit `texte` a voix haute avec la voix cloud choisie."""
+    global _fil_lecture, _arret_lecture, derniere_erreur
+    arreter_lecture()
+    texte = _texte_lisible(texte)
+    if not texte or not cle or not lecture_disponible()[0]:
         return False
+    derniere_erreur = ""
+    _arret_lecture = threading.Event()
+    _fil_lecture = threading.Thread(
+        target=_jouer, args=(texte, cle, voix, _arret_lecture), daemon=True
+    )
+    _fil_lecture.start()
     return True
 
 
-def lire(texte: str) -> bool:
-    """Lit `texte` a voix haute, hors ligne : voix clonee MOSS, sinon Piper, sinon voix Windows (SAPI)."""
-    global _processus_lecture, _fil_lecture, _arret_lecture
-    arreter_lecture()
-    texte = _texte_lisible(texte)
-    if not texte:
-        return False
-    ok, _raison = lecture_disponible()
-    if not ok:
-        return False
-    if _voix_clonee_pret():
-        _arret_lecture = threading.Event()
-        _fil_lecture = threading.Thread(
-            target=_lire_moss, args=(texte, _arret_lecture), daemon=True
-        )
-        _fil_lecture.start()
-        return True
-    preparer_runtime_voix_py()
-    if _piper_pret():
-        _arret_lecture = threading.Event()
-        _fil_lecture = threading.Thread(
-            target=_lire_piper, args=(texte, _arret_lecture), daemon=True
-        )
-        _fil_lecture.start()
-        return True
-    return _lancer_sapi(texte)
-
-
 def arreter_lecture() -> None:
-    """Coupe la lecture en cours (MOSS, Piper ou SAPI)."""
-    global _processus_lecture, _arret_lecture, _fin_lecture
+    global _arret_lecture, _processus_lecture
+    processus, _processus_lecture = _processus_lecture, None
+    if processus is not None and processus.poll() is None:
+        processus.terminate()
     if _arret_lecture is not None:
         _arret_lecture.set()
         _arret_lecture = None
-    _fin_lecture = 0.0
     if sys.platform == "win32":
         try:
             import winsound
@@ -716,17 +566,9 @@ def arreter_lecture() -> None:
             winsound.PlaySound(None, 0)
         except Exception as exc:
             journal.exception("voix_audio_windows", exc)
-    processus, _processus_lecture = _processus_lecture, None
-    if processus is not None and processus.poll() is None:
-        try:
-            processus.terminate()
-        except Exception as exc:
-            journal.exception("voix_processus", exc)
 
 
 def lecture_en_cours() -> bool:
-    if _fil_lecture is not None and _fil_lecture.is_alive():
+    if _processus_lecture is not None and _processus_lecture.poll() is None:
         return True
-    if _fin_lecture > time.monotonic():
-        return True
-    return _processus_lecture is not None and _processus_lecture.poll() is None
+    return _fil_lecture is not None and _fil_lecture.is_alive() and _arret_lecture is not None

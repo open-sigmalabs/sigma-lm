@@ -77,8 +77,8 @@ class DialogueAccueil(_DialogueCarte):
         self._timer_dl.setInterval(150)
         self._timer_dl.timeout.connect(self._suivre_telechargement)
         racine = QVBoxLayout(self)
-        racine.setContentsMargins(MARGE + 24, MARGE + 18, MARGE + 24, MARGE + 16)
-        racine.setSpacing(10)
+        racine.setContentsMargins(MARGE + 24, MARGE + 24, MARGE + 24, MARGE + 24)
+        racine.setSpacing(16)
         self._entete(racine, "Bienvenue — quelques réglages de départ")
 
         self.label_etape = QLabel("")

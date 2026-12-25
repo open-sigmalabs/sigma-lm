@@ -248,10 +248,10 @@ class Reglages:
                 "QMenu { background: #ffffff; color: #1f1f1f; "
                 "font-size: 13px; "
                 "border: 1px solid #e3e6ea; border-radius: 16px; padding: 8px; }"
-                "QMenu::item { padding: 4px 16px; border-radius: 8px; }"
+                "QMenu::item { padding: 8px 16px; border-radius: 8px; }"
                 "QMenu::item:selected { background: #f0f2f5; color: #1f1f1f; }"
                 "QMenu::item:disabled { color: #a8adb4; }"
-                "QMenu::separator { height: 1px; background: #e3e6ea; margin: 4px 10px; }"
+                "QMenu::separator { height: 1px; background: #e3e6ea; margin: 4px 8px; }"
             )
         )
         # Conversation

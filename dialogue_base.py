@@ -16,6 +16,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QDialog,
+    QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -23,6 +25,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from design import (
+    E2,
+    E3,
+    E4,
     ombre_portee,
 )
 from interface import (
@@ -42,17 +47,17 @@ from theme import (
 # les autres sont des boutons a contour ou du texte seul. Focus clavier : contour accent.
 _BOUTONS = (
     "QPushButton { background: #ffffff; color: #1f1f1f; border: 1px solid #d5d9de; "
-    "border-radius: 16px; padding: 7px 16px; font-size: 13px; font-weight: 600; }"
+    "border-radius: 18px; min-height: 20px; padding: 7px 15px; font-size: 13px; "
+    "font-weight: 600; }"
     "QPushButton:hover { background: #f1f4f9; }"
     "QPushButton:pressed { background: #e2e6ec; }"
-    "QPushButton:focus { border: 2px solid #3a6fd8; padding: 6px 15px; }"
+    "QPushButton:focus { border: 2px solid #3a6fd8; padding: 6px 14px; }"
     "QPushButton:disabled { color: #a8adb4; background: #f8f9fb; border-color: #e3e6ea; }"
     "QPushButton#primaire { background: #3a6fd8; color: #ffffff; border: 1px solid #3a6fd8; "
-    "border-radius: 18px; padding: 8px 20px; }"
+    "}"
     "QPushButton#primaire:hover { background: #2f5fc0; border-color: #2f5fc0; }"
-    "QPushButton#primaire:focus { border: 2px solid #1f4fb4; padding: 7px 19px; }"
+    "QPushButton#primaire:focus { border: 2px solid #1f4fb4; }"
     "QPushButton#primaire:disabled { background: #a9bfe9; border-color: #a9bfe9; color: #ffffff; }"
-    "QPushButton#secondaire { border-radius: 18px; padding: 8px 18px; }"
     "QPushButton#texte { background: transparent; color: #1f4fb4; border: 1px solid transparent; }"
     "QPushButton#texte:hover { background: #e4ecfb; }"
 )
@@ -67,10 +72,10 @@ _COCHE = f"image: url({_FICHIER_COCHE}); " if _FICHIER_COCHE else ""
 
 _CHAMPS = (
     "QLineEdit, QPlainTextEdit, QListWidget, QComboBox { background: #ffffff; "
-    "color: #1f1f1f; border: 1px solid #d5d9de; border-radius: 16px; padding: 8px 14px; "
+    "color: #1f1f1f; border: 1px solid #d5d9de; border-radius: 18px; min-height: 20px; padding: 7px 15px; "
     "font-size: 13px; selection-background-color: #e4ecfb; selection-color: #1f1f1f; }"
     "QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QListWidget:focus "
-    "{ border: 2px solid #3a6fd8; padding: 7px 13px; }"
+    "{ border: 2px solid #3a6fd8; padding: 6px 14px; }"
     "QLineEdit:disabled { color: #a8adb4; background: #f8f9fb; }"
     "QComboBox::drop-down { border: none; width: 24px; }"
     "QComboBox QAbstractItemView { background: #ffffff; color: #1f1f1f; "
@@ -100,8 +105,7 @@ _STYLE_ACCUEIL = c(
     "QLabel#etape { color: #686b6e; font-size: 12px; }"
     + _CHAMPS
     + _BOUTONS
-    + "QLineEdit { border-radius: 16px; padding: 9px 14px; }"
-    'QPushButton[choix="true"] { text-align: left; border-radius: 16px; padding: 11px 16px; '
+    + 'QPushButton[choix="true"] { text-align: left; border-radius: 16px; padding: 11px 15px; '
     "font-weight: 400; }"
     'QPushButton[choix="true"]:checked { background: #e4ecfb; color: #1f4fb4; '
     "border: 1px solid #3a6fd8; font-weight: 600; }"
@@ -112,12 +116,11 @@ _STYLE_ACCUEIL = c(
 
 
 _STYLE_MCP = _STYLE_ACCUEIL + c(
-    "QListWidget { border-radius: 16px; padding: 6px; outline: 0; }"
-    "QListWidget::item { padding: 8px 10px; border-radius: 10px; }"
+    "QListWidget { border-radius: 16px; padding: 7px; outline: 0; }"
+    "QListWidget::item { padding: 8px 12px; border-radius: 10px; }"
     "QListWidget::item:hover { background: #f1f4f9; }"
     "QListWidget::item:selected { background: #e4ecfb; color: #1f4fb4; }"
-    "QPlainTextEdit { border-radius: 14px; padding: 8px 10px; }"
-    "QComboBox { border-radius: 16px; padding: 8px 14px; }"
+    "QPlainTextEdit { border-radius: 16px; padding: 7px 11px; }"
 )
 
 
@@ -128,20 +131,29 @@ _STYLE_REGLAGES = _STYLE_MCP + c(
     "QListWidget#barre_laterale { background: transparent; border: none; padding: 0; "
     "outline: 0; font-size: 13px; }"
     "QListWidget#barre_laterale:focus { border: none; }"
-    "QListWidget#barre_laterale::item { color: #444746; padding: 10px 12px; "
-    "margin: 3px 0; border-radius: 18px; }"
-    "QListWidget#barre_laterale::item:hover { background: #f1f4f9; }"
-    "QListWidget#barre_laterale::item:selected { background: #e4ecfb; color: #1f4fb4; "
+    "QListWidget#barre_laterale::item { color: #444746; padding: 8px 12px; "
+    "margin: 4px 0; border-radius: 16px; }"
+    "QListWidget#barre_laterale::item:hover { background: #e2e6ec; }"
+    "QListWidget#barre_laterale::item:selected { background: #ffffff; color: #1f4fb4; "
     "font-weight: 600; }"
-    "QListWidget#barre_laterale::item:selected:!active { background: #e4ecfb; color: #1f4fb4; }"
+    "QListWidget#barre_laterale::item:selected:!active { background: #ffffff; color: #1f4fb4; }"
     "QLabel#page_titre { font-size: 22px; font-weight: 600; color: #1f1f1f; }"
     "QLabel#page_desc { font-size: 13px; color: #686b6e; }"
+    "QScrollArea, QScrollArea > QWidget#qt_scrollarea_viewport { background: transparent; "
+    "border: none; }"
+    "QScrollBar:vertical { background: transparent; width: 8px; margin: 0; }"
+    "QScrollBar::handle:vertical { background: #d5d9de; border-radius: 4px; min-height: 32px; }"
+    "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+    "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"
+    "QFrame#bloc { background: #ffffff; border: 1px solid #e3e6ea; border-radius: 16px; }"
+    "QLabel#bloc_titre { font-size: 14px; font-weight: 600; }"
+    "QLabel#aide { font-size: 12px; color: #686b6e; }"
 )
 
 
 _STYLE_STATUT = _STYLE_REGLAGES + c(
     # cartes au fond legerement plus clair que la page, bordure fine
-    "QFrame#carte { background: #ffffff; border: 1px solid #e3e6ea; border-radius: 20px; }"
+    "QFrame#carte { background: #f0f2f5; border: none; border-radius: 20px; }"
     "QLabel#section { color: #686b6e; font-size: 12px; }"
     "QLabel#carte_titre { color: #444746; font-size: 12px; }"
     "QLabel#grand { font-size: 30px; font-weight: 600; color: #1f1f1f; }"
@@ -149,19 +161,19 @@ _STYLE_STATUT = _STYLE_REGLAGES + c(
     "QLabel#modele_nom { color: #1f1f1f; font-size: 13px; font-weight: 600; }"
     "QLabel#modele_id { color: #686b6e; font-size: 10px; }"
     "QLabel#texte_acces { color: #1f1f1f; font-size: 13px; font-weight: 600; }"
-    "QLabel#pastille_info { color: #444746; background: #f0f2f5; border: 1px solid #e3e6ea; "
-    "border-radius: 11px; padding: 4px 10px; font-size: 12px; }"
+    "QLabel#pastille_info { color: #444746; background: #ffffff; border: 1px solid #e3e6ea; "
+    "border-radius: 11px; padding: 3px 11px; font-size: 12px; }"
     "QLabel#pastille_ok { color: #146c2e; background: #e6f4ea; border-radius: 11px; "
-    "padding: 4px 10px; font-size: 12px; font-weight: 600; }"
+    "padding: 4px 12px; font-size: 12px; font-weight: 600; }"
     "QLabel#pastille_ko { color: #b3261e; background: #fce8e6; border-radius: 11px; "
-    "padding: 4px 10px; font-size: 12px; font-weight: 600; }"
+    "padding: 4px 12px; font-size: 12px; font-weight: 600; }"
     "QLabel#pastille_attente { color: #8a5a00; background: #fef3d9; border-radius: 11px; "
-    "padding: 4px 10px; font-size: 12px; font-weight: 600; }"
+    "padding: 4px 12px; font-size: 12px; font-weight: 600; }"
     "QLabel#acces_ok { color: #146c2e; font-size: 14px; font-weight: 700; }"
     "QLabel#acces_ko { color: #b3261e; font-size: 14px; font-weight: 700; }"
     "QLabel#acces_attente { color: #8a5a00; font-size: 14px; font-weight: 700; }"
     "QLabel#alerte { color: #b3261e; background: #fce8e6; border-radius: 12px; "
-    "padding: 10px 12px; font-size: 13px; }"
+    "padding: 8px 12px; font-size: 13px; }"
     "QFrame#filet { background: #e3e6ea; border: none; }"
     "QProgressBar { background: #e3e6ea; border: none; border-radius: 3px; "
     "min-height: 5px; max-height: 5px; }"
@@ -178,7 +190,7 @@ def _onglet(layout, titre="", description=""):
     layout.setContentsMargins(4, 4, 4, 4)
     if titre:
         entete = QVBoxLayout()
-        entete.setSpacing(2)
+        entete.setSpacing(4)
         t = QLabel(titre)
         t.setObjectName("page_titre")
         entete.addWidget(t)
@@ -188,7 +200,7 @@ def _onglet(layout, titre="", description=""):
             d.setWordWrap(True)
             entete.addWidget(d)
         layout.insertLayout(0, entete)
-        layout.insertSpacing(1, 6)
+        layout.insertSpacing(1, 8)
     else:
         layout.setContentsMargins(4, 12, 4, 4)
     page.setLayout(layout)
@@ -202,7 +214,7 @@ _STYLE_COLAB = _STYLE_REGLAGES + c(
     "QScrollBar::handle:vertical { background: #d5d9de; border-radius: 4px; min-height: 32px; }"
     "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
     "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"
-    "QFrame#carte { background: #ffffff; border: 1px solid #e3e6ea; border-radius: 20px; }"
+    "QFrame#carte { background: #f0f2f5; border: none; border-radius: 20px; }"
     "QFrame#carte QLabel { background: transparent; }"
     "QLabel#numero { background: #f0f2f5; color: #444746; border-radius: 13px; "
     "font-size: 13px; font-weight: 600; }"
@@ -211,7 +223,7 @@ _STYLE_COLAB = _STYLE_REGLAGES + c(
     "QLabel#carte_titre { font-size: 15px; font-weight: 600; }"
     "QLabel#aide { color: #686b6e; font-size: 12px; }"
     "QLabel#pastille { color: #444746; background: #f0f2f5; border-radius: 12px; "
-    "padding: 5px 12px; font-size: 12px; font-weight: 600; }"
+    "padding: 4px 12px; font-size: 12px; font-weight: 600; }"
     'QLabel#pastille[etat="actif"] { color: #1f4fb4; background: #e4ecfb; }'
     'QLabel#pastille[etat="fait"] { color: #146c2e; background: #e6f4ea; }'
     'QLabel#pastille[etat="erreur"] { color: #b3261e; background: #fce8e6; }'
@@ -267,7 +279,7 @@ class _DialogueCarte(QDialog):
             logo.setPixmap(pix)
         entete.addWidget(logo)
         titres = QVBoxLayout()
-        titres.setSpacing(0)
+        titres.setSpacing(4)
         titre = QLabel("Sigma")
         titre.setObjectName("titre")
         sous = QLabel(sous_titre)
@@ -277,6 +289,39 @@ class _DialogueCarte(QDialog):
         entete.addLayout(titres)
         entete.addStretch(1)
         racine.addLayout(entete)
+
+    def _bloc(self, page, titre):
+        cadre = QFrame()
+        cadre.setObjectName("bloc")
+        dedans = QVBoxLayout(cadre)
+        dedans.setContentsMargins(E4, E4, E4, E4)
+        dedans.setSpacing(E2)
+        dedans.addWidget(self._texte(titre, "bloc_titre"))
+        page.addWidget(cadre)
+        return dedans
+
+    @staticmethod
+    def _texte(texte, nom="aide"):
+        etiquette = QLabel(texte)
+        etiquette.setObjectName(nom)
+        etiquette.setWordWrap(True)
+        return etiquette
+
+    @staticmethod
+    def _formulaire(bloc):
+        form = QFormLayout()
+        form.setHorizontalSpacing(E3)
+        form.setVerticalSpacing(E2)
+        bloc.addLayout(form)
+        return form
+
+    def _boutons(self, bloc, *boutons):
+        ligne = QHBoxLayout()
+        ligne.setSpacing(E2)
+        for bouton in boutons:
+            ligne.addWidget(bouton)
+        ligne.addStretch(1)
+        bloc.addLayout(ligne)
 
     def paintEvent(self, _):
         p = QPainter(self)

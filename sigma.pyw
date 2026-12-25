@@ -239,15 +239,13 @@ class Sigma(
         self.attente = en_fond.Attente()
         self._packs_en_cours = set()
         self._packs_suites = {}
-        self._lecture_sans_pack = False
-        self._lecture_apres_pack = False
-        self._dictee_apres_pack = False
         self.mode_hors_ligne = False
         self._modeles = []
         self._selection = None
         self._reessai_local = False
         self._cle_nim_invalide = False
         self._colab_consentement_propose = False
+        self._colab_a_demarrer = False
         self._etiquette_source = ""
         self._moteur_reponse = ""
         self._sans_colab = False
@@ -325,7 +323,7 @@ class Sigma(
         self.dictee_active = str(self.reglages.value("voix_dictee", True)).lower() in ("true", "1")
         self.lecture_active = False
         self._dictee_base = ""
-        self.voix = voix.Dictee(self)
+        self.voix = voix.Dictee(self, cle=self.cle_voix)
         self.voix.provisoire.connect(self._dictee_provisoire)
         self.voix.confirme.connect(self._dictee_confirme)
         self.voix.erreur.connect(self._dictee_erreur)
@@ -357,6 +355,9 @@ class Sigma(
             encre_survol=c("#ffffff"),
         )
         self.b_confirmer.clicked.connect(self.accepter_confirmation)
+        self.b_colab = Bouton(self, "ok", "Démarrer la session Colab")
+        self.b_colab.clicked.connect(self.demarrer_colab)
+        self.b_colab.hide()
         self.b_annuler = Bouton(self, "fermer", "Mode standard")
         self.b_annuler.clicked.connect(self.refuser_confirmation)
 
@@ -762,7 +763,6 @@ if __name__ == "__main__":
     except Exception as exc:
         journal.exception("migration", exc)
     fenetre = Sigma(quota=quota_global)
-    # etat avant toute ecriture (mise a jour auto, position...) pour l'accueil
     fenetre._installation_avant = fenetre.installation_existante()
     serveur.newConnection.connect(fenetre.montrer)
 

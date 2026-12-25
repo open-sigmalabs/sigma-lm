@@ -511,7 +511,7 @@ class Vue(QScrollArea):
         self.contenu.setStyleSheet(c("background: transparent;"))
         self.colonne = QVBoxLayout(self.contenu)
         self.colonne.setContentsMargins(0, 0, 0, 0)
-        self.colonne.setSpacing(10)
+        self.colonne.setSpacing(12)
         self.colonne.addStretch(1)
         self.setWidget(self.contenu)
         self.blocs = []
