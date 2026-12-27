@@ -67,6 +67,7 @@ import memoire_obsidian
 import packs
 import pseudonymisation
 import reseau
+import routeur_libre
 import routeur_nim
 import serveur_local
 import colab_sigma
@@ -618,20 +619,20 @@ class Sigma(
                 verifier_circuit_api()
                 cle = self.cle_nim()
                 sans_notes = self._preparer_envoi(messages)
+                libre = not cle and self.cloud_libre()
                 choix = None if self.modele_nim in ("", "auto") else self.modele_nim
                 image = routeur_nim._a_image(sans_notes)
                 # 5.8 : le 550B, sauf vision ; repli generaliste garde pour la session
                 forcee = getattr(self, "_categorie_nim", None)
-                if image:
-                    categorie = None
-                elif forcee:
-                    categorie = forcee
-                else:
-                    categorie = (
-                        "generaliste" if getattr(self, "_profond_secours", False) else "profond"
-                    )
+                secours = "generaliste" if getattr(self, "_profond_secours", False) else "profond"
+                categorie = None if image else forcee or secours
                 rein = pseudonymisation.Reinjecteur(table) if table is not None else None
-                for essai in range(3):
+                if libre:
+                    modele = routeur_libre.FOURNISSEUR
+                    sortie_longueur = routeur_libre.repondre(
+                        sans_notes, stop, temperature, rein, file.put
+                    )
+                for essai in range(0 if libre else 3):
                     modele = choix or routeur_nim.modele_pour(categorie or "generaliste")
                     texte_recu = False
                     try:
@@ -647,11 +648,10 @@ class Sigma(
                             affiche = rein.pousser(morceau) if rein else morceau
                             sortie_longueur += len(affiche or "")
                             file.put(("texte", affiche))
-                        if rein:  # fin du flux : un jeton coupe n'est jamais affiche
-                            reste = rein.vider()
-                            if reste:
-                                sortie_longueur += len(reste)
-                                file.put(("texte", reste))
+                        # fin du flux : un jeton coupe n'est jamais affiche
+                        if rein and (reste := rein.vider()):
+                            sortie_longueur += len(reste)
+                            file.put(("texte", reste))
                         break
                     except Exception as exc:
                         texte_exc = str(exc)

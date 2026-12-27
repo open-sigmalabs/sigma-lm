@@ -794,6 +794,23 @@
     "Je lis ta description…": "Reading your description…",
     "Je pose les formes et les couleurs…": "Laying out shapes and colors…",
     "J'ajoute les détails…": "Adding details…",
-    "Encore un instant…": "One more moment…"
+    "Encore un instant…": "One more moment…",
+    "Recherche de mise à jour…": "Checking for updates…",
+    "Version installée": "Installed version",
+    "Sigma est à jour": "Sigma is up to date",
+    "Mise à jour manuelle": "Manual update",
+    "La version .exe ne se remplace pas toute seule : télécharge la nouvelle version sur la page officielle.": "The .exe version cannot replace itself: download the new version from the official page.",
+    "Ouvrir la page": "Open the page",
+    "Nouvelle version disponible": "New version available",
+    "Tes notes, ta clé et tes réglages ne sont pas touchés. L'ancienne version est gardée dans .sauvegarde.": "Your notes, key and settings are left untouched. The old version is kept in .sauvegarde.",
+    "Installation en cours…": "Installing…",
+    "Téléchargement, vérification de la signature, puis remplacement.": "Download, signature check, then replacement.",
+    "Continuer en arrière-plan": "Continue in the background",
+    "Relance Sigma pour l'utiliser.": "Restart Sigma to use it.",
+    "Les dépendances ont changé : lance installer.ps1 avant de rouvrir Sigma.": "Dependencies changed: run installer.ps1 before reopening Sigma.",
+    "La mise à jour a échoué": "The update failed",
+    "Modèle en ligne gratuit sans clé (OVHcloud, Europe)": "Free online model with no key (OVHcloud, Europe)",
+    "Sans clé NVIDIA, les demandes non personnelles partent chez OVHcloud.": "Without an NVIDIA key, non-personal requests are sent to OVHcloud.",
+    "Envoyer en ligne": "Send online"
   }
 }

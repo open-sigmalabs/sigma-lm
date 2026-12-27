@@ -1,12 +1,14 @@
 """Mise a jour depuis GitHub : verification, bouton, installation."""
 
 import time
+import webbrowser
 
 import en_fond
 import mise_a_jour
 import securite
 from chemins import est_fige
 from config import DEPOT_GITHUB, VERSION
+from dialogue_maj import DialogueMaj
 from interface import DOSSIER, DOUX
 
 
@@ -20,22 +22,24 @@ class MiseAJour:
         if actif and time.time() - dernier > 24 * 3600:
             self.verifier_maj(manuel=False)
 
+    def _maj_visible(self):
+        dialogue = getattr(self, "_dialogue_maj", None)
+        return dialogue if dialogue is not None and dialogue.isVisible() else None
+
     def verifier_maj(self, manuel=True):
-        if est_fige():
-            if manuel and not self.busy:
-                self.afficher(
-                    "### Mise à jour\n\nLa mise à jour ne s'installe pas toute seule "
-                    "pour la version `.exe`. Télécharge la nouvelle version sur le "
-                    "dépôt GitHub.",
-                    DOUX,
-                    statut="Mise à jour",
-                )
-            return
-        if manuel and self.busy:
-            return
         if manuel:
-            self.recu, self.sources, self._detail = "", [], ""
-            self.afficher("### Mise à jour\n\nVérification en cours…", DOUX, statut="Mise à jour")
+            dialogue = getattr(self, "_dialogue_maj", None)
+            if dialogue is None or dialogue.etat != "installation":
+                self._dialogue_maj = dialogue = DialogueMaj(self)
+            dialogue.show()
+            if dialogue.etat == "installation":
+                return
+            if est_fige():
+                page = f"https://github.com/{DEPOT_GITHUB}/releases/latest"
+                dialogue.manuelle(lambda: webbrowser.open(page))
+                return
+        elif est_fige():
+            return
         self.reglages.setValue("maj_derniere", time.time())
         en_fond.lancer(
             lambda: mise_a_jour.verifier(DEPOT_GITHUB, VERSION),
@@ -44,22 +48,70 @@ class MiseAJour:
         )
 
     def _maj_trouvee(self, info, erreur, manuel):
+        dialogue = self._maj_visible() if manuel else None
         if erreur is not None or info is None:
-            if manuel and not self.busy:
-                self.afficher(
-                    f"### Mise à jour\n\nImpossible de vérifier : {erreur}"
-                    if erreur
-                    else f"### Mise à jour\n\nSigma {VERSION} est à jour "
-                    f"(dépôt surveillé : `{DEPOT_GITHUB}`).",
-                    DOUX,
-                    statut="Mise à jour",
-                )
+            if dialogue:
+                if erreur:
+                    dialogue.echec(f"Impossible de vérifier : {erreur}", self.verifier_maj)
+                else:
+                    dialogue.a_jour()
             return
         self._maj_info = info
         ignoree = str(self.reglages.value("maj_ignoree", ""))
         if not manuel and ignoree == info["version"]:
             return
+        if dialogue:
+            refus = self._motif_refus(info)
+            if refus:
+                dialogue.refusee(info["version"], refus[1])
+                return
+            lignes = securite.neutraliser_blocs(info.get("notes") or "").splitlines()
+            utiles = [x for x in lignes if not x.startswith(("SHA256:", "SIGNATURE:"))]
+            dialogue.disponible(info, "\n".join(utiles).strip())
+            return
         self._proposer_maj(manuel)
+
+    @staticmethod
+    def _motif_refus(info):
+        """(statut, explication) si la release ne doit pas etre installee, sinon None."""
+        if not info.get("sha256"):
+            return (
+                "Mise à jour sans empreinte",
+                "Cette release n'annonce pas d'empreinte `SHA256: …`."
+                " Sigma refuse de l'installer : demande à l'auteur de publier "
+                "l'empreinte de l'archive dans le texte de la release.",
+            )
+        if not info.get("signature"):
+            return (
+                "Mise à jour sans signature",
+                "Cette release n'annonce pas de signature `SIGNATURE: …`."
+                " Sigma refuse de l'installer : demande à l'auteur de signer "
+                "l'archive dans le texte de la release.",
+            )
+        try:  # cle revoquee, inconnue ou expiree : on ne propose meme pas l'installation
+            mise_a_jour.controler_signature(
+                info["signature"], info.get("version"), info.get("revoquees") or ()
+            )
+        except mise_a_jour.ErreurMiseAJour as err:
+            return "Mise à jour refusée", f"Sigma refuse de l'installer : {err}."
+        return None
+
+    def installer_maj(self, info):
+        """Installation lancee depuis la fenetre ; le resultat revient ou l'on regarde."""
+
+        def fini(resultat, erreur):
+            dialogue = getattr(self, "_dialogue_maj", None)
+            if erreur is None:
+                self._maj_info = None
+            if dialogue is not None:
+                if erreur is None:
+                    dialogue.installee(resultat)
+                else:
+                    dialogue.echec(str(erreur), dialogue._installer)
+            if self._maj_visible() is None and not self.busy:
+                self._maj_terminee(resultat, erreur)
+
+        en_fond.lancer(lambda: mise_a_jour.installer(info, DOSSIER), fini, self)
 
     def _proposer_maj(self, manuel=True):
         info = self._maj_info
@@ -71,49 +123,20 @@ class MiseAJour:
 
             QTimer.singleShot(60000, lambda: self._proposer_maj(False))
             return
-        if not info.get("sha256"):
-            texte = (
-                f"### Mise à jour disponible : {info['version']}\n\n"
-                "Cette release n'annonce pas d'empreinte `SHA256: …`."
-                " Sigma refuse de l'installer : demande à l'auteur de publier "
-                "l'empreinte de l'archive dans le texte de la release."
-            )
+        refus = self._motif_refus(info)
+        if refus:
+            statut, motif = refus
+            texte = f"### Mise à jour disponible : {info['version']}\n\n{motif}"
             self.demande_en_attente = None
             self.recu = texte
-            self.afficher(texte, DOUX, statut="Mise à jour sans empreinte")
-            return
-        if not info.get("signature"):
-            texte = (
-                f"### Mise à jour disponible : {info['version']}\n\n"
-                "Cette release n'annonce pas de signature `SIGNATURE: …`."
-                " Sigma refuse de l'installer : demande à l'auteur de signer "
-                "l'archive dans le texte de la release."
-            )
-            self.demande_en_attente = None
-            self.recu = texte
-            self.afficher(texte, DOUX, statut="Mise à jour sans signature")
-            return
-        try:  # cle revoquee, inconnue ou expiree : on ne propose meme pas l'installation
-            mise_a_jour.controler_signature(
-                info["signature"], info.get("version"), info.get("revoquees") or ()
-            )
-        except mise_a_jour.ErreurMiseAJour as err:
-            texte = (
-                f"### Mise à jour disponible : {info['version']}\n\n"
-                f"Sigma refuse de l'installer : {err}."
-            )
-            self.demande_en_attente = None
-            self.recu = texte
-            self.afficher(texte, DOUX, statut="Mise à jour refusée")
+            self.afficher(texte, DOUX, statut=statut)
             return
         notes = f"\n\n{securite.neutraliser_blocs(info['notes'])}" if info.get("notes") else ""
         texte = (
             f"### Mise à jour disponible : {info['version']}\n\n"
-            f"Une nouvelle version de Sigma est prête (version actuelle : {VERSION}).\n\n"
-            "Changements à venir :\n"
-            "- Mise à jour du programme avec les dernières améliorations.\n"
-            "- Conservation intégrale de vos notes, réglages et clés de sécurité.\n"
-            "- Création automatique d'une sauvegarde de sécurité.\n"
+            f"Tu as la version {VERSION}. Le programme sera remplacé ; "
+            "tes notes, ta clé et tes réglages ne sont pas touchés, et "
+            "l'ancienne version est gardée dans `.sauvegarde`."
             f"{notes}"
         )
         self.demande_en_attente = {"type": "maj", "info": info, "texte": texte}
@@ -135,25 +158,25 @@ class MiseAJour:
     def _maj_terminee(self, res, erreur):
         if erreur is not None:
             texte = (
-                f"### Échec de la mise à jour\n\n{erreur}\n\n"
-                "Aucun changement n'a été appliqué. Vous pourrez réessayer ultérieurement."
+                f"### Mise à jour échouée\n\n{erreur}\n\n"
+                "Rien n'a été remplacé à moitié : tu peux réessayer plus tard."
             )
             statut = "Mise à jour échouée"
         else:
             self._maj_info = None
             texte = (
-                f"### Sigma {res['version']} est installé\n\n"
-                f"La mise à jour a été appliquée avec succès ({res['fichiers']} fichiers mis à jour).\n\n"
-                "Veuillez relancer Sigma pour finaliser l'activation."
+                f"### Sigma {res['version']} installée\n\n"
+                f"{res['fichiers']} fichier(s) remplacé(s). **Relance Sigma** pour "
+                "l'utiliser (la barre actuelle tourne encore sur l'ancien code)."
             )
             if res["sauvegarde"]:
-                texte += f"\n\nSauvegarde : `{res['sauvegarde']}`"
+                texte += f"\n\nAncienne version : `{res['sauvegarde']}`."
             if res["dependances"]:
                 texte += (
-                    "\n\nNote : Les dépendances système ont changé. "
-                    "Veuillez exécuter installer.ps1 avant de relancer Sigma."
+                    "\n\nLes dépendances ont changé : relance `installer.ps1` "
+                    "avant de rouvrir Sigma."
                 )
-            statut = "Mise à jour terminée"
+            statut = "Mise à jour installée"
         self.recu = texte
         self.afficher(texte, DOUX, statut=statut)
 

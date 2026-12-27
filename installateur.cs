@@ -1,7 +1,8 @@
 // Installateur leger de Sigma (Windows, .NET Framework 4.x, sans Python).
 // Il telecharge Sigma.exe depuis la derniere release GitHub, l'installe pour
 // l'utilisateur dans %LOCALAPPDATA%\Programs\Sigma, cree les raccourcis et
-// ouvre Sigma. La croix annule et nettoie ; le bouton reduire continue.
+// ouvre Sigma. La croix annule et nettoie ; le bouton reduire continue ;
+// en cas d'echec, « Reessayer » relance le telechargement.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -51,7 +52,7 @@ internal static class Program
         string dir = Env("SIGMA_SETUP_DIR", defaultDir);
         bool noLaunch = Env("SIGMA_SETUP_NO_LAUNCH", "") == "1";
         bool noShortcuts = Env("SIGMA_SETUP_NO_SHORTCUTS", "") == "1";
-        Application.Run(new InstallerContext(
+        Application.Run(new MainForm(
             url, dir, noLaunch, noShortcuts, expectedHash, checksumUrl, allowNoHash));
     }
 
@@ -92,104 +93,23 @@ internal static class Program
     }
 }
 
-internal sealed class InstallerContext : ApplicationContext
-{
-    private readonly string _url;
-    private readonly string _dir;
-    private readonly bool _noLaunch;
-    private readonly bool _noShortcuts;
-    private readonly string _expectedHash;
-    private readonly string _checksumUrl;
-    private readonly bool _allowNoHash;
-    private SplashForm _splash;
-    private System.Windows.Forms.Timer _timer;
-
-    public InstallerContext(
-        string url, string dir, bool noLaunch, bool noShortcuts,
-        string expectedHash, string checksumUrl, bool allowNoHash)
-    {
-        _url = url;
-        _dir = dir;
-        _noLaunch = noLaunch;
-        _noShortcuts = noShortcuts;
-        _expectedHash = expectedHash;
-        _checksumUrl = checksumUrl;
-        _allowNoHash = allowNoHash;
-        _splash = new SplashForm();
-        _splash.Show();
-        _timer = new System.Windows.Forms.Timer();
-        _timer.Interval = 1000;
-        _timer.Tick += OnTick;
-        _timer.Start();
-    }
-
-    private void OnTick(object sender, EventArgs e)
-    {
-        _timer.Stop();
-        _timer.Dispose();
-        _timer = null;
-        MainForm main = new MainForm(
-            _url, _dir, _noLaunch, _noShortcuts, _expectedHash, _checksumUrl, _allowNoHash);
-        main.FormClosed += delegate { ExitThread(); };
-        main.Show();
-        main.Activate();
-        if (_splash != null)
-        {
-            _splash.Close();
-            _splash.Dispose();
-            _splash = null;
-        }
-        main.StartDownload();
-    }
-}
-
-internal sealed class SplashForm : Form
-{
-    private readonly Image _logo;
-
-    public SplashForm()
-    {
-        _logo = Program.LoadLogo();
-        FormBorderStyle = FormBorderStyle.None;
-        ShowInTaskbar = false;
-        TopMost = true;
-        StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(112, 112);
-        BackColor = Color.White;
-        Text = "Sigma";
-        Icon = Program.LoadIcon();
-        DoubleBuffered = true;
-        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
-                 ControlStyles.OptimizedDoubleBuffer, true);
-        using (GraphicsPath path = Program.RoundRect(new RectangleF(0f, 0f, 112f, 112f), 20f))
-        {
-            Region = new Region(path);
-        }
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        base.OnPaint(e);
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        if (_logo != null)
-        {
-            e.Graphics.DrawImage(_logo, new Rectangle(20, 20, 72, 72));
-        }
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing && _logo != null) _logo.Dispose();
-        base.Dispose(disposing);
-    }
-}
-
 internal sealed class MainForm : Form
 {
-    private const int LogicalWidth = 720;
-    private const int LogicalHeight = 390;
-    private const float BtnSize = 30f;
+    private const int LogicalWidth = 520;
+    private const int LogicalHeight = 440;
+    private const float BtnSize = 32f;
+
+    // memes jetons que le theme sombre de Sigma : un seul accent bleu
+    private static readonly Color Fond = Color.FromArgb(19, 19, 20);
+    private static readonly Color Surface = Color.FromArgb(40, 42, 45);
+    private static readonly Color Contour = Color.FromArgb(53, 55, 59);
+    private static readonly Color Texte = Color.FromArgb(227, 227, 227);
+    private static readonly Color Doux = Color.FromArgb(154, 160, 166);
+    private static readonly Color Accent = Color.FromArgb(66, 133, 244);
+    private static readonly Color Vert = Color.FromArgb(129, 201, 149);
+    private static readonly Color Rouge = Color.FromArgb(242, 139, 130);
+
+    private static readonly string[] Etapes = { "Téléchargement", "Vérification", "Installation" };
 
     private readonly string _url;
     private readonly string _installDir;
@@ -200,14 +120,23 @@ internal sealed class MainForm : Form
     private readonly string _checksumUrl;
     private readonly bool _allowNoHash;
     private readonly Image _logo;
-    private readonly RectangleF _btnMin = new RectangleF(624f, 18f, BtnSize, BtnSize);
-    private readonly RectangleF _btnClose = new RectangleF(668f, 18f, BtnSize, BtnSize);
+    private readonly RectangleF _btnMin = new RectangleF(436f, 16f, BtnSize, BtnSize);
+    private readonly RectangleF _btnClose = new RectangleF(472f, 16f, BtnSize, BtnSize);
+    private readonly RectangleF _btnRetry = new RectangleF(180f, 368f, 160f, 40f);
+
+    private readonly System.Windows.Forms.Timer _anim = new System.Windows.Forms.Timer();
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
 
     private float _scale = 1f;
     private int _progress;
+    private float _shown;
+    private int _stage;
+    private long _received;
+    private long _total;
     private string _error = "";
     private bool _hoverMin;
     private bool _hoverClose;
+    private bool _hoverRetry;
 
     private volatile bool _cancel;
     private volatile bool _finished;
@@ -223,6 +152,12 @@ internal sealed class MainForm : Form
     private HttpWebRequest _request;
     private HttpWebResponse _response;
     private Stream _remote;
+
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
 
     public MainForm(
         string url, string dir, bool noLaunch, bool noShortcuts,
@@ -241,7 +176,7 @@ internal sealed class MainForm : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         Text = "Sigma — Installation";
-        BackColor = Color.FromArgb(22, 22, 24);
+        BackColor = Fond;
         ClientSize = new Size(LogicalWidth, LogicalHeight);
         Icon = Program.LoadIcon();
         DoubleBuffered = true;
@@ -251,6 +186,9 @@ internal sealed class MainForm : Form
         MouseMove += OnMouseMove;
         MouseLeave += OnMouseLeave;
         MouseClick += OnMouseClick;
+        MouseDown += OnMouseDown;
+        _anim.Interval = 16;
+        _anim.Tick += OnAnimate;
     }
 
     protected override void OnLoad(EventArgs e)
@@ -273,6 +211,22 @@ internal sealed class MainForm : Form
         Location = new Point(
             area.X + (area.Width - Width) / 2,
             area.Y + (area.Height - Height) / 2);
+        _anim.Start();
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        Activate();
+        StartDownload();
+    }
+
+    private void OnAnimate(object sender, EventArgs e)
+    {
+        // la barre rejoint la valeur reelle sans a-coups
+        _shown += (_progress - _shown) * 0.18f;
+        if (Math.Abs(_progress - _shown) < 0.2f) _shown = _progress;
+        if (WindowState != FormWindowState.Minimized) Invalidate();
     }
 
     private PointF ToLogical(MouseEventArgs e)
@@ -280,29 +234,37 @@ internal sealed class MainForm : Form
         return new PointF(e.X / _scale, e.Y / _scale);
     }
 
+    private bool OnRetry(PointF p)
+    {
+        return _error.Length > 0 && _btnRetry.Contains(p);
+    }
+
     private void OnMouseMove(object sender, MouseEventArgs e)
     {
         PointF p = ToLogical(e);
-        bool hoverMin = _btnMin.Contains(p);
-        bool hoverClose = _btnClose.Contains(p);
-        if (hoverMin != _hoverMin || hoverClose != _hoverClose)
-        {
-            _hoverMin = hoverMin;
-            _hoverClose = hoverClose;
-            Invalidate();
-        }
-        Cursor = (hoverMin || hoverClose) ? Cursors.Hand : Cursors.Default;
+        _hoverMin = _btnMin.Contains(p);
+        _hoverClose = _btnClose.Contains(p);
+        _hoverRetry = OnRetry(p);
+        Cursor = (_hoverMin || _hoverClose || _hoverRetry) ? Cursors.Hand : Cursors.Default;
+        Invalidate();
     }
 
     private void OnMouseLeave(object sender, EventArgs e)
     {
-        if (_hoverMin || _hoverClose)
-        {
-            _hoverMin = false;
-            _hoverClose = false;
-            Invalidate();
-        }
+        _hoverMin = false;
+        _hoverClose = false;
+        _hoverRetry = false;
         Cursor = Cursors.Default;
+        Invalidate();
+    }
+
+    private void OnMouseDown(object sender, MouseEventArgs e)
+    {
+        PointF p = ToLogical(e);
+        if (e.Button != MouseButtons.Left || _btnMin.Contains(p) || _btnClose.Contains(p) || OnRetry(p)) return;
+        // fenetre sans bordure : on la deplace en la saisissant n'importe ou
+        ReleaseCapture();
+        SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero);
     }
 
     private void OnMouseClick(object sender, MouseEventArgs e)
@@ -317,7 +279,29 @@ internal sealed class MainForm : Form
         if (_btnMin.Contains(p))
         {
             WindowState = FormWindowState.Minimized;
+            return;
         }
+        if (OnRetry(p)) Retry();
+    }
+
+    private void Retry()
+    {
+        if (_worker != null && _worker.IsAlive) return;
+        CleanupTemp();
+        _error = "";
+        _progress = 0;
+        _shown = 0f;
+        _stage = 0;
+        _received = 0;
+        _total = 0;
+        StartDownload();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.KeyCode == Keys.Escape) Close();
+        else if (e.KeyCode == Keys.Enter && _error.Length > 0) Retry();
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -325,23 +309,13 @@ internal sealed class MainForm : Form
         Graphics g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         g.ScaleTransform(_scale, _scale);
-        g.Clear(Color.FromArgb(22, 22, 24));
-
-        // Fond avec un léger dégradé
-        using (LinearGradientBrush brush = new LinearGradientBrush(
-            new RectangleF(0, 0, LogicalWidth, LogicalHeight),
-            Color.FromArgb(28, 28, 30),
-            Color.FromArgb(22, 22, 24),
-            90f))
-        {
-            g.FillRectangle(brush, new RectangleF(0, 0, LogicalWidth, LogicalHeight));
-        }
+        g.Clear(Fond);
 
         using (GraphicsPath border = Program.RoundRect(
             new RectangleF(0.5f, 0.5f, LogicalWidth - 1f, LogicalHeight - 1f), 24f))
-        using (Pen borderPen = new Pen(Color.FromArgb(42, 42, 46), 1.5f))
+        using (Pen borderPen = new Pen(Contour, 1f))
         {
             g.DrawPath(borderPen, border);
         }
@@ -349,88 +323,126 @@ internal sealed class MainForm : Form
         DrawControl(g, _btnMin, _hoverMin, false);
         DrawControl(g, _btnClose, _hoverClose, true);
 
+        bool failed = _error.Length > 0;
+        bool done = !failed && _finished;
+        float time = (float)_clock.Elapsed.TotalSeconds;
+        DrawLogo(g, time, failed, done);
+
         string title;
-        if (_error.Length > 0) title = "Oups ! Une erreur est survenue";
-        else if (_progress >= 100) title = "Sigma est prêt !";
-        else title = "Installation de Sigma";
-
-        using (Font titleFont = new Font("Segoe UI Semibold", 28f, FontStyle.Regular, GraphicsUnit.Pixel))
-        using (SolidBrush titleBrush = new SolidBrush(Color.White))
-        using (StringFormat titleFormat = new StringFormat())
+        string detail;
+        if (failed)
         {
-            titleFormat.Alignment = StringAlignment.Center;
-            titleFormat.LineAlignment = StringAlignment.Center;
-            g.DrawString(title, titleFont, titleBrush, new RectangleF(56f, 82f, 608f, 40f), titleFormat);
+            title = "Téléchargement impossible";
+            detail = _error;
         }
-
-        if (_error.Length > 0)
+        else if (_progress >= 100)
         {
-            using (Font errorFont = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
-            using (SolidBrush errorBrush = new SolidBrush(Color.FromArgb(242, 139, 130)))
-            using (StringFormat errorFormat = new StringFormat())
-            {
-                errorFormat.Alignment = StringAlignment.Center;
-                errorFormat.LineAlignment = StringAlignment.Center;
-                errorFormat.Trimming = StringTrimming.EllipsisCharacter;
-                g.DrawString(_error, errorFont, errorBrush, new RectangleF(56f, 122f, 608f, 40f), errorFormat);
-            }
+            title = "Téléchargement terminé";
+            detail = _stage >= 2 ? "Installation de Sigma sur ce PC…" : "Vérification de l'empreinte SHA-256…";
         }
         else
         {
-            string detail = _progress >= 100 ? "Lancement imminent..." : $"Téléchargement des composants ({_progress}%)";
-            using (Font detailFont = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
-            using (SolidBrush detailBrush = new SolidBrush(Color.FromArgb(154, 160, 166)))
-            using (StringFormat detailFormat = new StringFormat())
-            {
-                detailFormat.Alignment = StringAlignment.Center;
-                detailFormat.LineAlignment = StringAlignment.Center;
-                g.DrawString(detail, detailFont, detailBrush, new RectangleF(56f, 122f, 608f, 20f), detailFormat);
-            }
+            title = "Téléchargement en cours...";
+            detail = _total > 0
+                ? Megabytes(_received) + " sur " + Megabytes(_total) + "  ·  " + _progress + " %"
+                : "Connexion à GitHub…";
         }
+        DrawCentered(g, title, 22f, FontStyle.Regular, Texte, new RectangleF(32f, 218f, 456f, 34f));
+        DrawCentered(g, detail, 13f, FontStyle.Regular, failed ? Rouge : Doux,
+                     new RectangleF(40f, 254f, 440f, failed ? 44f : 22f));
 
-        // Barre de progression moderne
-        float trackY = 170f;
-        using (GraphicsPath trackPath = Program.RoundRect(new RectangleF(100f, trackY, 520f, 6f), 3f))
-        using (SolidBrush trackBrush = new SolidBrush(Color.FromArgb(48, 48, 52)))
+        DrawBar(g, time, failed);
+        DrawSteps(g, failed, done);
+
+        if (failed)
         {
-            g.FillPath(trackBrush, trackPath);
-        }
-
-        if (_progress > 0)
-        {
-            float width = 520f * Math.Max(0, Math.Min(100, _progress)) / 100f;
-            if (width < 6f) width = 6f;
-            using (GraphicsPath fillPath = Program.RoundRect(new RectangleF(100f, trackY, width, 6f), 3f))
-            using (LinearGradientBrush fillBrush = new LinearGradientBrush(
-                new RectangleF(100f, trackY, width, 6f),
-                Color.FromArgb(168, 199, 250),
-                Color.FromArgb(120, 170, 245),
-                0f))
+            using (GraphicsPath path = Program.RoundRect(_btnRetry, 20f))
+            using (SolidBrush brush = new SolidBrush(_hoverRetry ? Color.FromArgb(106, 159, 247) : Accent))
             {
-                g.FillPath(fillBrush, fillPath);
+                g.FillPath(brush, path);
             }
+            DrawCentered(g, "Réessayer", 14f, FontStyle.Bold, Color.White, _btnRetry);
         }
+        else
+        {
+            DrawCentered(g, "Installé pour ton compte, sans droits administrateur.", 12f,
+                         FontStyle.Regular, Doux, new RectangleF(32f, 384f, 456f, 20f));
+        }
+    }
 
+    private static string Megabytes(long bytes)
+    {
+        return (bytes / 1048576.0).ToString("0.0") + " Mo";
+    }
+
+    private static void DrawCentered(Graphics g, string text, float size, FontStyle style, Color color, RectangleF area)
+    {
+        using (Font font = new Font("Segoe UI", size, style, GraphicsUnit.Pixel))
+        using (SolidBrush brush = new SolidBrush(color))
+        using (StringFormat format = new StringFormat())
+        {
+            format.Alignment = StringAlignment.Center;
+            format.LineAlignment = StringAlignment.Center;
+            format.Trimming = StringTrimming.EllipsisCharacter;
+            g.DrawString(text, font, brush, area, format);
+        }
+    }
+
+    private void DrawLogo(Graphics g, float time, bool failed, bool done)
+    {
+        // arrivee douce du logo, puis un anneau qui tourne tant que ca travaille
+        float entry = 1f - (float)Math.Pow(1f - Math.Min(1f, time / 0.6f), 4);
+        float size = 80f * (0.85f + 0.15f * entry);
+        RectangleF ring = new RectangleF(200f, 76f, 120f, 120f);
+        using (Pen track = new Pen(Surface, 3f))
+        {
+            g.DrawEllipse(track, ring);
+        }
+        Color color = failed ? Rouge : done ? Vert : Accent;
+        using (Pen arc = new Pen(color, 3f))
+        {
+            arc.StartCap = LineCap.Round;
+            arc.EndCap = LineCap.Round;
+            if (failed || done) g.DrawEllipse(arc, ring);
+            else g.DrawArc(arc, ring, (time * 260f) % 360f, 70f + 40f * (float)Math.Sin(time * 2.4f));
+        }
         if (_logo != null)
         {
-            // Logo plus grand et centré avec une ombre légère
-            float logoSize = 96f;
-            float logoX = (LogicalWidth - logoSize) / 2f;
-            float logoY = 230f;
-            
-            // Halo derrière le logo
-            using (GraphicsPath haloPath = new GraphicsPath())
+            g.DrawImage(_logo, new RectangleF(260f - size / 2f, 136f - size / 2f, size, size));
+        }
+    }
+
+    private void DrawBar(Graphics g, float time, bool failed)
+    {
+        RectangleF track = new RectangleF(72f, 302f, 376f, 4f);
+        using (GraphicsPath path = Program.RoundRect(track, 2f))
+        using (SolidBrush brush = new SolidBrush(Surface))
+        {
+            g.FillPath(brush, path);
+        }
+        if (failed || _shown <= 0f) return;
+        float width = Math.Max(4f, track.Width * Math.Min(100f, _shown) / 100f);
+        using (GraphicsPath path = Program.RoundRect(new RectangleF(track.X, track.Y, width, track.Height), 2f))
+        using (SolidBrush brush = new SolidBrush(Accent))
+        {
+            g.FillPath(brush, path);
+        }
+    }
+
+    private void DrawSteps(Graphics g, bool failed, bool done)
+    {
+        for (int i = 0; i < Etapes.Length; i++)
+        {
+            float x = 72f + i * 126f;
+            bool complete = done || i < _stage;
+            bool active = !done && i == _stage;
+            Color dot = complete ? Vert : active ? (failed ? Rouge : Accent) : Contour;
+            using (SolidBrush brush = new SolidBrush(dot))
             {
-                haloPath.AddEllipse(logoX - 20f, logoY - 20f, logoSize + 40f, logoSize + 40f);
-                using (PathGradientBrush halo = new PathGradientBrush(haloPath))
-                {
-                    halo.CenterColor = Color.FromArgb(15, 168, 199, 250);
-                    halo.SurroundColors = new Color[] { Color.Transparent };
-                    g.FillPath(halo, haloPath);
-                }
+                g.FillEllipse(brush, x + 58f, 325f, 8f, 8f);
             }
-            
-            g.DrawImage(_logo, new RectangleF(logoX, logoY, logoSize, logoSize));
+            DrawCentered(g, Etapes[i], 12f, active ? FontStyle.Bold : FontStyle.Regular,
+                         active || complete ? Texte : Doux, new RectangleF(x, 338f, 124f, 20f));
         }
     }
 
@@ -440,28 +452,27 @@ internal sealed class MainForm : Form
         {
             Color background = close
                 ? Color.FromArgb(64, 234, 67, 53)
-                : Color.FromArgb(20, 255, 255, 255);
-            using (GraphicsPath path = Program.RoundRect(rect, 8f))
+                : Color.FromArgb(24, 255, 255, 255);
             using (SolidBrush brush = new SolidBrush(background))
             {
-                g.FillPath(brush, path);
+                g.FillEllipse(brush, rect);
             }
         }
-        Color ink = (hover && close)
-            ? Color.FromArgb(242, 139, 130)
-            : Color.FromArgb(168, 199, 250);
-        using (Pen pen = new Pen(ink, 2f))
+        Color ink = hover ? (close ? Rouge : Texte) : Doux;
+        using (Pen pen = new Pen(ink, 1.6f))
         {
             pen.StartCap = LineCap.Round;
             pen.EndCap = LineCap.Round;
+            float cx = rect.X + rect.Width / 2f;
+            float cy = rect.Y + rect.Height / 2f;
             if (close)
             {
-                g.DrawLine(pen, rect.X + 9f, rect.Y + 9f, rect.X + 21f, rect.Y + 21f);
-                g.DrawLine(pen, rect.X + 21f, rect.Y + 9f, rect.X + 9f, rect.Y + 21f);
+                g.DrawLine(pen, cx - 5f, cy - 5f, cx + 5f, cy + 5f);
+                g.DrawLine(pen, cx + 5f, cy - 5f, cx - 5f, cy + 5f);
             }
             else
             {
-                g.DrawLine(pen, rect.X + 8f, rect.Y + 15f, rect.X + 22f, rect.Y + 15f);
+                g.DrawLine(pen, cx - 6f, cy, cx + 6f, cy);
             }
         }
     }
@@ -504,13 +515,14 @@ internal sealed class MainForm : Form
         {
             Download();
             if (_cancel) return;
-            Post(delegate { _progress = 100; Invalidate(); });
+            Post(delegate { _progress = 100; _stage = 2; });
             Thread.Sleep(450);
             if (_cancel) return;
             InstallAndLaunch();
             if (_cancel) return;
             _finished = true;
             CleanupTemp();
+            Thread.Sleep(700);  // le temps de voir que tout est pret
             Post(delegate { Close(); });
         }
         catch (Exception ex)
@@ -571,13 +583,15 @@ internal sealed class MainForm : Form
                         received += count;
                         if (total > 0)
                         {
+                            long got = received;
+                            long expectedSize = total;
                             int percent = (int)(received * 100 / total);
                             if (percent > 99) percent = 99;
                             if (percent != last)
                             {
                                 last = percent;
                                 int value = percent;
-                                Post(delegate { _progress = value; Invalidate(); });
+                                Post(delegate { _progress = value; _received = got; _total = expectedSize; });
                             }
                         }
                     }
@@ -597,6 +611,7 @@ internal sealed class MainForm : Form
                     throw new IOException("Le fichier téléchargé n'est pas un exécutable Windows.");
                 }
             }
+            Post(delegate { _progress = 100; _stage = 1; });
             VerifyHash();
         }
         finally
@@ -944,7 +959,11 @@ internal sealed class MainForm : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && _logo != null) _logo.Dispose();
+        if (disposing)
+        {
+            _anim.Dispose();
+            if (_logo != null) _logo.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

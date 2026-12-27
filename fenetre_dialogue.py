@@ -490,6 +490,15 @@ class DialogueReglages(_DialogueCarte):
         self.combo_theme.currentIndexChanged.connect(self._changer_theme)
         form.addRow("Thème / Theme", self.combo_theme)
         entretien = self._bloc(page, "Mises à jour et support")
+        case_libre = QCheckBox("Modèle en ligne gratuit sans clé (OVHcloud, Europe)")
+        case_libre.setToolTip(
+            "Sans clé NVIDIA, les demandes non personnelles partent chez OVHcloud."
+        )
+        case_libre.setChecked(self.fen.cloud_libre_coche())
+        case_libre.toggled.connect(
+            lambda actif: self.fen.reglages.setValue("cloud_libre", bool(actif))
+        )
+        entretien.addWidget(case_libre)
         self.case_maj_auto = QCheckBox("Vérifier les mises à jour au démarrage")
         self.case_maj_auto.setChecked(
             str(self.fen.reglages.value("maj_auto", True)).lower() in ("true", "1")

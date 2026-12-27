@@ -19,6 +19,7 @@ from pathlib import (
     Path,
 )
 
+import colab_sigma
 import en_fond
 import en_ligne
 import export_md
@@ -69,6 +70,7 @@ _CLES_USAGE = (
     "notes_en_ligne",
     "avis_en_ligne",
     "nim_api_key",
+    "cloud_libre",
     "filtre_pii",
     "mots_prives",
     "dossier_notes",
@@ -415,6 +417,17 @@ class Reglages:
         if cle:
             self.reglages.setValue("nim_api_key", securite.proteger(cle))
             self.reglages.sync()
+
+    def cloud_libre_coche(self) -> bool:
+        return str(self.reglages.value("cloud_libre", True)).lower() in ("true", "1")
+
+    def cloud_libre(self) -> bool:
+        """Modele en ligne gratuit, sans cle. Une session Colab ouverte reste prioritaire."""
+        return self.cloud_libre_coche() and not self.en_ligne_interdit() and not colab_sigma.actif()
+
+    def sans_cle(self) -> bool:
+        """Vrai quand l'envoi en ligne passera par le service gratuit."""
+        return self.cloud_libre() and not self.cle_nim()
 
     def cle_nim(self):
         self._migrer_cle()

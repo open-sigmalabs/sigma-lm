@@ -52,7 +52,7 @@ Please do not publish details until a fix or a mitigated version is available. T
 - The MCP client (`mcp.py`): local process launch, remote HTTPS servers, host allowlist, redirects, TLS certificate checks, mandatory consent, tool allowlist, and token-free logging.
 - Attached documents (`documents.py`): text extraction (`.txt`, `.md`, `.pdf`, `.docx`), size limits, malicious DOCX archives, isolation of untrusted content in the prompt, no action triggered by a document, and exclusion of history and `Memoire/`.
 - Local skills (`skills.py`): a skill must never bypass the filter, MCP consent, the online send confirmation, or the system rules.
-- Data sent to NVIDIA or to web search without a user action.
+- Data sent to a cloud provider or to web search outside the mode and settings chosen by the user.
 - Automatic updates (`mise_a_jour.py`): allowed hosts, paths, archives, SHA-256 verification, and file replacement.
 - Execution of local code or commands (calculations, application control, screenshots, clipboard).
 - Display of untrusted content (Markdown, web answers), including HTML and command injection.
@@ -70,6 +70,7 @@ Please do not publish details until a fix or a mitigated version is available. T
 The following points are deliberate design choices, not vulnerabilities:
 
 - **Automatic mode:** a request is pseudonymised and then sent to an NVIDIA model. Detection is heuristic and can miss data (for example a lone surname without the PiiLy model).
+- **No-key provider:** without an NVIDIA key, automatic mode sends the pseudonymised request to OVHcloud AI Endpoints (anonymous tier). Turn it off in Settings, or use *Never* mode.
 - **NVIDIA trial:** NVIDIA keeps the messages sent to it. *Never* mode and `/local` keep all processing on the machine.
 - **Verified setup download:** `Sigma-Setup-<version>.exe` checks the SHA-256 of the downloaded `Sigma.exe` (from `SIGMA_SETUP_SHA256` or the release `SHA256SUMS` file) before installing it, and both release executables are Authenticode signed and published with their CycloneDX and SPDX SBOMs.
 - **Signed updates:** the GitHub zipball is checked against an Ed25519 signature (public key `CLE_PUBLIQUE_MAJ` in `mise_a_jour.py`) and a SHA-256 hash before extraction. The Windows executable attached to each release is signed the same way in the release notes (`Sigma.exe SHA256:` and `Sigma.exe SIGNATURE:`). If the maintainer's private key leaks, an attacker can sign a fake update: the key must stay secret and be replaced if it leaks.

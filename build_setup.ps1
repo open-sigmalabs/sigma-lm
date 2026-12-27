@@ -5,8 +5,8 @@
 
 .DESCRIPTION
     The installer (installateur.cs) is a small native Windows executable compiled
-    with the .NET Framework C# compiler (csc.exe). It shows a small white square
-    with the Sigma logo for one second, then a dark window that downloads
+    with the .NET Framework C# compiler (csc.exe). It opens one dark window that
+    downloads
     Sigma.exe from the latest GitHub release of DEPOT_GITHUB, verifies its
     SHA-256 against the release SHA256SUMS file (or SIGMA_SETUP_SHA256), installs
     it for the current user in %LOCALAPPDATA%\Programs\Sigma, creates the Desktop

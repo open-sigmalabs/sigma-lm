@@ -278,7 +278,9 @@ class Disposition:
                     self.b_confirmer.setGeometry(MARGE + 16, yf, 190, 36)
                     self.b_annuler.setGeometry(MARGE + 214, yf, 118, 36)
                 else:
-                    self.b_confirmer.setText("Utiliser NVIDIA")
+                    self.b_confirmer.setText(
+                        "Envoyer en ligne" if self.sans_cle() else "Utiliser NVIDIA"
+                    )
                     self.b_annuler.setText("Mode standard")
                     self.b_confirmer.setGeometry(MARGE + 16, yf, 176, 36)
                     self.b_annuler.setGeometry(MARGE + 192, yf, 152, 36)

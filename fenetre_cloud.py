@@ -210,16 +210,24 @@ class Cloud:
                 "\n\nTexte exact envoyé (les données sensibles sont remplacées "
                 "ici, sur ta machine) :\n\n> " + dernier[:600].replace("\n", "\n> ")
             )
+        libre = self.sans_cle()
+        nom = "OVHcloud" if libre else "NVIDIA"
+        avertissement = (
+            "OVHcloud (Europe) indique ne pas conserver les échanges ; évite quand même "
+            "les données sensibles"
+            if libre
+            else routeur_nim.AVERTISSEMENT
+        )
         question = (
-            f"### Utiliser un modèle en ligne (NVIDIA) ?\n\n{motif}\n\n"
+            f"### Utiliser un modèle en ligne ({nom}) ?\n\n{motif}\n\n"
             f"Quota : **{routeur_nim.texte_quota(etat)}**.\n\n"
             + (
-                "Ta demande sera envoyée à NVIDIA avec les données sensibles remplacées par "
+                f"Ta demande sera envoyée à {nom} avec les données sensibles remplacées par "
                 "des jetons ; les vraies valeurs restent ici.\n\n"
                 if pseudo
-                else "Ta demande sera envoyée à NVIDIA ; tes notes de mémoire restent ici.\n\n"
+                else f"Ta demande sera envoyée à {nom} ; tes notes de mémoire restent ici.\n\n"
             )
-            + f"> **Confidentialité :** {routeur_nim.AVERTISSEMENT}."
+            + f"> **Confidentialité :** {avertissement}."
         )
         if genre == "reprise":  # la reponse locale reste affichee au-dessus
             question = f"{self.recu}\n\n---\n\n{question}"
@@ -351,6 +359,8 @@ class Cloud:
             return
         niveau = self._niveau()["libelle"]
         table = attente.get("table")
+        if self.sans_cle():
+            niveau += " · gratuit OVHcloud"
         self._note_routage = niveau + (
             " · pseudonymisé" if table is not None and len(table) else ""
         )

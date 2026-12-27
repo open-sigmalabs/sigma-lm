@@ -794,6 +794,23 @@
     "Je lis ta description…": "Je lis ta description…",
     "Je pose les formes et les couleurs…": "Je pose les formes et les couleurs…",
     "J'ajoute les détails…": "J'ajoute les détails…",
-    "Encore un instant…": "Encore un instant…"
+    "Encore un instant…": "Encore un instant…",
+    "Recherche de mise à jour…": "Recherche de mise à jour…",
+    "Version installée": "Version installée",
+    "Sigma est à jour": "Sigma est à jour",
+    "Mise à jour manuelle": "Mise à jour manuelle",
+    "La version .exe ne se remplace pas toute seule : télécharge la nouvelle version sur la page officielle.": "La version .exe ne se remplace pas toute seule : télécharge la nouvelle version sur la page officielle.",
+    "Ouvrir la page": "Ouvrir la page",
+    "Nouvelle version disponible": "Nouvelle version disponible",
+    "Tes notes, ta clé et tes réglages ne sont pas touchés. L'ancienne version est gardée dans .sauvegarde.": "Tes notes, ta clé et tes réglages ne sont pas touchés. L'ancienne version est gardée dans .sauvegarde.",
+    "Installation en cours…": "Installation en cours…",
+    "Téléchargement, vérification de la signature, puis remplacement.": "Téléchargement, vérification de la signature, puis remplacement.",
+    "Continuer en arrière-plan": "Continuer en arrière-plan",
+    "Relance Sigma pour l'utiliser.": "Relance Sigma pour l'utiliser.",
+    "Les dépendances ont changé : lance installer.ps1 avant de rouvrir Sigma.": "Les dépendances ont changé : lance installer.ps1 avant de rouvrir Sigma.",
+    "La mise à jour a échoué": "La mise à jour a échoué",
+    "Modèle en ligne gratuit sans clé (OVHcloud, Europe)": "Modèle en ligne gratuit sans clé (OVHcloud, Europe)",
+    "Sans clé NVIDIA, les demandes non personnelles partent chez OVHcloud.": "Sans clé NVIDIA, les demandes non personnelles partent chez OVHcloud.",
+    "Envoyer en ligne": "Envoyer en ligne"
   }
 }

@@ -29,7 +29,7 @@
 
   See [Command line install](#command-line-install-python-312).
 
-Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language models on your machine, keeps personal data offline by default, and delegates all mathematics to SymPy instead of a language model. Cloud models (NVIDIA) are optional and require explicit consent.
+Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language models on your machine, keeps personal data offline by default, and delegates all mathematics to SymPy instead of a language model. Cloud models are optional: without an API key, Sigma uses the free anonymous tier of OVHcloud AI Endpoints (2 requests per minute per model), after removing personal data. You can switch this off in Settings.
 
 ## Screenshots
 
@@ -62,10 +62,10 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 | **Voice (free)** | Windows voice typing (Win+H) and the Windows voice. No key, no model to install. A Gemini key optionally gives a more natural voice. |
 | **Optional privacy pack (~107 MB)** | piily-small ONNX model (names, addresses, numbers without a fixed format). Offered only in **Réglages → Confidentialité**, under advanced settings. |
 | **Free Colab model (optional)** | Menu **Modèle Colab (gratuit)…**: sign in with Google (paste the code Google shows), then **Démarrer la session**. Sigma creates or reuses a Google Cloud project, opens a free T4 Colab session through the official Colab API/MCP endpoint, and installs llama.cpp and Gemma 4 26B A4B (`UD-IQ3_XXS`, 11.4 GB) inside Colab. No public tunnel, no model on the PC. An optional switch (off by default) keeps a copy of the model in your Google Drive (11 to 14 GB) for faster restarts. If the session expires, Sigma never calls NVIDIA without consent. Needs Internet; Google's free limits apply. |
-| **Online models** | NVIDIA Nemotron Ultra 550B for online text (pseudonymised first), Nemotron VL for images. Optional, consent-gated. |
+| **Online models** | With an NVIDIA key: Nemotron Ultra 550B for text, Nemotron VL for images. Without any key: free open models on OVHcloud AI Endpoints (Europe), text only, 2 requests per minute per model. Text is pseudonymised first. Both follow the online mode (automatic, ask, never). |
 | **Mathematics** | Exact results computed by SymPy in a separate process (15 s timeout). |
 | **Privacy** | Sensitive values are replaced by tokens on your machine before any online send; the real values come back locally. Hybrid PII filter (regex + optional local ONNX model). |
-| **Cost** | No subscription. Only the NVIDIA account is optional. |
+| **Cost** | No subscription and no account required. The NVIDIA account is optional. |
 | **License** | MIT. |
 
 ## Features
@@ -97,6 +97,7 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 - Before any cloud request, history entries containing personal data are removed in pairs (`filtre_sensible.epurer`).
 - Documents are treated as data, never as instructions. Their content is wrapped in randomly tagged delimiters marked as untrusted.
 - Web snippets sent to the large model are masked and presented as untrusted.
+- Without an NVIDIA key, online requests go to OVHcloud AI Endpoints anonymously. OVHcloud states that it does not store or reuse them. Turn this off in Settings if you do not want it.
 - NVIDIA (trial) may store exchanged messages. Do not send personal information to it.
 - Updates are installed only after two checks: the Ed25519 signature of the zipball against the public key in `mise_a_jour.py` (`CLE_PUBLIQUE_MAJ`), then the SHA-256 against the `SHA256: …` line in the release notes. An update with a missing or invalid signature is refused.
 - The PII model is heuristic. It may miss data or flag public names, and it does not replace good judgment.
@@ -118,9 +119,9 @@ Two ways: the lightweight installer (no Python) or the command-line installer (P
 ### Lightweight installer (no Python needed)
 
 1. Open the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and download `Sigma-Setup-0.0.5.exe`. Do not download `Sigma.exe` alone: the installer downloads it from GitHub and installs it with the shortcuts.
-2. Run `Sigma-Setup-0.0.5.exe`. A small white square with the Sigma logo appears for one second. Then a small dark window downloads `Sigma.exe` from the latest GitHub release of `open-sigmalabs/sigma-lm`, with a progress bar. At 100 %, it installs `Sigma.exe` for the current user into `%LOCALAPPDATA%\Programs\Sigma`, creates a Desktop shortcut and a Start Menu shortcut, closes, and opens Sigma. The installer is a tiny native Windows executable (about 0.3 MB, .NET Framework built into Windows 10 and 11); it does not contain Python, Qt or any AI model.
+2. Run `Sigma-Setup-0.0.5.exe`. A dark window opens and downloads `Sigma.exe` from the latest GitHub release of `open-sigmalabs/sigma-lm`, showing the steps and the downloaded size, with a retry button on failure. At 100 %, it installs `Sigma.exe` for the current user into `%LOCALAPPDATA%\Programs\Sigma`, creates a Desktop shortcut and a Start Menu shortcut, closes, and opens Sigma. The installer is a tiny native Windows executable (about 0.3 MB, .NET Framework built into Windows 10 and 11); it does not contain Python, Qt or any AI model.
 3. To stop the installation, click the cross (or press Alt+F4): the download stops, the partial download and the start of the installation are deleted, and the window closes. The minimize button sends the window to background; the download continues.
-4. Sigma works right away with an NVIDIA API key and/or the free Colab mode (no local model needed). For offline use, enable **Mode hors-ligne** in **Réglages → Modèle et envoi** (or click **Installer le secours local**): Sigma downloads llama.cpp and `gemma-3-1b-it` (~850 MB). You can also choose another local model in that same page or in the guided setup. For the free Colab mode, open **Modèle Colab (gratuit)…**, click **Se connecter avec Google**, tick every permission, paste the code, then click **Démarrer la session**. If Google refuses to create the project, use **Réglages avancés** to paste the ID of a project where the Colab API is enabled. The OAuth refresh token is stored encrypted in `.colab.json` next to `Sigma.exe`.
+4. Sigma works right away with no key (free OVHcloud models), with an NVIDIA API key, and/or with the free Colab mode (no local model needed). For offline use, enable **Mode hors-ligne** in **Réglages → Modèle et envoi** (or click **Installer le secours local**): Sigma downloads llama.cpp and `gemma-3-1b-it` (~850 MB). You can also choose another local model in that same page or in the guided setup. For the free Colab mode, open **Modèle Colab (gratuit)…**, click **Se connecter avec Google**, tick every permission, paste the code, then click **Démarrer la session**. If Google refuses to create the project, use **Réglages avancés** to paste the ID of a project where the Colab API is enabled. The OAuth refresh token is stored encrypted in `.colab.json` next to `Sigma.exe`.
 5. Start Sigma from the shortcut. The guided setup opens on first launch and asks which model you want; it downloads it with a progress animation and a SHA-256 check.
 
 Data stays in the install folder next to `Sigma.exe`: `Memoire\`, `Images\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. It is kept by upgrades and reinstalls. The installer does not contain any AI model. Sigma does not install automatic updates itself: when a new version is out, download the new installer from the releases page. The release notes give the SHA-256 and Ed25519 signature of `Sigma-Setup-0.0.5.exe` (`Sigma-Setup.exe SHA256:` and `Sigma-Setup.exe SIGNATURE:` lines) so you can verify the download.
@@ -251,6 +252,7 @@ Requests are routed in the following order:
 | `en_ligne.py` | Local, ask, or cloud decision (pure, testable functions) |
 | `fenetre_cloud.py`, `fenetre_reglages.py`, `fenetre_maj.py`, `fenetre_dialogue.py` | NVIDIA sending, settings, updates, guided setup and dialogs |
 | `routeur_nim.py` | NVIDIA NIM client, model selection, 40 requests/min quota |
+| `routeur_libre.py` | Free online models with no key (OVHcloud), model rotation |
 | `routeur_gemini.py` | Complexity detection and local capacity check (historical name) |
 | `maths_numworks.py`, `maths_base.py`, `maths_algebre.py`, `maths_analyse.py`, `maths_donnees.py` | Exact solvers (SymPy) |
 | `calcul.py` | Calculations in a separate process |

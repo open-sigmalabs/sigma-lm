@@ -135,30 +135,15 @@ $Models        = @(
 
 function Write-Step([string]$Message) {
     Write-Host ''
-    Write-Host " [>] $Message" -ForegroundColor Cyan
+    Write-Host "==> $Message" -ForegroundColor Cyan
 }
 
 function Write-Done([string]$Message) {
-    Write-Host " [v] $Message" -ForegroundColor Green
+    Write-Host "    [OK] $Message" -ForegroundColor Green
 }
 
 function Write-Note([string]$Message) {
-    Write-Host "     $Message" -ForegroundColor DarkGray
-}
-
-function Write-Header {
-    Clear-Host
-    Write-Host ''
-    Write-Host "    ███████╗██╗ ██████╗ ███╗   ███╗ █████╗ " -ForegroundColor Cyan
-    Write-Host "    ██╔════╝██║██╔════╝ ████╗ ████║██╔══██╗" -ForegroundColor Cyan
-    Write-Host "    ███████╗██║██║  ███╗██╔████╔██║███████║" -ForegroundColor Cyan
-    Write-Host "    ╚════██║██║██║   ██║██║╚██╔╝██║██╔══██║" -ForegroundColor Cyan
-    Write-Host "    ███████║██║╚██████╔╝██║ ╚═╝ ██║██║  ██║" -ForegroundColor Cyan
-    Write-Host "    ╚══════╝╚═╝ ╚═════╝ ╚═╝     ╚═╝╚═╝  ╚═╝" -ForegroundColor Cyan
-    Write-Host ''
-    Write-Host "           INSTALLATION DE SIGMA" -ForegroundColor Gray
-    Write-Host "    ---------------------------------------" -ForegroundColor DarkGray
-    Write-Host ''
+    Write-Host "    $Message" -ForegroundColor DarkGray
 }
 
 function Invoke-Checked {
@@ -514,8 +499,10 @@ try {
     Start-Transcript -Path $logPath -Force | Out-Null
     $transcriptStarted = $true
 
-    Write-Header
-    Write-Note "Dossier cible : $targetDir"
+    Write-Host ''
+    Write-Host "  $AppName installation" -ForegroundColor Cyan
+    Write-Host '  ---------------------' -ForegroundColor DarkCyan
+    Write-Note "Target folder: $targetDir"
 
     if (-not $isLocalSource) {
         Save-Repository -Destination $targetDir

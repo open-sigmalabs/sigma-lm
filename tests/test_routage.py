@@ -782,6 +782,11 @@ class TestRoutageTroisVoies(_AvecFenetre, unittest.TestCase):
             fen = self.fenetre(tmp, "auto")
             try:
                 fen.cle_nim = lambda: ""
+                # sans cle : le service gratuit prend le relais, sauf s'il est coupe
+                fen.lancer(self.sigma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
+                self.assertTrue(fen.appels[-1][0])
+                self.assertIn("OVHcloud", fen._note_routage)
+                fen.cloud_libre = lambda: False
                 fen.lancer(self.sigma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
                 self.assertFalse(fen.appels[-1][0])
                 fen.cle_nim = lambda: "nim-key"
