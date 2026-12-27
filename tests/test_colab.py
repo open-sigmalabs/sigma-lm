@@ -213,6 +213,70 @@ class TestColab(unittest.TestCase):
             finally:
                 fen.close()
 
+    def test_coupure_reseau_pendant_la_reponse_est_retentee(self):
+        import colab_sigma
+        import colab_moteur
+
+        appels = []
+
+        def executer(code, timeout=200):
+            appels.append(code)
+            raise colab_sigma.ColabReseau("Colab inaccessible (réseau) : hôte introuvable")
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.object(colab_sigma, "executer", side_effect=executer),
+        ):
+            colab_sigma._modifier(session="s", pret=True)
+            with self.assertRaises(colab_sigma.ColabReseau):
+                colab_moteur._executer_colab("print()", timeout=1)
+            # une panne reseau ne fait pas oublier la session
+            self.assertTrue(colab_sigma.session_prete())
+
+    def test_arret_non_confirme_garde_la_session(self):
+        import colab_sigma
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(colab_sigma, "DOSSIER_APP", Path(tmp)),
+            mock.patch.object(colab_sigma, "connecte", return_value=True),
+        ):
+            colab_sigma._modifier(session="s", pret=True)
+            with mock.patch.object(
+                colab_sigma, "appel_outil", side_effect=colab_sigma.ColabReseau("coupure")
+            ):
+                self.assertFalse(colab_sigma.arreter())
+            self.assertTrue(colab_sigma.session_prete())
+            with mock.patch.object(colab_sigma, "appel_outil", return_value={}):
+                self.assertTrue(colab_sigma.arreter())
+            self.assertFalse(colab_sigma.session_prete())
+
+    def test_fenetre_colab_reprise_pendant_un_demarrage(self):
+        from PySide6.QtWidgets import QApplication
+        from tests.commun import charger_sigma_module, _Isole
+
+        app = QApplication.instance() or QApplication([])
+        m = charger_sigma_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(m, tmp)
+            try:
+                fen.ouvrir_colab()
+                premiere = fen._dialogue_colab
+                premiere._occupe = True
+                premiere.close()
+                self.assertTrue(premiere._timer.isActive())
+                fen.ouvrir_colab()
+                self.assertIs(fen._dialogue_colab, premiere)
+                premiere._occupe = False
+                premiere.close()
+                fen.ouvrir_colab()
+                self.assertIsNot(fen._dialogue_colab, premiere)
+                fen._dialogue_colab.close()
+                app.processEvents()
+            finally:
+                fen.close()
+
     def test_choisir_spec_t4_gratuit(self):
         import colab_sigma
 
@@ -583,6 +647,28 @@ class TestColab(unittest.TestCase):
             with self.assertRaisesRegex(colab_sigma.ColabErreur, "clé de chiffrement"):
                 list(colab_sigma.demander([{"role": "user", "content": "deux"}]))
             self.assertTrue(list(colab_sigma.demander([{"role": "user", "content": "trois"}])))
+
+    def test_reponse_complete_malgre_des_coupures(self):
+        from tests.colab_simule import SECRET_REPONSE, ColabSimule
+        import colab_moteur
+        import colab_sigma
+
+        with ColabSimule() as colab:
+            normal, pannes = colab.executer, [2]
+
+            def instable(code, timeout=200):
+                if "SIGMA_FLUX" in code and "Popen" not in code and pannes[0]:
+                    pannes[0] -= 1
+                    raise colab_sigma.ColabReseau("coupure")
+                return normal(code, timeout)
+
+            with (
+                mock.patch.object(colab_sigma, "executer", side_effect=instable),
+                mock.patch.object(colab_moteur.time, "sleep"),
+            ):
+                morceaux = list(colab_sigma.demander([{"role": "user", "content": "x"}]))
+            self.assertEqual("".join(morceaux), SECRET_REPONSE)
+            self.assertEqual(pannes, [0])
 
     def test_reponse_tronquee_refusee(self):
         from tests.colab_simule import ColabSimule

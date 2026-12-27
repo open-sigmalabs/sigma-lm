@@ -114,6 +114,10 @@ class ColabErreur(Exception):
     """Erreur lisible du mode Colab."""
 
 
+class ColabReseau(ColabErreur):
+    """Panne passagere (reseau ou serveur Google) : une lecture peut etre retentee."""
+
+
 class ProjetRefuse(ColabErreur):
     """Le compte connecte n'a pas le droit d'utiliser le projet Google Cloud."""
 

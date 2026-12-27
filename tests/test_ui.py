@@ -134,12 +134,57 @@ class TestDemarrageEtUI(unittest.TestCase):
     def test_ecran_demarrage_offscreen(self):
         with tempfile.TemporaryDirectory() as tmp:
             q = routeur_gemini.QuotaGemini(chemin=Path(tmp) / "q.json")
-            ecran = demarrage.EcranDemarrage(quota=q)
-            ecran._construire_widgets()
-            self.assertEqual(len(ecran.widgets_etapes), 4)
-            pix = ecran.grab()
-            self.assertFalse(pix.isNull())
-            ecran.close()
+            ecran = demarrage.EcranDemarrage()
+            fins = []
+            ecran.termine.connect(lambda: fins.append(True))
+            for instant in (0.0, 0.3, 0.7, 1.0, ecran.DUREE):
+                ecran.t = instant
+                self.assertFalse(ecran.grab().isNull())
+            ecran.terminer()
+            ecran.terminer()  # un clic pendant la sortie ne relance rien
+            self.assertEqual(fins, [True])
+
+            recus = []
+            controles = demarrage.Diagnostics(quota=q)
+            controles.termine.connect(recus.append)
+            with mock.patch.object(demarrage, "executer_diagnostics", return_value=["ok"]):
+                controles.lancer()
+                app = QApplication.instance()
+                for _ in range(200):
+                    app.processEvents()
+                    if recus:
+                        break
+                    time.sleep(0.01)
+            self.assertEqual(recus, [["ok"]])
+
+    def test_controle_en_echec_signale_sans_bloquer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fen, _ = _Isole.fenetre(self.sigma_mod, tmp)
+            try:
+                rapport = [demarrage.ResultatEtape("maths", "Maths", "echec", "panne")]
+                fen.recevoir_diagnostics(rapport)
+                self.assertEqual(fen.rapport_demarrage, rapport)
+                self.assertIn("contrôle", fen.statut)
+            finally:
+                fen.close()
+
+    def test_lancement_sans_sympy(self):
+        import subprocess
+        import sys
+
+        from tests.commun import ROOT
+
+        code = (
+            "import sys, importlib.util, importlib.machinery\n"
+            "l = importlib.machinery.SourceFileLoader('s', 'sigma.pyw')\n"
+            "m = importlib.util.module_from_spec(importlib.util.spec_from_loader('s', l))\n"
+            "l.exec_module(m)\n"
+            "print('sympy' in sys.modules)"
+        )
+        sortie = subprocess.run(
+            [sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=60
+        )
+        self.assertEqual(sortie.stdout.strip(), "False", sortie.stderr[-800:])
 
     def test_bloc_carte_statique_sans_moteur_web(self):
         import carte_statique

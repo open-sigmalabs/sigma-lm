@@ -12,7 +12,6 @@ import image_web
 import journal
 import json
 import langue
-import maths_numworks
 import mcp
 import memoire_obsidian
 import messages_erreur
@@ -81,6 +80,8 @@ class Envoi(Pieces):
         etat, reponse = self.calcul.calculer(question, self._patienter("Calcul…"))
         self._liberer()
         if etat == "panne":  # processus indisponible : calcul direct, comme avant
+            import maths_numworks  # charge SymPy : au premier calcul seulement
+
             return "ok", maths_numworks.repondre(question)
         return etat, reponse
 

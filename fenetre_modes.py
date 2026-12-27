@@ -17,7 +17,6 @@ import coding
 import documents
 import entreprise
 import filtre_sensible
-import maths_numworks
 import mcp
 import memoire_obsidian
 import modes
@@ -487,6 +486,8 @@ class Modes:
         if outil == "calcul":
             if securite.calcul_demesure(argument):
                 raise agent.ErreurAgent("Calcul trop grand : refusé.")
+            import maths_numworks
+
             sortie = []
 
             def calculer():

@@ -257,9 +257,9 @@ class EtapesDemarrage(QWidget):
                 police.setWeight(QFont.Normal)
                 p.setFont(police)
                 p.setPen(QColor(c("#686b6e")))
-                texte = p.fontMetrics().elidedText(
-                    langue.t(self.detail), Qt.ElideRight, self.width() - 36
-                )
+                # « Téléchargement du modèle : 5 Go » : le titre est deja au-dessus
+                detail = langue.t(self.detail).removeprefix(langue.t(nom)).lstrip(" :")
+                texte = p.fontMetrics().elidedText(detail, Qt.ElideRight, self.width() - 36)
                 p.drawText(QRectF(34, y + 19, self.width() - 36, 14), Qt.AlignVCenter, texte)
                 if self.part is not None:
                     fond = QRectF(34, y + 33, self.width() - 36, 3)

@@ -106,6 +106,10 @@
     "### Aide"
   ],
   "textes": {
+    "Un contrôle a échoué : certaines fonctions peuvent ne pas répondre.": "Un contrôle a échoué : certaines fonctions peuvent ne pas répondre.",
+    "NVIDIA inaccessible : Sigma reste utilisable en local.": "NVIDIA inaccessible : Sigma reste utilisable en local.",
+    "Connexion à Colab interrompue : nouvelle tentative…": "Connexion à Colab interrompue : nouvelle tentative…",
+    "Arrêt non confirmé par Google : réessaie, la machine tourne peut-être encore.": "Arrêt non confirmé par Google : réessaie, la machine tourne peut-être encore.",
     "  (modèle : mcp.exemple.json)": "  (modèle : mcp.exemple.json)",
     "  (verrouillé)": "  (verrouillé)",
     " / ": " / ",

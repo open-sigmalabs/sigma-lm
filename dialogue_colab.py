@@ -545,7 +545,8 @@ class DialogueColab(_DialogueCarte):
         self.etapes.demarrer()
         self._journal("Préparation…")
         self._rafraichir()
-        QTimer.singleShot(60, lambda: self.defilement.ensureWidgetVisible(self.etapes, 0, 40))
+        # jusqu'au bouton Annuler, place sous la liste des etapes
+        QTimer.singleShot(60, lambda: self.defilement.ensureWidgetVisible(self.btn_annuler, 0, 16))
 
         def progres(texte):
             self._file.put(("log", texte))
@@ -596,11 +597,30 @@ class DialogueColab(_DialogueCarte):
         self._rafraichir()
 
         def travail():
-            colab_sigma.arreter()
-            self._file.put(("fini", (True, "Session Colab arrêtée et libérée.")))
+            try:
+                libere = colab_sigma.arreter()
+            except Exception as exc:
+                journal.exception("dialogue_colab_arret", exc)
+                libere = False
+            message = (
+                "Session Colab arrêtée et libérée."
+                if libere
+                else "Arrêt non confirmé par Google : réessaie, la machine tourne peut-être encore."
+            )
+            self._file.put(("fini", (libere, message)))
 
         threading.Thread(target=travail, daemon=True).start()
 
+    @property
+    def en_attente(self) -> bool:
+        """Un demarrage ou une connexion est en cours : la fenetre doit etre gardee."""
+        return self._occupe or self._attente_code
+
+    def showEvent(self, e):
+        self._timer.start(350)
+        super().showEvent(e)
+
     def closeEvent(self, e):
-        self._timer.stop()
+        if not self._occupe:
+            self._timer.stop()
         super().closeEvent(e)

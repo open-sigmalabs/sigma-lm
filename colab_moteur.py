@@ -12,6 +12,9 @@ import colab_chiffre
 import colab_mcp
 import colab_oauth as oauth
 
+# coupures passageres tolerees d'affilee avant d'abandonner une lecture
+PANNES_MAX = 5
+
 
 def _script_upload(jeton: str, cle_modele: str, projet: str = "") -> str:
     """Script Python execute dans Colab : envoi resumable du GGUF vers appDataFolder."""
@@ -380,10 +383,19 @@ def _demarrer(progression, session_attendue, etape=None) -> None:
     executer(code, timeout=90)
     dire("Installation de llama.cpp sur la machine Colab…")
     debut = time.monotonic()
+    pannes = 0
     while time.monotonic() - debut < 2400:
         verifier_annulation()
         try:
             sortie = executer(_code_etat(modele["fichier"]), timeout=90)
+            pannes = 0
+        except oauth.ColabReseau:
+            pannes += 1
+            if pannes >= PANNES_MAX:
+                raise
+            dire("Connexion à Colab interrompue : nouvelle tentative…")
+            time.sleep(5 * pannes)
+            continue
         except oauth.ColabErreur as exc:
             if "limite" in str(exc).lower() or "429" in str(exc):
                 dire("Google limite les requêtes Colab : nouvelle tentative dans 30 s…")
@@ -425,17 +437,19 @@ def _demarrer(progression, session_attendue, etape=None) -> None:
     dire("Session Colab prête : Gemma 4 26B A4B répond.")
 
 
-def arreter() -> None:
-    """Libere la session Colab gratuite (supprime le runtime)."""
+def arreter() -> bool:
+    """Libere la session Colab gratuite. Faux si Google n'a pas confirme."""
     try:
         if oauth.connecte():
             colab_mcp.appel_outil(
                 "delete_runtime", {"name": oauth.NOM_RUNTIME, "allowMissing": True}, timeout=60
             )
     except oauth.ColabErreur as exc:
+        # la machine tourne peut-etre encore : on garde la session pour reessayer
         journal_systeme.exception("colab_moteur_runtime", exc)
-    finally:
-        oauth._modifier(session=None, pret=False, modele_lance=None, cle_serveur=None)
+        return False
+    oauth._modifier(session=None, pret=False, modele_lance=None, cle_serveur=None)
+    return True
 
 
 def _vider_session() -> None:
@@ -532,6 +546,8 @@ def _executer_colab(code: str, timeout: float) -> dict:
     """Execute sur Colab et transforme une session perdue en erreur lisible."""
     try:
         return executer(code, timeout=timeout)
+    except oauth.ColabReseau:
+        raise  # une coupure ne dit rien de la session : on la garde
     except oauth.ColabErreur as exc:
         texte = str(exc).lower()
         if any(
@@ -578,12 +594,23 @@ def demander(messages, stop=None, temperature: float = 0.4):
 
     debut = time.monotonic()
     recus = 0
+    pannes = 0
     while True:
         if stop is not None and stop.is_set():
             return
         if time.monotonic() - debut > 320:
             raise oauth.ColabErreur("Le modèle Colab met trop de temps à répondre.")
-        flux = _extraire_flux(_executer_colab(_code_lecture_flux(ident, recus), timeout=60))
+        try:
+            sortie = _executer_colab(_code_lecture_flux(ident, recus), timeout=60)
+        except oauth.ColabReseau:
+            # relire est sans effet de bord : les blocs deja recus sont sautes
+            pannes += 1
+            if pannes >= PANNES_MAX:
+                raise
+            time.sleep(pannes)
+            continue
+        pannes = 0
+        flux = _extraire_flux(sortie)
         morceau = ""
         for bloc in flux.get("blocs") or []:
             morceau += _dechiffrer(cle, bloc, f"reponse:{ident}:{recus}")

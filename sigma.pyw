@@ -766,21 +766,21 @@ if __name__ == "__main__":
     fenetre._installation_avant = fenetre.installation_existante()
     serveur.newConnection.connect(fenetre.montrer)
 
-    if "--no-splash" in sys.argv:
-        fenetre.show()
-        fenetre.activateWindow()
-        fenetre.champ.setFocus()
+    controles = demarrage.Diagnostics(quota=quota_global)
+    controles.termine.connect(fenetre.recevoir_diagnostics)
+
+    def apres_animation():
+        fenetre.demarrer_apres_animation()
         QTimer.singleShot(0, fenetre.verifier_accueil)
+        # les controles (et SymPy) une fois la barre affichee : rien ne saccade
+        QTimer.singleShot(300, controles.lancer)
+
+    if "--no-splash" in sys.argv:
+        apres_animation()
     else:
-        ecran_demarrage = demarrage.EcranDemarrage(quota=quota_global)
-
-        def apres_demarrage(rapport):
-            fenetre.demarrer_apres_diagnostics(rapport)
-            QTimer.singleShot(0, fenetre.verifier_accueil)
-
-        ecran_demarrage.termine.connect(apres_demarrage)
-        ecran_demarrage.show()
-        ecran_demarrage.lancer_tests()
+        ecran_demarrage = demarrage.EcranDemarrage()
+        ecran_demarrage.termine.connect(apres_animation)
+        ecran_demarrage.lancer()
 
     icone = QSystemTrayIcon(QIcon(str(DOSSIER / "logo.ico")), app)
     icone.setToolTip("Sigma (Ctrl+Alt+G)")

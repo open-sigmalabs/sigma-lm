@@ -17,10 +17,21 @@ import math
 import re
 from fractions import Fraction
 
-from maths_numworks import _aff, _sans_accents
-
 
 # --------------------------------------------------------------------- outils
+# maths_numworks charge SymPy : seulement quand un probleme est traite
+def _aff(*args, **kwargs):
+    from maths_numworks import _aff as afficher
+
+    return afficher(*args, **kwargs)
+
+
+def _sans_accents(texte: str) -> str:
+    from maths_numworks import _sans_accents as sans_accents
+
+    return sans_accents(texte)
+
+
 def _nombre(texte: str) -> Fraction | None:
     try:
         propre = texte.replace(" ", "").replace("\u202f", "").replace("\u00a0", "")

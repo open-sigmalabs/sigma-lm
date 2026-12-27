@@ -113,7 +113,11 @@ class Reglages:
     def ouvrir_colab(self):
         from fenetre_dialogue import DialogueColab
 
-        self._dialogue_colab = DialogueColab(self)
+        ancien = getattr(self, "_dialogue_colab", None)
+        if ancien is None or not ancien.en_attente:
+            if ancien is not None:
+                ancien._timer.stop()
+            self._dialogue_colab = DialogueColab(self)
         self._dialogue_colab.show()
         self._dialogue_colab.raise_()
         self._dialogue_colab.activateWindow()
@@ -467,13 +471,28 @@ class Reglages:
             modeles_disponibles, lambda noms, _err: setattr(self, "_modeles", noms or []), self
         )
 
-    def demarrer_apres_diagnostics(self, rapport):
-        self.rapport_demarrage = rapport
+    def demarrer_apres_animation(self):
         try:
             self.verifier_donnees()
         except Exception as exc:  # la sauvegarde ne doit jamais empecher Sigma de demarrer
             journal.exception("fenetre_reglages_verification", exc)
         self.montrer()
+
+    def recevoir_diagnostics(self, rapport):
+        """Resultat des controles de fond : on ne derange que pour un vrai probleme."""
+        self.rapport_demarrage = rapport
+        echecs = {r.id: r.detail for r in rapport if r.statut != "ok"}
+        for ident, detail in echecs.items():
+            journal.evenement("controle_echoue", module=ident, erreur=detail[:200])
+        if self.busy or self.statut:
+            return
+        if "maths" in echecs or "apps_maps" in echecs:
+            self.statut = "Un contrôle a échoué : certaines fonctions peuvent ne pas répondre."
+        elif "nvidia" in echecs and self.reglages.value("nim_api_key", ""):
+            self.statut = "NVIDIA inaccessible : Sigma reste utilisable en local."
+        else:
+            return
+        self.update()
 
     # --- repli verifie des donnees (0.0.4) ---------------------------------------------
     def dossier_sauvegarde(self) -> Path:

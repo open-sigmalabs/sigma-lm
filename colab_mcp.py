@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import time
 import urllib.error
@@ -92,9 +93,10 @@ def _requete_mcp(
                 raise oauth.ColabErreur(
                     "Google limite temporairement les requêtes Colab. Réessaie dans une minute."
                 ) from None
-            raise oauth.ColabErreur(f"Erreur Colab (HTTP {exc.code}) : {detail}") from None
-        except OSError as exc:
-            raise oauth.ColabErreur(f"Colab inaccessible (réseau) : {exc}") from None
+            genre = oauth.ColabReseau if exc.code >= 500 else oauth.ColabErreur
+            raise genre(f"Erreur Colab (HTTP {exc.code}) : {detail}") from None
+        except (OSError, http.client.HTTPException) as exc:
+            raise oauth.ColabReseau(f"Colab inaccessible (réseau) : {exc}") from None
     else:
         raise oauth.ColabErreur(
             "Google limite temporairement les requêtes Colab. Réessaie dans une minute."

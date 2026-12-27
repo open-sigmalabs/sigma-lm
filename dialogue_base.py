@@ -216,13 +216,13 @@ _STYLE_COLAB = _STYLE_REGLAGES + c(
     "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"
     "QFrame#carte { background: #f0f2f5; border: none; border-radius: 20px; }"
     "QFrame#carte QLabel { background: transparent; }"
-    "QLabel#numero { background: #f0f2f5; color: #444746; border-radius: 13px; "
+    "QFrame#carte QLabel#numero { background: #ffffff; color: #444746; border-radius: 13px; "
     "font-size: 13px; font-weight: 600; }"
-    'QLabel#numero[etat="actif"] { background: #3a6fd8; color: #ffffff; }'
-    'QLabel#numero[etat="fait"] { background: #e6f4ea; color: #146c2e; }'
+    'QFrame#carte QLabel#numero[etat="actif"] { background: #3a6fd8; color: #ffffff; }'
+    'QFrame#carte QLabel#numero[etat="fait"] { background: #e6f4ea; color: #146c2e; }'
     "QLabel#carte_titre { font-size: 15px; font-weight: 600; }"
     "QLabel#aide { color: #686b6e; font-size: 12px; }"
-    "QLabel#pastille { color: #444746; background: #f0f2f5; border-radius: 12px; "
+    "QLabel#pastille { color: #444746; background: #f0f2f5; border-radius: 11px; "
     "padding: 4px 12px; font-size: 12px; font-weight: 600; }"
     'QLabel#pastille[etat="actif"] { color: #1f4fb4; background: #e4ecfb; }'
     'QLabel#pastille[etat="fait"] { color: #146c2e; background: #e6f4ea; }'

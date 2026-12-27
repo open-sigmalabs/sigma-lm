@@ -199,7 +199,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `colab_oauth.py` | `chemins`, `journal`, `securite` |
 | `colab_sigma.py` | `colab_mcp`, `colab_moteur`, `colab_oauth` |
 | `config.py` | `langue` |
-| `demarrage.py` | `apps_controle`, `cartes`, `chemins`, `design`, `fenetre_dialogue`, `maths_numworks`, `outils`, `problemes_texte`, `routeur_gemini`, `routeur_nim`, `securite`, `theme`, `verificateur` |
+| `demarrage.py` | `apps_controle`, `cartes`, `chemins`, `design`, `journal`, `maths_numworks`, `outils`, `problemes_texte`, `routeur_gemini`, `routeur_nim`, `securite`, `theme`, `verificateur` |
 | `design.py` | `theme` |
 | `devises.py` | — |
 | `diagnostic.py` | `chemins`, `config`, `journal`, `memoire_obsidian`, `modeles_locaux`, `reseau`, `securite` |
