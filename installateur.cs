@@ -329,9 +329,19 @@ internal sealed class MainForm : Form
         g.ScaleTransform(_scale, _scale);
         g.Clear(Color.FromArgb(22, 22, 24));
 
+        // Fond avec un léger dégradé
+        using (LinearGradientBrush brush = new LinearGradientBrush(
+            new RectangleF(0, 0, LogicalWidth, LogicalHeight),
+            Color.FromArgb(28, 28, 30),
+            Color.FromArgb(22, 22, 24),
+            90f))
+        {
+            g.FillRectangle(brush, new RectangleF(0, 0, LogicalWidth, LogicalHeight));
+        }
+
         using (GraphicsPath border = Program.RoundRect(
             new RectangleF(0.5f, 0.5f, LogicalWidth - 1f, LogicalHeight - 1f), 24f))
-        using (Pen borderPen = new Pen(Color.FromArgb(42, 42, 46), 1f))
+        using (Pen borderPen = new Pen(Color.FromArgb(42, 42, 46), 1.5f))
         {
             g.DrawPath(borderPen, border);
         }
@@ -340,12 +350,12 @@ internal sealed class MainForm : Form
         DrawControl(g, _btnClose, _hoverClose, true);
 
         string title;
-        if (_error.Length > 0) title = "Téléchargement impossible";
-        else if (_progress >= 100) title = "Téléchargement terminé";
-        else title = "Téléchargement en cours...";
+        if (_error.Length > 0) title = "Oups ! Une erreur est survenue";
+        else if (_progress >= 100) title = "Sigma est prêt !";
+        else title = "Installation de Sigma";
 
-        using (Font titleFont = new Font("Segoe UI", 28f, FontStyle.Regular, GraphicsUnit.Pixel))
-        using (SolidBrush titleBrush = new SolidBrush(Color.FromArgb(232, 234, 237)))
+        using (Font titleFont = new Font("Segoe UI Semibold", 28f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (SolidBrush titleBrush = new SolidBrush(Color.White))
         using (StringFormat titleFormat = new StringFormat())
         {
             titleFormat.Alignment = StringAlignment.Center;
@@ -355,29 +365,47 @@ internal sealed class MainForm : Form
 
         if (_error.Length > 0)
         {
-            using (Font errorFont = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (Font errorFont = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (SolidBrush errorBrush = new SolidBrush(Color.FromArgb(242, 139, 130)))
             using (StringFormat errorFormat = new StringFormat())
             {
                 errorFormat.Alignment = StringAlignment.Center;
                 errorFormat.LineAlignment = StringAlignment.Center;
                 errorFormat.Trimming = StringTrimming.EllipsisCharacter;
-                errorFormat.FormatFlags = StringFormatFlags.NoWrap;
-                g.DrawString(_error, errorFont, errorBrush, new RectangleF(56f, 122f, 608f, 20f), errorFormat);
+                g.DrawString(_error, errorFont, errorBrush, new RectangleF(56f, 122f, 608f, 40f), errorFormat);
+            }
+        }
+        else
+        {
+            string detail = _progress >= 100 ? "Lancement imminent..." : $"Téléchargement des composants ({_progress}%)";
+            using (Font detailFont = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (SolidBrush detailBrush = new SolidBrush(Color.FromArgb(154, 160, 166)))
+            using (StringFormat detailFormat = new StringFormat())
+            {
+                detailFormat.Alignment = StringAlignment.Center;
+                detailFormat.LineAlignment = StringAlignment.Center;
+                g.DrawString(detail, detailFont, detailBrush, new RectangleF(56f, 122f, 608f, 20f), detailFormat);
             }
         }
 
-        using (GraphicsPath trackPath = Program.RoundRect(new RectangleF(56f, 166f, 608f, 8f), 4f))
-        using (SolidBrush trackBrush = new SolidBrush(Color.FromArgb(60, 64, 67)))
+        // Barre de progression moderne
+        float trackY = 170f;
+        using (GraphicsPath trackPath = Program.RoundRect(new RectangleF(100f, trackY, 520f, 6f), 3f))
+        using (SolidBrush trackBrush = new SolidBrush(Color.FromArgb(48, 48, 52)))
         {
             g.FillPath(trackBrush, trackPath);
         }
+
         if (_progress > 0)
         {
-            float width = 608f * Math.Max(0, Math.Min(100, _progress)) / 100f;
-            if (width < 8f) width = 8f;
-            using (GraphicsPath fillPath = Program.RoundRect(new RectangleF(56f, 166f, width, 8f), 4f))
-            using (SolidBrush fillBrush = new SolidBrush(Color.FromArgb(168, 199, 250)))
+            float width = 520f * Math.Max(0, Math.Min(100, _progress)) / 100f;
+            if (width < 6f) width = 6f;
+            using (GraphicsPath fillPath = Program.RoundRect(new RectangleF(100f, trackY, width, 6f), 3f))
+            using (LinearGradientBrush fillBrush = new LinearGradientBrush(
+                new RectangleF(100f, trackY, width, 6f),
+                Color.FromArgb(168, 199, 250),
+                Color.FromArgb(120, 170, 245),
+                0f))
             {
                 g.FillPath(fillBrush, fillPath);
             }
@@ -385,7 +413,24 @@ internal sealed class MainForm : Form
 
         if (_logo != null)
         {
-            g.DrawImage(_logo, new RectangleF(318f, 222f, 84f, 84f));
+            // Logo plus grand et centré avec une ombre légère
+            float logoSize = 96f;
+            float logoX = (LogicalWidth - logoSize) / 2f;
+            float logoY = 230f;
+            
+            // Halo derrière le logo
+            using (GraphicsPath haloPath = new GraphicsPath())
+            {
+                haloPath.AddEllipse(logoX - 20f, logoY - 20f, logoSize + 40f, logoSize + 40f);
+                using (PathGradientBrush halo = new PathGradientBrush(haloPath))
+                {
+                    halo.CenterColor = Color.FromArgb(15, 168, 199, 250);
+                    halo.SurroundColors = new Color[] { Color.Transparent };
+                    g.FillPath(halo, haloPath);
+                }
+            }
+            
+            g.DrawImage(_logo, new RectangleF(logoX, logoY, logoSize, logoSize));
         }
     }
 

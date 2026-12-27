@@ -108,10 +108,12 @@ class MiseAJour:
             return
         notes = f"\n\n{securite.neutraliser_blocs(info['notes'])}" if info.get("notes") else ""
         texte = (
-            f"### Mise à jour disponible : {info['version']}\n\n"
-            f"Tu as la version {VERSION}. Le programme sera remplacé ; "
-            "tes notes, ta clé et tes réglages ne sont pas touchés, et "
-            "l'ancienne version est gardée dans `.sauvegarde`."
+            f"### ✨ Nouvelle version disponible : {info['version']}\n\n"
+            f"Une mise à jour importante est prête pour Sigma (version actuelle : {VERSION}).\n\n"
+            "**Ce qui va changer :**\n"
+            "• Le programme sera mis à jour avec les dernières fonctionnalités.\n"
+            "• Tes notes, tes réglages et ta clé de sécurité resteront intacts.\n"
+            "• Une copie de sauvegarde sera créée automatiquement.\n"
             f"{notes}"
         )
         self.demande_en_attente = {"type": "maj", "info": info, "texte": texte}
@@ -133,25 +135,26 @@ class MiseAJour:
     def _maj_terminee(self, res, erreur):
         if erreur is not None:
             texte = (
-                f"### Mise à jour échouée\n\n{erreur}\n\n"
-                "Rien n'a été remplacé à moitié : tu peux réessayer plus tard."
+                f"### ❌ Échec de la mise à jour\n\n{erreur}\n\n"
+                "Aucun changement n'a été appliqué. Tu peux réessayer plus tard ou vérifier ta connexion."
             )
             statut = "Mise à jour échouée"
         else:
             self._maj_info = None
             texte = (
-                f"### Sigma {res['version']} installée\n\n"
-                f"{res['fichiers']} fichier(s) remplacé(s). **Relance Sigma** pour "
-                "l'utiliser (la barre actuelle tourne encore sur l'ancien code)."
+                f"### 🎉 Sigma {res['version']} est installé !\n\n"
+                f"La mise à jour s'est terminée avec succès ({res['fichiers']} fichiers mis à jour).\n\n"
+                "**Action requise :**\n"
+                "Relance Sigma pour activer la nouvelle version."
             )
             if res["sauvegarde"]:
-                texte += f"\n\nAncienne version : `{res['sauvegarde']}`."
+                texte += f"\n\n📦 Sauvegarde créée dans : `{res['sauvegarde']}`"
             if res["dependances"]:
                 texte += (
-                    "\n\nLes dépendances ont changé : relance `installer.ps1` "
-                    "avant de rouvrir Sigma."
+                    "\n\n⚠️ **Note importante :** Les dépendances système ont changé. "
+                    "Veuillez relancer `installer.ps1` avant d'ouvrir Sigma."
                 )
-            statut = "Mise à jour installée"
+            statut = "Mise à jour terminée"
         self.recu = texte
         self.afficher(texte, DOUX, statut=statut)
 
