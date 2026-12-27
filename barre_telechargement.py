@@ -114,119 +114,88 @@ class BarreGoogle(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         largeur = float(self.width())
         hauteur = float(self.height())
-        fond = theme.c("#f7f9fd")
-        bord = theme.c("#e3e6ea")
+        fond = theme.c("#ffffff")
+        bord = theme.c("#e0e0e0")
         encre = theme.c("#1f1f1f")
-        piste = theme.c("#e3e6ea")
+        piste = theme.c("#f1f3f4")
 
-        # Carte arrondie, style Google.
+        # Carte épurée, sans bordure si possible ou très légère
         carte = QRectF(0.5, 0.5, largeur - 1.0, hauteur - 1.0)
         p.setPen(QPen(QColor(bord), 1.0))
         p.setBrush(QColor(fond))
-        p.drawRoundedRect(carte, 18.0, 18.0)
+        p.drawRoundedRect(carte, 12.0, 12.0)
 
-        marge = 16.0
-        # Spinner ou pastille d'etat, en haut a gauche.
-        cx, cy = marge + 10.0, 25.0
-        p.setPen(Qt.NoPen)
-        if self._termine:
-            p.setBrush(QColor("#34a853"))
-            p.drawEllipse(QPointF(cx, cy), 10.0, 10.0)
-            p.setPen(QPen(QColor("#ffffff"), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-            chemin = QPainterPath(QPointF(cx - 4.6, cy + 0.2))
-            chemin.lineTo(cx - 1.2, cy + 3.4)
-            chemin.lineTo(cx + 4.8, cy - 3.2)
-            p.setBrush(Qt.NoBrush)
-            p.drawPath(chemin)
-        elif self._erreur:
-            p.setBrush(QColor("#ea4335"))
-            p.drawEllipse(QPointF(cx, cy), 10.0, 10.0)
-            p.setPen(QPen(QColor("#ffffff"), 2.2, Qt.SolidLine, Qt.RoundCap))
-            p.drawLine(QPointF(cx - 4.0, cy - 4.0), QPointF(cx + 4.0, cy + 4.0))
-            p.drawLine(QPointF(cx + 4.0, cy - 4.0), QPointF(cx - 4.0, cy + 4.0))
-        else:
-            # Anneau a quatre arcs Google qui tourne.
-            rect = QRectF(cx - 9.0, cy - 9.0, 18.0, 18.0)
-            depart = -90.0 + self._phase * 360.0
-            p.setBrush(Qt.NoBrush)
-            for i, couleur in enumerate(COULEURS_GOOGLE):
-                p.setPen(QPen(QColor(couleur), 3.0, Qt.SolidLine, Qt.RoundCap))
-                p.drawArc(rect, int((depart + i * 90.0) * 16), int(74.0 * 16))
+        marge = 20.0
+        
+        # État et Légende
+        if self._legende:
+            police = QFont(self.font())
+            police.setPixelSize(14)
+            police.setBold(False)
+            p.setFont(police)
+            p.setPen(QColor(encre))
+            place = largeur - 2 * marge - 60.0
+            texte = p.fontMetrics().elidedText(self._legende, Qt.ElideRight, int(place))
+            p.drawText(
+                QRectF(marge, 12.0, place, 24.0), int(Qt.AlignLeft | Qt.AlignVCenter), texte
+            )
 
-        # Pourcentage, a droite.
+        # Pourcentage, plus discret
         pourcentage = int(round(100.0 * self._affiche / max(1, self._max - self._min)))
         pourcentage = max(0, min(100, pourcentage))
-        couleur_pct = (
-            "#34a853"
-            if self._termine
-            else "#ea4335"
-            if self._erreur
-            else "#8ab4f8"
-            if theme.SOMBRE
-            else "#1a73e8"
-        )
+        couleur_pct = theme.c("#5f6368")
         police_pct = QFont(self.font())
-        police_pct.setPixelSize(22)
-        police_pct.setBold(True)
+        police_pct.setPixelSize(13)
+        police_pct.setBold(False)
         p.setFont(police_pct)
         p.setPen(QColor(couleur_pct))
         p.drawText(
-            QRectF(0.0, 10.0, largeur - marge, 30.0),
+            QRectF(0.0, 12.0, largeur - marge, 24.0),
             int(Qt.AlignRight | Qt.AlignVCenter),
-            f"{pourcentage} %",
+            f"{pourcentage}%",
         )
 
-        # Legende, a cote du spinner.
-        if self._legende:
-            police = QFont(self.font())
-            police.setPixelSize(13)
-            police.setBold(True)
-            p.setFont(police)
-            p.setPen(QColor(encre))
-            place = max(0.0, largeur - marge - 28.0 - 78.0)
-            texte = p.fontMetrics().elidedText(self._legende, Qt.ElideRight, int(place))
-            p.drawText(
-                QRectF(marge + 28.0, 12.0, place, 26.0), int(Qt.AlignLeft | Qt.AlignVCenter), texte
-            )
-
-        # Barre : piste arrondie puis remplissage.
-        barre = QRectF(marge, hauteur - 22.0, largeur - 2.0 * marge, 8.0)
+        # Barre de progression style Material 3
+        barre_h = 4.0
+        barre = QRectF(marge, hauteur - 24.0, largeur - 2.0 * marge, barre_h)
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(piste))
-        p.drawRoundedRect(barre, 4.0, 4.0)
+        p.drawRoundedRect(barre, barre_h / 2, barre_h / 2)
 
         part = max(0.0, min(1.0, self._affiche / max(1, self._max - self._min)))
         if self._erreur:
             part = 0.0
         if self._termine:
             part = 1.0
-        if part > 0.0:
+            
+        if part > 0.0 or self._actif:
             p.save()
             chemin = QPainterPath()
-            chemin.addRoundedRect(barre, 4.0, 4.0)
+            chemin.addRoundedRect(barre, barre_h / 2, barre_h / 2)
             p.setClipPath(chemin)
+            
+            couleur_active = "#1a73e8" # Bleu Google par défaut
             if self._termine:
-                degrade = QLinearGradient(barre.left(), 0.0, barre.right(), 0.0)
-                degrade.setColorAt(0.0, QColor("#34a853"))
-                degrade.setColorAt(1.0, QColor("#188038"))
+                couleur_active = "#1e8e3e" # Vert Google
+            elif self._erreur:
+                couleur_active = "#d93025" # Rouge Google
+            
+            p.setBrush(QColor(couleur_active))
+            
+            if self._actif and not self._termine and not self._erreur:
+                # Animation de défilement style Google (indéterminé ou déterminé animé)
+                largeur_piste = barre.width()
+                w_anim = largeur_piste * 0.3
+                x_anim = barre.left() - w_anim + (largeur_piste + w_anim) * self._phase
+                p.drawRoundedRect(QRectF(x_anim, barre.top(), w_anim, barre_h), barre_h / 2, barre_h / 2)
+                
+                # Barre de fond pour le "déterminé"
+                if part > 0.0:
+                    p.setOpacity(0.3)
+                    p.drawRect(QRectF(barre.left(), barre.top(), largeur_piste * part, barre_h))
+                    p.setOpacity(1.0)
             else:
-                degrade = QLinearGradient(barre.left(), 0.0, barre.right(), 0.0)
-                degrade.setColorAt(0.0, QColor(COULEURS_GOOGLE[0]))
-                degrade.setColorAt(0.35, QColor(COULEURS_GOOGLE[1]))
-                degrade.setColorAt(0.68, QColor(COULEURS_GOOGLE[2]))
-                degrade.setColorAt(1.0, QColor(COULEURS_GOOGLE[3]))
-            p.fillRect(
-                QRectF(barre.left(), barre.top(), barre.width() * part, barre.height()), degrade
-            )
-            # Reflet lumineux qui defile pendant le telechargement.
-            if self._actif:
-                largeur_reflet = max(36.0, barre.width() * 0.16)
-                course = barre.width() * part
-                x_reflet = barre.left() - largeur_reflet + (course + largeur_reflet) * self._phase
-                reflet = QLinearGradient(x_reflet, 0.0, x_reflet + largeur_reflet, 0.0)
-                reflet.setColorAt(0.0, QColor(255, 255, 255, 0))
-                reflet.setColorAt(0.5, QColor(255, 255, 255, 150))
-                reflet.setColorAt(1.0, QColor(255, 255, 255, 0))
-                p.fillRect(QRectF(x_reflet, barre.top(), largeur_reflet, barre.height()), reflet)
+                p.drawRect(QRectF(barre.left(), barre.top(), barre.width() * part, barre_h))
+                
             p.restore()
         p.end()
