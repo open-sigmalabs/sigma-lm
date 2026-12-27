@@ -20,6 +20,7 @@ Les notes sont **estimées**, pas mesurées. Elles restent des projections.
 | Plus tard (ex-5.8) | Reporté : dépendances figées + SBOM, bac à sable Windows, tests d'attaque en CI et revue externe. La signature des mises à jour est déjà livrée en 0.0.1 | 86–87 |
 | 0.0.4 | Diagnostic `sigma --verif`, repli vérifié de `.sauvegarde/`, rotation/révocation des clés, dépendances figées + SBOM, migration depuis 5.2, `--sans-reseau`, filtre durci, thème clair/sombre/système | — |
 | 0.0.5 | Menu en cartes, finitions du design (cases à cocher, ordre de tabulation, Segoe UI partout), voix locale (dictée et lecture), corrections du filtre et des mises à jour, captures v005 | — |
+| 0.0.6 | Modèles gratuits sans clé (OVHcloud), fenêtre de mise à jour animée, barre de téléchargement style Google, installateur C# corrigé | — |
 | 5.9 | Reste : provenance SLSA. Déjà livré en 0.0.4 : rotation et révocation des clés, repli vérifié de `.sauvegarde/`, diagnostic `sigma --verif`, tests de migration depuis 5.2 | 87–88 |
 | 6.0 | Serveur d'équipe auto-hébergé séparé (`sigma-serveur`), OIDC + mTLS, relais MCP/modèles et journal d'audit chaîné, avec mode solo conservé | 88–89 |
 

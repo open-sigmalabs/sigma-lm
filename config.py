@@ -1,6 +1,6 @@
 """Reglages fixes de l'assistant."""
 
-VERSION = "0.0.5"
+VERSION = "0.0.6"
 
 
 DEPOT_GITHUB = "open-sigmalabs/sigma-lm"  # « proprietaire/depot » surveille pour les mises a jour

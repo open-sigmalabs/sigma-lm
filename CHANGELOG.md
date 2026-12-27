@@ -5,6 +5,21 @@ All notable changes to Sigma.
 The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 [`archive/CHANGELOG-Gemma.md`](archive/CHANGELOG-Gemma.md).
 
+## [0.0.6] — 2026-12-27
+
+### Added
+
+- Free online models with no key or account (`routeur_libre.py`): OVHcloud AI Endpoints (Europe, anonymous tier, 2 requests per minute per IP and per model). When a model answers "too many requests", Sigma moves to the next model in the list. Same filters as NVIDIA: *Never* mode, enterprise file, personal data pseudonymisation.
+- Update window (`dialogue_maj.py`): one window shows the update check with an animated ring, then the result: up to date, update available with the release notes and an install button, refused update with the reason, or failure with a retry button. With the `.exe` version, the manual check offers the GitHub releases page.
+- Tests for the free model router (`tests/test_routeur_libre.py`).
+
+### Changed
+
+- Download bar (`barre_telechargement.py`): Google style — four-arc spinner while downloading, green check when done, red cross on error, bold percentage, multicolour progress bar with a moving highlight.
+- Lightweight installer (`installateur.cs`, `installer.ps1`): single dark window, plain step output, compiles with the .NET Framework C# 5 compiler.
+- Update check (`fenetre_maj.py`) rebuilt around the new window; refusal reasons (missing hash, missing signature) are explained in the window.
+- Documentation (README, SECURITY, ARCHITECTURE) updated for the free provider and the update window.
+
 ## Unreleased
 
 - Colab : questions et réponses chiffrées entre le PC et la machine Colab (X25519 + AES-256-GCM). Le code envoyé, les sorties et les fichiers de la machine ne contiennent plus de texte en clair. Google héberge la machine et le modèle y lit le texte en mémoire : ce n'est pas une protection contre l'hébergeur.

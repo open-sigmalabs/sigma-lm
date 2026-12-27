@@ -7,7 +7,7 @@
 <p align="center">
 <b>A local-first personal AI assistant for Windows, powered by llama.cpp, with exact symbolic math via SymPy.</b>
 <br><br>
-<a href="https://github.com/open-sigmalabs/sigma-lm/releases/latest"><img src="assets/badges/version.svg" alt="Latest release: v0.0.5"></a>
+<a href="https://github.com/open-sigmalabs/sigma-lm/releases/latest"><img src="assets/badges/version.svg" alt="Latest release: v0.0.6"></a>
 <a href="https://github.com/open-sigmalabs/sigma-lm/actions/workflows/ci.yml"><img src="assets/badges/ci.svg" alt="CI: passing"></a>
 <img src="assets/badges/windows.svg" alt="Windows 10 and 11">
 <img src="assets/badges/python.svg" alt="Python 3.12">
@@ -20,7 +20,7 @@
 
 **Choose one way:**
 
-- **Lightweight installer (no Python needed, about 0.3 MB):** download `Sigma-Setup-0.0.5.exe` from the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and run it. It downloads `Sigma.exe` from GitHub, installs it with the shortcuts, then opens Sigma. See [Lightweight installer (no Python needed)](#lightweight-installer-no-python-needed).
+- **Lightweight installer (no Python needed, about 0.3 MB):** download `Sigma-Setup-0.0.6.exe` from the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and run it. It downloads `Sigma.exe` from GitHub, installs it with the shortcuts, then opens Sigma. See [Lightweight installer (no Python needed)](#lightweight-installer-no-python-needed).
 - **Command line (Python 3.12):** open PowerShell and run:
 
   ```powershell
@@ -118,13 +118,13 @@ Two ways: the lightweight installer (no Python) or the command-line installer (P
 
 ### Lightweight installer (no Python needed)
 
-1. Open the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and download `Sigma-Setup-0.0.5.exe`. Do not download `Sigma.exe` alone: the installer downloads it from GitHub and installs it with the shortcuts.
-2. Run `Sigma-Setup-0.0.5.exe`. A dark window opens and downloads `Sigma.exe` from the latest GitHub release of `open-sigmalabs/sigma-lm`, showing the steps and the downloaded size, with a retry button on failure. At 100 %, it installs `Sigma.exe` for the current user into `%LOCALAPPDATA%\Programs\Sigma`, creates a Desktop shortcut and a Start Menu shortcut, closes, and opens Sigma. The installer is a tiny native Windows executable (about 0.3 MB, .NET Framework built into Windows 10 and 11); it does not contain Python, Qt or any AI model.
+1. Open the [latest release](https://github.com/open-sigmalabs/sigma-lm/releases/latest) and download `Sigma-Setup-0.0.6.exe`. Do not download `Sigma.exe` alone: the installer downloads it from GitHub and installs it with the shortcuts.
+2. Run `Sigma-Setup-0.0.6.exe`. A dark window opens and downloads `Sigma.exe` from the latest GitHub release of `open-sigmalabs/sigma-lm`, showing the steps and the downloaded size, with a retry button on failure. At 100 %, it installs `Sigma.exe` for the current user into `%LOCALAPPDATA%\Programs\Sigma`, creates a Desktop shortcut and a Start Menu shortcut, closes, and opens Sigma. The installer is a tiny native Windows executable (about 0.3 MB, .NET Framework built into Windows 10 and 11); it does not contain Python, Qt or any AI model.
 3. To stop the installation, click the cross (or press Alt+F4): the download stops, the partial download and the start of the installation are deleted, and the window closes. The minimize button sends the window to background; the download continues.
 4. Sigma works right away with no key (free OVHcloud models), with an NVIDIA API key, and/or with the free Colab mode (no local model needed). For offline use, enable **Mode hors-ligne** in **Réglages → Modèle et envoi** (or click **Installer le secours local**): Sigma downloads llama.cpp and `gemma-3-1b-it` (~850 MB). You can also choose another local model in that same page or in the guided setup. For the free Colab mode, open **Modèle Colab (gratuit)…**, click **Se connecter avec Google**, tick every permission, paste the code, then click **Démarrer la session**. If Google refuses to create the project, use **Réglages avancés** to paste the ID of a project where the Colab API is enabled. The OAuth refresh token is stored encrypted in `.colab.json` next to `Sigma.exe`.
 5. Start Sigma from the shortcut. The guided setup opens on first launch and asks which model you want; it downloads it with a progress animation and a SHA-256 check.
 
-Data stays in the install folder next to `Sigma.exe`: `Memoire\`, `Images\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. It is kept by upgrades and reinstalls. The installer does not contain any AI model. Sigma does not install automatic updates itself: when a new version is out, download the new installer from the releases page. The release notes give the SHA-256 and Ed25519 signature of `Sigma-Setup-0.0.5.exe` (`Sigma-Setup.exe SHA256:` and `Sigma-Setup.exe SIGNATURE:` lines) so you can verify the download.
+Data stays in the install folder next to `Sigma.exe`: `Memoire\`, `Images\`, `modeles\`, `llama\`, `.env`, `mcp.json`, `skills\`, `modele_pii\`. It is kept by upgrades and reinstalls. The installer does not contain any AI model. Sigma does not install automatic updates itself: when a new version is out, download the new installer from the releases page. The release notes give the SHA-256 and Ed25519 signature of `Sigma-Setup-0.0.6.exe` (`Sigma-Setup.exe SHA256:` and `Sigma-Setup.exe SIGNATURE:` lines) so you can verify the download.
 
 #### Build the lightweight installer yourself
 

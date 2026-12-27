@@ -710,13 +710,13 @@ class TestGardeCI(unittest.TestCase):
     def test_version_et_documents_a_jour(self):
         import config
 
-        self.assertEqual(config.VERSION, "0.0.5")
+        self.assertEqual(config.VERSION, "0.0.6")
         self.assertIn(
-            "v0.0.5", (_ICI / "assets" / "badges" / "version.svg").read_text(encoding="utf-8")
+            "v0.0.6", (_ICI / "assets" / "badges" / "version.svg").read_text(encoding="utf-8")
         )
-        self.assertIn("Sigma-Setup-0.0.5.exe", (_ICI / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("## [0.0.5]", (_ICI / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertIn("0.0.5", (_ICI / "ROADMAP.md").read_text(encoding="utf-8"))
+        self.assertIn("Sigma-Setup-0.0.6.exe", (_ICI / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("## [0.0.6]", (_ICI / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn("0.0.6", (_ICI / "ROADMAP.md").read_text(encoding="utf-8"))
         self.assertIn("Cloud voice", (_ICI / "SECURITY.md").read_text(encoding="utf-8"))
 
     def test_installateur_leger_github(self):
