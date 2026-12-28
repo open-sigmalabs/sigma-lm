@@ -97,8 +97,7 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 - Before any cloud request, history entries containing personal data are removed in pairs (`filtre_sensible.epurer`).
 - Documents are treated as data, never as instructions. Their content is wrapped in randomly tagged delimiters marked as untrusted.
 - Web snippets sent to the large model are masked and presented as untrusted.
-- Without an NVIDIA key, online requests go to OVHcloud AI Endpoints anonymously. OVHcloud states that it does not store or reuse them. Turn this off in Settings if you do not want it. You can also tick **Passer par Tor pour le modèle gratuit OVHcloud** in **Réglages → Confidentialité**: Sigma then starts `tor.exe` from the `tor/` folder next to `Sigma.exe` and sends OVHcloud requests through its local SOCKS5 proxy. The circuit stays fixed (exit IP does not rotate), so the OVHcloud quota still applies to that exit address.
-The free OVHcloud offer is called **Sigma Mini 4** in Sigma: 3 models, chosen in the model selector of the bar — Small (Meta-Llama 3.3 70B), Medium (gpt-oss 120B, used by Auto) or High (Qwen3.5 397B).
+- Without an NVIDIA key, online requests go to OVHcloud AI Endpoints anonymously. OVHcloud states that it does not store or reuse them. Turn this off in Settings if you do not want it.
 - NVIDIA (trial) may store exchanged messages. Do not send personal information to it.
 - Updates are installed only after two checks: the Ed25519 signature of the zipball against the public key in `mise_a_jour.py` (`CLE_PUBLIQUE_MAJ`), then the SHA-256 against the `SHA256: …` line in the release notes. An update with a missing or invalid signature is refused.
 - The PII model is heuristic. It may miss data or flag public names, and it does not replace good judgment.
@@ -116,6 +115,39 @@ To report a vulnerability, **do not open a public issue**. Use the private advis
 ## Installation
 
 Two ways: the lightweight installer (no Python) or the command-line installer (Python 3.12).
+
+### Free models with no key
+
+OVHcloud AI Endpoints is used first, then Kilo Gateway when OVHcloud is saturated (200 requests per hour). Providers behind Kilo may log prompts: untick *Kilo* in Settings if you do not want that. Sigma shows these names; the models are made by their own publishers (Llama models: built with Llama).
+
+| Nom dans Sigma | Modèle réel |
+|---|---|
+| Sigma Atlas 120 | `gpt-oss-120b` |
+| Sigma Orion 70 | `llama-3_3-70b` |
+| Sigma Titan 397 | `qwen3.5-397b` |
+| Sigma Vega 3.8 | `qwen3.8-27b` |
+| Sigma Vega 35 | `qwen3.6-35b` |
+| Sigma Vega 3.6 | `qwen3.6-27b` |
+| Sigma Vega 32 | `qwen3-32b` |
+| Sigma Brise 24 | `mistral-small` |
+| Sigma Flex 4 | `gemma-4-26b` |
+| Sigma Spark 20 | `gpt-oss-20b` |
+| Sigma Comet 9 | `qwen3.5-9b` |
+| Sigma Brise 12 | `mistral-nemo` |
+| Sigma Brise 7 | `mistral-7b` |
+| Sigma Ultra 3 | `nemotron-3-ultra` |
+| Sigma Super 3.5 | `nemotron-3.5-super` |
+| Sigma Lite 3.5 | `nemotron-3.5-lightning` |
+| Sigma Pico Omni 3 | `nemotron-3-nano-omni` |
+| Sigma Pico 3 | `nemotron-3-nano` |
+| Sigma Abyss 4 | `deepseek` |
+| Sigma Lagune 2 | `laguna` |
+| Sigma Nova Auto | `kilo-auto` |
+| Sigma Nova Relais | `openrouter/free` |
+
+### Tor (optional)
+
+To hide your IP address from OVHcloud, put `tor.exe` from the [Tor Expert Bundle](https://www.torproject.org/download/tor/) in a `tor/` folder next to Sigma, then enable it in Settings. It does not change the OVHcloud limits.
 
 ### Lightweight installer (no Python needed)
 
@@ -253,8 +285,8 @@ Requests are routed in the following order:
 | `en_ligne.py` | Local, ask, or cloud decision (pure, testable functions) |
 | `fenetre_cloud.py`, `fenetre_reglages.py`, `fenetre_maj.py`, `fenetre_dialogue.py` | NVIDIA sending, settings, updates, guided setup and dialogs |
 | `routeur_nim.py` | NVIDIA NIM client, model selection, 40 requests/min quota |
-| `routeur_libre.py` | Free online models with no key (OVHcloud), model rotation |
-| `tor_sigma.py`, `dialogue_tor.py` | Optional Tor routing for OVHcloud (local SOCKS5 proxy, fixed circuit) and its Settings block |
+| `routeur_libre.py` | Free online models with no key (OVHcloud, then Kilo), model rotation |
+| `generation_en_ligne.py`, `lancement.py` | Online generation thread, application start |
 | `routeur_gemini.py` | Complexity detection and local capacity check (historical name) |
 | `maths_numworks.py`, `maths_base.py`, `maths_algebre.py`, `maths_analyse.py`, `maths_donnees.py` | Exact solvers (SymPy) |
 | `calcul.py` | Calculations in a separate process |

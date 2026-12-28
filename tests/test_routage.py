@@ -785,7 +785,7 @@ class TestRoutageTroisVoies(_AvecFenetre, unittest.TestCase):
                 # sans cle : le service gratuit prend le relais, sauf s'il est coupe
                 fen.lancer(self.sigma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
                 self.assertTrue(fen.appels[-1][0])
-                self.assertIn("OVHcloud", fen._note_routage)
+                self.assertIn("gratuit", fen._note_routage)
                 fen.cloud_libre = lambda: False
                 fen.lancer(self.sigma_mod.SYSTEM, "écris un poème sur la mer et les vagues", True)
                 self.assertFalse(fen.appels[-1][0])

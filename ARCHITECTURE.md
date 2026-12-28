@@ -56,10 +56,12 @@ Trois règles structurent le code :
 | `en_ligne.py` | décision local / demander / en ligne et raisons de rester local |
 | `choix_modele.py` | fonction pure : modèle Sigma choisi (Auto, Nano 3, Flex 4, …) |
 | `routeur_nim.py` | envoi vers NVIDIA NIM (clé chiffrée, quota, catégories) |
-| `routeur_libre.py` | modèles en ligne gratuits sans clé (OVHcloud), bascule entre modèles |
-| `tor_sigma.py` | routage OVHcloud par Tor (SOCKS5 local, circuit fixe) |
+| `routeur_libre.py` | modèles en ligne gratuits sans clé (OVHcloud puis Kilo), bascule entre modèles |
+| `generation_en_ligne.py` | fil de génération en ligne (NVIDIA ou service gratuit) |
+| `lancement.py` | démarrage de l'application |
+| `routeur_tor.py` | Tor, pour cacher l'IP à OVHcloud (option) |
+| `dialogue_tor.py` | section Tor des réglages |
 | `dialogue_maj.py` | fenêtre de recherche et d'installation des mises à jour |
-| `dialogue_tor.py` | bloc Tor de la page Confidentialité (case à cocher, état du circuit) |
 | `routeur_gemini.py` | envoi vers Gemini, quota Google, repli local |
 | `serveur_local.py` | démarrage de `llama-server.exe` et modèle servi |
 | `colab_sigma.py`, `colab_oauth.py`, `colab_mcp.py`, `colab_moteur.py`, `colab_chiffre.py` | session Colab T4 gratuite : façade, auth OAuth et Google Cloud, transport MCP, moteur d'exécution, chiffrement des échanges ; secret hors du code |
@@ -213,7 +215,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `dialogue_extras.py` | `config`, `dialogue_base`, `interface`, `langue`, `mcp`, `raccourcis`, `securite`, `theme` |
 | `dialogue_maj.py` | `config`, `dialogue_base`, `interface`, `langue`, `theme` |
 | `dialogue_statut.py` | `config`, `dialogue_base`, `en_fond`, `interface`, `journal`, `langue`, `messages_erreur`, `reseau`, `routeur_nim`, `widgets_ui` |
-| `dialogue_tor.py` | `tor_sigma` |
+| `dialogue_tor.py` | `langue`, `routeur_tor`, `theme` |
 | `documents.py` | `filtre_sensible` |
 | `en_fond.py` | `journal` |
 | `en_ligne.py` | `filtre_sensible`, `reseau` |
@@ -225,16 +227,18 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `fenetre_maj.py` | `chemins`, `config`, `dialogue_maj`, `en_fond`, `interface`, `mise_a_jour`, `securite` |
 | `fenetre_menu.py` | `config`, `fenetre_dialogue`, `icones`, `interface`, `langue`, `modes`, `theme`, `transitions`, `widgets_ui` |
 | `fenetre_modes.py` | `agent`, `coding`, `documents`, `entreprise`, `fenetre_dialogue`, `filtre_sensible`, `interface`, `maths_numworks`, `mcp`, `memoire_obsidian`, `modes`, `pseudonymisation`, `securite`, `skills`, `web` |
-| `fenetre_reglages.py` | `chemins`, `colab_sigma`, `config`, `diagnostic`, `en_fond`, `en_ligne`, `export_md`, `fenetre_dialogue`, `fenetre_menu`, `filtre_sensible`, `interface`, `journal`, `langue`, `mcp`, `memoire_obsidian`, `messages_erreur`, `modes`, `routeur_nim`, `sauvegarde_donnees`, `securite`, `skills`, `theme`, `tor_sigma` |
+| `fenetre_reglages.py` | `chemins`, `colab_sigma`, `config`, `diagnostic`, `en_fond`, `en_ligne`, `export_md`, `fenetre_dialogue`, `fenetre_menu`, `filtre_sensible`, `interface`, `journal`, `langue`, `mcp`, `memoire_obsidian`, `messages_erreur`, `modes`, `routeur_nim`, `sauvegarde_donnees`, `securite`, `skills`, `theme` |
 | `filtre_pii.py` | `chemins`, `piily_onnx` |
 | `filtre_sensible.py` | `filtre_pii` |
 | `formules.py` | — |
+| `generation_en_ligne.py` | `pseudonymisation`, `reseau`, `routeur_libre`, `routeur_nim`, `sigma_demande` |
 | `ia.py` | `config`, `journal`, `serveur_local` |
 | `icones.py` | — |
 | `image_web.py` | `chemins`, `reseau` |
 | `installer_filtre.py` | `chemins`, `journal` |
 | `interface.py` | `chemins`, `design`, `langue`, `theme`, `transitions` |
 | `journal.py` | — |
+| `lancement.py` | `audit_reseau`, `chemins`, `config`, `demarrage`, `interface`, `journal`, `memoire_obsidian`, `migration`, `packs`, `routeur_nim`, `routeur_tor`, `serveur_local`, `sigma_demande` |
 | `langue.py` | `chemins`, `journal` |
 | `markdown_blocs.py` | `markdown_parser`, `markdown_styles`, `theme` |
 | `markdown_parser.py` | `journal`, `racines` |
@@ -270,8 +274,9 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `reseau.py` | `journal`, `securite` |
 | `routage.py` | `apps_controle`, `cartes`, `devises`, `en_ligne`, `filtre_pii`, `filtre_sensible`, `journal`, `modeles_locaux`, `outils`, `problemes_texte`, `reseau`, `routeur_gemini`, `routeur_nim`, `securite` |
 | `routeur_gemini.py` | `chemins`, `journal`, `securite` |
-| `routeur_libre.py` | `config`, `journal`, `tor_sigma` |
+| `routeur_libre.py` | `config`, `journal`, `routeur_tor` |
 | `routeur_nim.py` | `chemins`, `config`, `journal`, `routeur_gemini` |
+| `routeur_tor.py` | `chemins`, `journal` |
 | `sauvegarde_donnees.py` | `journal` |
 | `sbom.py` | `config`, `journal` |
 | `securite.py` | — |
@@ -279,7 +284,6 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `sigma_demande.py` | `config`, `interface`, `journal`, `reseau`, `serveur_local`, `theme` |
 | `skills.py` | `chemins`, `permissions` |
 | `theme.py` | — |
-| `tor_sigma.py` | `chemins`, `journal` |
 | `transitions.py` | — |
 | `verif_windows.py` | `apps_controle`, `calcul`, `journal`, `markdown_vue`, `maths_numworks`, `securite` |
 | `verificateur.py` | — |
@@ -287,7 +291,7 @@ import ajouté, retiré ou déplacé doit être répercuté ici.
 | `voix.py` | `journal`, `reseau` |
 | `web.py` | `audit_reseau`, `filtre_sensible`, `reseau` |
 | `widgets_ui.py` | `langue`, `theme` |
-| `sigma.pyw` | `audit_reseau`, `barre_disposition`, `barre_envoi`, `barre_peinture`, `barre_reponse`, `barre_voix`, `calcul`, `chemins`, `colab_sigma`, `config`, `demarrage`, `diagnostic`, `en_fond`, `en_ligne`, `fenetre_cloud`, `fenetre_maj`, `fenetre_modes`, `fenetre_reglages`, `filtre_pii`, `filtre_sensible`, `interface`, `journal`, `langue`, `markdown_vue`, `memoire_obsidian`, `migration`, `packs`, `palette`, `pseudonymisation`, `reseau`, `routeur_libre`, `routeur_nim`, `serveur_local`, `sigma_demande`, `theme`, `transitions`, `voix`, `web` |
+| `sigma.pyw` | `audit_reseau`, `barre_disposition`, `barre_envoi`, `barre_peinture`, `barre_reponse`, `barre_voix`, `calcul`, `colab_sigma`, `config`, `demarrage`, `diagnostic`, `en_fond`, `en_ligne`, `fenetre_cloud`, `fenetre_maj`, `fenetre_modes`, `fenetre_reglages`, `filtre_pii`, `filtre_sensible`, `generation_en_ligne`, `interface`, `journal`, `lancement`, `langue`, `markdown_vue`, `memoire_obsidian`, `packs`, `palette`, `pseudonymisation`, `reseau`, `routeur_libre`, `routeur_nim`, `serveur_local`, `sigma_demande`, `theme`, `transitions`, `voix`, `web` |
 
 ## Règles de dépendance
 

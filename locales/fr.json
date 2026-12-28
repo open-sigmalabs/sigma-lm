@@ -91,10 +91,7 @@
     "tous les outils (avec accord)": "tous les outils (avec accord)",
     "» à «": "» à «",
     "Échec du téléchargement : ": "Échec du téléchargement : ",
-    "Étape ": "Étape ",
-    "Tor n'a pas démarré : ": "Tor n'a pas démarré : ",
-    "Tor a refusé la connexion": "Tor a refusé la connexion",
-    "Tor n'a pas démarré.": "Tor n'a pas démarré."
+    "Étape ": "Étape "
   },
   "prefixes_message": [
     "### Mise à jour",
@@ -815,16 +812,13 @@
     "Modèle en ligne gratuit sans clé (OVHcloud, Europe)": "Modèle en ligne gratuit sans clé (OVHcloud, Europe)",
     "Sans clé NVIDIA, les demandes non personnelles partent chez OVHcloud.": "Sans clé NVIDIA, les demandes non personnelles partent chez OVHcloud.",
     "Envoyer en ligne": "Envoyer en ligne",
-    "Confidentialité du réseau (Tor)": "Confidentialité du réseau (Tor)",
-    "Passer par Tor pour le modèle gratuit OVHcloud (IP masquée)": "Passer par Tor pour le modèle gratuit OVHcloud (IP masquée)",
-    "Envoie les demandes OVHcloud par un circuit Tor fixe (tor.exe dans le dossier tor/). Le quota reste celui de l'adresse de sortie Tor.": "Envoie les demandes OVHcloud par un circuit Tor fixe (tor.exe dans le dossier tor/). Le quota reste celui de l'adresse de sortie Tor.",
-    "Tor est prêt : les demandes OVHcloud passent par Tor (circuit fixe, quota inchangé).": "Tor est prêt : les demandes OVHcloud passent par Tor (circuit fixe, quota inchangé).",
-    "Tor démarre… (quelques secondes)": "Tor démarre… (quelques secondes)",
-    "tor.exe est absent : copie le Tor Expert Bundle dans le dossier tor/ à côté de Sigma.": "tor.exe est absent : copie le Tor Expert Bundle dans le dossier tor/ à côté de Sigma.",
-    "Tor est arrêté.": "Tor est arrêté.",
-    "Tor n'est pas encore prêt : réessaie dans un instant.": "Tor n'est pas encore prêt : réessaie dans un instant.",
-    "Tor n'est pas prêt.": "Tor n'est pas prêt.",
-    "adresse refusée par le routage Tor": "adresse refusée par le routage Tor",
-    "Tor n'est pas disponible.": "Tor n'est pas disponible."
+    "Utiliser aussi Kilo en secours (peut enregistrer les messages)": "Utiliser aussi Kilo en secours (peut enregistrer les messages)",
+    "Tor — cacher ton adresse IP à OVHcloud": "Tor — cacher ton adresse IP à OVHcloud",
+    "Passer par Tor pour les modèles gratuits OVHcloud": "Passer par Tor pour les modèles gratuits OVHcloud",
+    "Plus lent. Chaque question passe par un nouveau circuit. Kilo est alors coupé, et rien n'est envoyé si Tor n'est pas connecté. Les limites d'OVHcloud restent les mêmes. Sans effet avec une clé NVIDIA.": "Plus lent. Chaque question passe par un nouveau circuit. Kilo est alors coupé, et rien n'est envoyé si Tor n'est pas connecté. Les limites d'OVHcloud restent les mêmes. Sans effet avec une clé NVIDIA.",
+    "tor.exe absent du dossier tor/": "tor.exe absent du dossier tor/",
+    "Désactivé": "Désactivé",
+    "Connexion au réseau Tor…": "Connexion au réseau Tor…",
+    "Connecté : OVHcloud ne voit pas ton adresse IP": "Connecté : OVHcloud ne voit pas ton adresse IP"
   }
 }

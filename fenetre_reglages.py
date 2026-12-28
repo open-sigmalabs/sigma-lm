@@ -33,7 +33,6 @@ import routeur_nim
 import sauvegarde_donnees
 import securite
 import skills
-import tor_sigma
 from config import (
     MODELES_SIGMA,
     URL,
@@ -72,11 +71,12 @@ _CLES_USAGE = (
     "avis_en_ligne",
     "nim_api_key",
     "cloud_libre",
+    "cloud_kilo",
+    "tor_ovh",
     "filtre_pii",
     "mots_prives",
     "dossier_notes",
     "maj_derniere",
-    "maj_auto",
     "maj_ignoree",
 )
 
@@ -264,7 +264,6 @@ class Reglages:
         # Conversation
         self._section(menu, "Conversation")
         menu.addAction("Nouvelle discussion  (Ctrl+N)", self.nouveau)
-        menu.addAction("Montrer la barre", self.montrer)
         menu.addAction("Joindre une image ou un document…  (Ctrl+O)", self.importer_fichier)
         menu.addAction("Créer une image…", self.creer_image)
         menu.addAction("Rechercher sur le web", self.recherche_web)
@@ -285,7 +284,6 @@ class Reglages:
         sous_skill.addSeparator()
         sous_skill.addAction("Lister les skills", lambda: self.commande_skill("/skill liste"))
         sous_skill.addAction("Aucune skill", lambda: self.commande_skill("/skill aucune"))
-        menu.addAction("Capturer une zone de l'écran…  (Ctrl+Maj+S)", self.capturer)
         menu.addAction("Exporter la conversation…", self.exporter)
         menu.addAction("Aide et raccourcis clavier…  (?)", self.afficher_raccourcis)
         menu.addAction("Revoir l'accueil guidé…", self.revoir_accueil)
@@ -396,10 +394,6 @@ class Reglages:
             )
         else:
             sous_systeme.addAction("Rechercher une mise à jour…", self.verifier_maj)
-        auto = sous_systeme.addAction("Vérifier les mises à jour au démarrage")
-        auto.setCheckable(True)
-        auto.setChecked(str(self.reglages.value("maj_auto", True)).lower() in ("true", "1"))
-        auto.triggered.connect(lambda on: self.reglages.setValue("maj_auto", bool(on)))
         sous_systeme.addAction("Quota et statut NVIDIA…", self.afficher_statut_nim)
         sous_systeme.addAction("Configurer la clé API NVIDIA…", self.configurer_cle_nim)
         menu.addSeparator()
@@ -419,32 +413,18 @@ class Reglages:
             self.reglages.setValue("nim_api_key", securite.proteger(cle))
             self.reglages.sync()
 
-    def tor_actif(self) -> bool:
-        """Le modele gratuit OVHcloud passe-t-il par Tor ? (reglage « tor_ovh »)"""
-        return str(self.reglages.value("tor_ovh", False)).lower() in ("true", "1")
-
-    def basculer_tor(self, actif) -> None:
-        self.reglages.setValue("tor_ovh", bool(actif))
-        self.reglages.sync()
-        if actif:
-            tor_sigma.demarrer()
-        else:
-            tor_sigma.arreter()
-
-    def effort_libre(self) -> str:
-        """Niveau d'effort de Sigma Mini 4 : small, medium ou high (cle « effort_libre »)."""
-        valeur = str(self.reglages.value("effort_libre", "") or "").lower()
-        return valeur if valeur in ("small", "medium", "high") else "medium"
-
-    def choisir_effort(self, niveau) -> None:
-        self.reglages.setValue(
-            "effort_libre", niveau if niveau in ("small", "medium", "high") else "medium"
-        )
-        self.reglages.sync()
-        self.placer()
-
     def cloud_libre_coche(self) -> bool:
         return str(self.reglages.value("cloud_libre", True)).lower() in ("true", "1")
+
+    def cloud_kilo_coche(self) -> bool:
+        return str(self.reglages.value("cloud_kilo", True)).lower() in ("true", "1")
+
+    def tor_coche(self) -> bool:
+        return str(self.reglages.value("tor_ovh", False)).lower() in ("true", "1")
+
+    def cloud_kilo(self) -> bool:
+        """Second service gratuit, apres OVHcloud."""
+        return self.cloud_libre() and self.cloud_kilo_coche() and not self.tor_coche()
 
     def cloud_libre(self) -> bool:
         """Modele en ligne gratuit, sans cle. Une session Colab ouverte reste prioritaire."""
@@ -514,8 +494,6 @@ class Reglages:
             self.verifier_donnees()
         except Exception as exc:  # la sauvegarde ne doit jamais empecher Sigma de demarrer
             journal.exception("fenetre_reglages_verification", exc)
-        if self.tor_actif():
-            tor_sigma.demarrer()
         self.montrer()
 
     def recevoir_diagnostics(self, rapport):
@@ -601,10 +579,9 @@ class Reglages:
         self.reglages.setValue("modele", nom)
 
     def choisir_modele_sigma(self, cle):
-        """Modele public choisi : Auto, Sigma Nano 3, Flex 4, Lite, Super, Ultra ou Mini 4."""
+        """Modele public choisi : Auto, Sigma Nano 3, Flex 4, Lite, Super ou Ultra."""
         self.modele_sigma = modele_sigma_valide(cle)
         self.reglages.setValue("modele_sigma", self.modele_sigma)
-        self.reglages.sync()
         self.placer()
 
     def choisir_en_ligne(self, mode):

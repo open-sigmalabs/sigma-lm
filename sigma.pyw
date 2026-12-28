@@ -60,6 +60,7 @@ import calcul
 import demarrage
 import en_fond
 import en_ligne
+import generation_en_ligne
 import filtre_pii
 import filtre_sensible
 import langue
@@ -277,10 +278,10 @@ class Sigma(
         )
         self.b_fermer.clicked.connect(self.close)
         self.b_fermer.setToolTip("Quitter")
+
         self.b_choix = Bouton(self, "choix", "Auto", fond=FOND, fond_survol=GRIS)
         self.b_choix.setToolTip("Modèle en ligne")
         self.b_choix.clicked.connect(lambda _=False: self.choisir_en_ligne_menu())
-        self._creer_selecteur_effort()
 
         self.b_pause = Bouton(
             self,
@@ -531,7 +532,7 @@ class Sigma(
         demarrer_secours_local(utiliser_cloud, getattr(self, "_reessai_local", False))
         self._cloud_utilise = utiliser_cloud
         if utiliser_cloud:
-            self._moteur_reponse = "Nvidia"
+            self._moteur_reponse = "En ligne" if self.sans_cle() else "Nvidia"
         elif (
             not MODE_HORS_LIGNE and not getattr(self, "_sans_colab", False) and colab_sigma.actif()
         ):
@@ -555,7 +556,9 @@ class Sigma(
                 anciennes = [m["content"] for m in self.historique if m["role"] == "user"]
                 recherche = (question, web.requete(question, anciennes[-1] if anciennes else ""))
         self.etat_bouton()
-        statut_init = "NVIDIA · Échap pour arrêter" if utiliser_cloud else "Échap pour arrêter"
+        statut_init = "Échap pour arrêter"
+        if utiliser_cloud:
+            statut_init = ("En ligne · " if self.sans_cle() else "NVIDIA · ") + statut_init
         self.afficher("", DOUX, statut_init)
         threading.Thread(
             target=self.travailler,
@@ -612,81 +615,15 @@ class Sigma(
         tokens_in = journal.estimer_tokens_messages(messages)
         journal.nouveau_trace()
         debut = time.monotonic()
-        sortie_longueur = 0
+        mesure = {"modele": modele, "longueur": 0}
         erreur = None
         try:
             if utiliser_cloud:
-                verifier_circuit_api()
-                cle = self.cle_nim()
-                sans_notes = self._preparer_envoi(messages)
-                libre = self.cloud_libre() and (not cle or modele_sigma_valide(getattr(self, "modele_sigma", "auto")) == "mini_4")
-                choix = None if self.modele_nim in ("", "auto") else self.modele_nim
-                image = routeur_nim._a_image(sans_notes)
-                # 5.8 : le 550B, sauf vision ; repli generaliste garde pour la session
-                forcee = getattr(self, "_categorie_nim", None)
-                secours = "generaliste" if getattr(self, "_profond_secours", False) else "profond"
-                categorie = None if image else forcee or secours
-                rein = pseudonymisation.Reinjecteur(table) if table is not None else None
-                if libre:
-                    modele = routeur_libre.FOURNISSEUR
-                    sortie_longueur = routeur_libre.repondre(
-                        sans_notes, stop, temperature, rein, file.put,
-                        via_tor=self.tor_actif(), niveau=self.effort_libre())
-                for essai in range(0 if libre else 3):
-                    modele = choix or routeur_nim.modele_pour(categorie or "generaliste")
-                    texte_recu = False
-                    try:
-                        for morceau in routeur_nim.demander_nim(
-                            sans_notes,
-                            stop,
-                            cle,
-                            choix,
-                            temperature=temperature,
-                            categorie=categorie,
-                        ):
-                            texte_recu = True
-                            affiche = rein.pousser(morceau) if rein else morceau
-                            sortie_longueur += len(affiche or "")
-                            file.put(("texte", affiche))
-                        # fin du flux : un jeton coupe n'est jamais affiche
-                        if rein and (reste := rein.vider()):
-                            sortie_longueur += len(reste)
-                            file.put(("texte", reste))
-                        break
-                    except Exception as exc:
-                        texte_exc = str(exc)
-                        arreter_si_timeout_api(exc)
-                        refus = bool(
-                            re.search(r"HTTP (401|403)|Autorisation NVIDIA|API key", texte_exc)
-                        )
-                        if (
-                            essai < 2
-                            and not texte_recu
-                            and not stop.is_set()
-                            and categorie == "profond"
-                            and not choix
-                            and not forcee
-                            and not refus
-                        ):
-                            categorie = "generaliste"  # 550B degrade, absent ou en erreur
-                            self._profond_secours = True
-                            continue
-                        if (
-                            essai == 0
-                            and not texte_recu
-                            and not stop.is_set()
-                            and erreur_passagere(exc)
-                        ):
-                            time.sleep(1.5)  # laisse passer une surcharge passagere
-                            if stop.is_set():
-                                return
-                            continue
-                        raise
-                reseau.signaler_succes()
+                generation_en_ligne.repondre(self, messages, file, stop, temperature, table, mesure)
             else:
                 flux = _demander_local if getattr(self, "_sans_colab", False) else demander
                 for morceau in flux(messages, stop, self.modele, temperature):
-                    sortie_longueur += len(morceau or "")
+                    mesure["longueur"] += len(morceau or "")
                     file.put(("texte", morceau))
             file.put(("fin", None))
         except Exception as e:
@@ -704,9 +641,9 @@ class Sigma(
                 module="sigma",
                 latence_ms=int((time.monotonic() - debut) * 1000),
                 provider=provider,
-                modele=modele,
+                modele=mesure["modele"],
                 tokens_in=tokens_in,
-                tokens_out=journal.estimer_tokens_longueur(sortie_longueur),
+                tokens_out=journal.estimer_tokens_longueur(mesure["longueur"]),
                 erreur=erreur,
             )
             journal.effacer_trace()
@@ -727,74 +664,6 @@ if __name__ == "__main__":
 
         calcul._servir()
         sys.exit(0)
-    journal.installer()
-    journal.evenement("demarrage", version=VERSION)
-    audit_reseau.activer()
-    app = QApplication(sys.argv)
+    import lancement
 
-    # une seule fenetre : relancer le raccourci la remet au premier plan
-    nom = "sigma-barre-" + Path.home().name
-    client = QLocalSocket()
-    client.connectToServer(nom)
-    if client.waitForConnected(200):
-        sys.exit(0)
-    QLocalServer.removeServer(nom)
-    serveur = QLocalServer()
-    serveur.listen(nom)
-
-    if packs.hors_ligne_installe():
-        serveur_local.demarrer_en_fond()
-
-    charger_police(app)
-    app.setWindowIcon(QIcon(str(DOSSIER / "logo.ico")))
-    quota_global = routeur_nim.quota_defaut()
-    try:  # migration douce depuis Gemma 5.x / Sigma 0.0.1 (0.0.4), une seule fois
-        import migration
-
-        _sig = QSettings("Sigma", "barre")
-        _copiees = migration.migrer_reglages(_sig, QSettings("Gemma", "barre"))
-        migration.migrer_quota()
-        if _copiees:
-            from chemins import DOSSIER_APP
-
-            migration.migrer_memoire(
-                memoire_obsidian.VAULT, DOSSIER_APP / ".sauvegarde" / "migration.txt"
-            )
-    except Exception as exc:
-        journal.exception("migration", exc)
-    fenetre = Sigma(quota=quota_global)
-    fenetre._installation_avant = fenetre.installation_existante()
-    serveur.newConnection.connect(fenetre.montrer)
-
-    controles = demarrage.Diagnostics(quota=quota_global)
-    controles.termine.connect(fenetre.recevoir_diagnostics)
-
-    def apres_animation():
-        fenetre.demarrer_apres_animation()
-        QTimer.singleShot(0, fenetre.verifier_accueil)
-        # les controles (et SymPy) une fois la barre affichee : rien ne saccade
-        QTimer.singleShot(300, controles.lancer)
-
-    if "--no-splash" in sys.argv:
-        apres_animation()
-    else:
-        ecran_demarrage = demarrage.EcranDemarrage()
-        ecran_demarrage.termine.connect(apres_animation)
-        ecran_demarrage.lancer()
-
-    icone = QSystemTrayIcon(QIcon(str(DOSSIER / "logo.ico")), app)
-    icone.setToolTip("Sigma (Ctrl+Alt+G)")
-
-    def clic(raison):
-        if raison == QSystemTrayIcon.Trigger:
-            fenetre.montrer()
-        elif raison == QSystemTrayIcon.Context:
-            fenetre.ouvrir_menu()
-
-    icone.activated.connect(clic)
-    icone.show()
-    QTimer.singleShot(5000, fenetre.verifier_maj_auto)
-    QTimer.singleShot(1500, fenetre.afficher_avis_modes)
-    raccourci = Raccourci(fenetre.basculer)
-    app.installNativeEventFilter(raccourci)
-    sys.exit(app.exec())
+    lancement.lancer(Sigma)

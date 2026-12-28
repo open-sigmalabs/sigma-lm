@@ -16,11 +16,8 @@ class MiseAJour:
     """Propose la mise a jour dans la barre ; rien ne s'installe sans clic."""
 
     def verifier_maj_auto(self):
-        """Au demarrage, au plus une fois par jour, si le reglage est actif."""
-        actif = str(self.reglages.value("maj_auto", True)).lower() in ("true", "1")
-        dernier = float(self.reglages.value("maj_derniere", 0) or 0)
-        if actif and time.time() - dernier > 24 * 3600:
-            self.verifier_maj(manuel=False)
+        """A chaque demarrage : toujours active, rien ne s'installe sans clic."""
+        self.verifier_maj(manuel=False)
 
     def _maj_visible(self):
         dialogue = getattr(self, "_dialogue_maj", None)
@@ -38,8 +35,6 @@ class MiseAJour:
                 page = f"https://github.com/{DEPOT_GITHUB}/releases/latest"
                 dialogue.manuelle(lambda: webbrowser.open(page))
                 return
-        elif est_fige():
-            return
         self.reglages.setValue("maj_derniere", time.time())
         en_fond.lancer(
             lambda: mise_a_jour.verifier(DEPOT_GITHUB, VERSION),
@@ -59,6 +54,12 @@ class MiseAJour:
         self._maj_info = info
         ignoree = str(self.reglages.value("maj_ignoree", ""))
         if not manuel and ignoree == info["version"]:
+            return
+        if not manuel and est_fige():  # la .exe ne s'installe pas seule : on previent
+            self._dialogue_maj = DialogueMaj(self)
+            self._dialogue_maj.show()
+            page = f"https://github.com/{DEPOT_GITHUB}/releases/latest"
+            self._dialogue_maj.manuelle(lambda: webbrowser.open(page), info["version"])
             return
         if dialogue:
             refus = self._motif_refus(info)

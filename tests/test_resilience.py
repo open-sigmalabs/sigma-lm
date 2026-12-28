@@ -327,37 +327,6 @@ class TestBasculeLocaleEtFile(unittest.TestCase):
             finally:
                 fen.close()
 
-    def test_sigma_mini_4_sature_message_clair_sans_repli_local(self):
-        import routeur_libre
-
-        appels = []
-
-        def sature(messages, stop, temperature, rein, envoyer, via_tor=False, niveau="medium"):
-            appels.append(niveau)
-            raise RuntimeError(
-                "Le service gratuit OVHcloud est saturé ou injoignable : réessaie dans une minute."
-            )
-
-        with (
-            mock.patch.object(routeur_libre, "repondre", sature),
-            mock.patch.object(serveur_local, "demarrer_en_fond", return_value=None) as demarrage,
-        ):
-            fen = self._fenetre()
-            fen.modele_sigma = "mini_4"
-            vus = []
-            vrai = fen.afficher
-            fen.afficher = lambda texte, *a, **k: (vus.append(str(texte)), vrai(texte, *a, **k))
-            try:
-                fen.lancer(self.sigma_mod.SYSTEM, "explique la photosynthèse aux enfants", True)
-                _pomper(self.app, fen)
-                self.assertEqual(appels, ["medium"])
-                self.assertIn("Sigma Mini 4 saturé, réessaie dans une minute", " ".join(vus))
-                self.assertNotIn("Réponse locale serveur_local", fen.recu)
-                self.assertEqual(fen.statut, "Sigma Mini 4 saturé")
-                demarrage.assert_not_called()
-            finally:
-                fen.close()
-
     def test_circuit_ouvert_depasse_l_api_et_utilise_le_local(self):
         for _ in range(reseau.SEUIL_TIMEOUTS):
             reseau.signaler_timeout()

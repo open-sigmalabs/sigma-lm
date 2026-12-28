@@ -13,19 +13,14 @@ from PySide6.QtWidgets import (
     QApplication,
 )
 from config import (
-    EFFORTS_MINI4,
-    MINI4_CLE,
     libelle_modele_sigma,
     modele_sigma_valide,
 )
 from interface import (
     BLEU,
-    Bouton,
     TEXTE,
     ECART,
-    FOND,
     GRIS,
-    MenuChoix,
     H_BARRE,
     H_ECOUTE,
     H_IMAGE,
@@ -94,7 +89,6 @@ class Disposition:
         for w in (
             self.champ,
             self.b_choix,
-            self.b_effort,
             self.b_micro,
             self.b_envoi,
             self.b_fermer,
@@ -127,7 +121,6 @@ class Disposition:
             "champ",
             "reponse",
             "b_choix",
-            "b_effort",
             "b_micro",
             "b_envoi",
             "b_fermer",
@@ -161,29 +154,6 @@ class Disposition:
             appliquer(0.0)
             transitions.animer(self, appliquer, duree=220)
 
-    def _creer_selecteur_effort(self):
-        """2e selecteur de la barre : niveau d'effort de Sigma Mini 4."""
-        self.b_effort = Bouton(self, "choix", "Medium", fond=FOND, fond_survol=GRIS)
-        self.b_effort.setToolTip("Niveau d'effort · Sigma Mini 4")
-        self.b_effort.clicked.connect(lambda _=False: self.choisir_effort_menu())
-
-    def choisir_effort_menu(self):
-        courant = self.effort_libre()
-        lignes = [
-            (cle, titre, detail, cle == courant, False) for cle, titre, detail in EFFORTS_MINI4
-        ]
-        self.menu_effort = MenuChoix(self, lignes, self.choisir_effort)
-        self.menu_effort.ferme.connect(lambda: self._chevron_effort(False))
-        self._chevron_effort(True)
-        self.menu_effort.ouvrir(self.b_effort)
-
-    def _chevron_effort(self, ouvert):
-        self.b_effort.tourner(ouvert)
-        self.b_effort.couleurs = (c("#e2e6ec") if ouvert else FOND,) + tuple(
-            self.b_effort.couleurs[1:]
-        )
-        self.b_effort.update()
-
     def placer(self):
         if self.en_ecoute():
             self._placer_ecoute()
@@ -191,7 +161,7 @@ class Disposition:
         if hasattr(self, "b_fin"):
             self.b_pause.hide()
             self.b_fin.hide()
-            for w in (self.champ, self.b_choix, self.b_effort, self.b_envoi, self.b_fermer):
+            for w in (self.champ, self.b_choix, self.b_envoi, self.b_fermer):
                 w.show()
         larg = LARGEUR + 2 * MARGE
         ecran = (
@@ -228,33 +198,11 @@ class Disposition:
         extra = max(0, QFontMetrics(police_choix).horizontalAdvance(texte_choix) + 50 - 100)
         ligne = self.champ.fontMetrics().lineSpacing()
         haut_champ = self.h_barre - H_BARRE + ligne + 6
-        afficher_effort = choix_sigma == MINI4_CLE and not interdit
-        largeur_effort = 0
-        if afficher_effort:
-            courant_effort = self.effort_libre()
-            texte_effort = next(
-                (titre for cle, titre, _d in EFFORTS_MINI4 if cle == courant_effort), "Medium"
-            )
-            police_effort = QFont(POLICE)
-            police_effort.setPixelSize(13)
-            largeur_effort = max(
-                92, QFontMetrics(police_effort).horizontalAdvance(texte_effort) + 56
-            )
-            self.b_effort.setText(texte_effort)
-        self.b_effort.setVisible(afficher_effort)
-        retrait = largeur_effort + 6 if afficher_effort else 0
         self.champ.setGeometry(
-            MARGE + 72,
-            yb + (self.h_barre - haut_champ) // 2,
-            LARGEUR - 330 - extra - retrait,
-            haut_champ,
+            MARGE + 72, yb + (self.h_barre - haut_champ) // 2, LARGEUR - 330 - extra, haut_champ
         )
         self.b_choix.setText(texte_choix)
         self.b_choix.setGeometry(MARGE + LARGEUR - 256 - extra, bas - 54, 100 + extra, 36)
-        if afficher_effort:
-            self.b_effort.setGeometry(
-                MARGE + LARGEUR - 256 - extra - retrait, bas - 54, largeur_effort, 36
-            )
         self.b_micro.setGeometry(MARGE + LARGEUR - 148, bas - 56, 40, 40)
         self.b_micro.setVisible(bool(self.dictee_active))
         x = MARGE + 14

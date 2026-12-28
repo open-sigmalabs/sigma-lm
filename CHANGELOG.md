@@ -10,6 +10,12 @@ The versions before 0.0.1 are the Gemma history. They are kept in the archive:
 ### Added
 
 - Free online models with no key or account (`routeur_libre.py`): OVHcloud AI Endpoints (Europe, anonymous tier, 2 requests per minute per IP and per model). When a model answers "too many requests", Sigma moves to the next model in the list. Same filters as NVIDIA: *Never* mode, enterprise file, personal data pseudonymisation.
+- Kilo Gateway (anonymous, free models only) as a fallback after OVHcloud, with its own setting. Providers behind Kilo may log prompts.
+- A Sigma name for each free model, shown with the answer.
+- `sigma.pyw` split: `generation_en_ligne.py` and `lancement.py`.
+- Optional Tor routing (off by default) to hide the IP address from OVHcloud, with a new circuit for each prompt and a local 2 requests per minute limit (`routeur_tor.py`, `dialogue_tor.py`).
+- The update check now runs at every start and can no longer be turned off.
+- Menu: the screen capture entry (the `Ctrl+Shift+S` shortcut stays), *Show the bar* and the startup update switch are removed.
 - Update window (`dialogue_maj.py`): one window shows the update check with an animated ring, then the result: up to date, update available with the release notes and an install button, refused update with the reason, or failure with a retry button. With the `.exe` version, the manual check offers the GitHub releases page.
 - Tests for the free model router (`tests/test_routeur_libre.py`).
 

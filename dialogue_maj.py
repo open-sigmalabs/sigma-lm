@@ -177,13 +177,14 @@ class DialogueMaj(_DialogueCarte):
     def a_jour(self):
         self._montrer("a_jour", "ok", "Sigma est à jour", f"Version {VERSION}")
 
-    def manuelle(self, ouvrir):
+    def manuelle(self, ouvrir, version=""):
         self._montrer(
             "manuelle",
             "nouveau",
             "Mise à jour manuelle",
             "La version .exe ne se remplace pas toute seule : télécharge la nouvelle "
             "version sur la page officielle.",
+            versions=f"{VERSION}  →  {version}" if version else "",
             principal="Ouvrir la page",
             action=ouvrir,
         )

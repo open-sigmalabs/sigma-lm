@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
 )
 from config import (
     MEMOIRE_LOCALE,
-    modele_sigma_valide,
     systeme as systeme_config,
 )
 from interface import (
@@ -223,6 +222,8 @@ class Reponses:
             elif genre == "statut":
                 self.statut = valeur
                 self.update()
+            elif genre == "modele":  # service gratuit : le modele qui repond
+                self._note_routage = f"{self._note_routage} · {valeur}"[:90]
             elif genre == "sources":
                 self.sources = valeur
             elif genre == "hors_ligne":
@@ -321,29 +322,6 @@ class Reponses:
             if rep:
                 msg = rep + "\n\n" + msg
             self.afficher(msg, ROUGE, statut="Colab arrêté")
-            return
-
-        # Sigma Mini 4 choisi explicitement : pas de repli local silencieux.
-        if (
-            erreur is not None
-            and self._cloud_utilise
-            and self.demande
-            and modele_sigma_valide(getattr(self, "modele_sigma", "auto")) == "mini_4"
-        ):
-            texte = str(erreur)
-            if "saturé" in texte or "injoignable" in texte:
-                msg = "**Sigma Mini 4 saturé, réessaie dans une minute.**"
-                statut = "Sigma Mini 4 saturé"
-            else:
-                msg = "**Service indisponible.**\n\n" + messages_erreur.lisible(erreur)
-                statut = "Sigma Mini 4"
-            if rep:
-                msg = rep + "\n\n" + msg
-            self.afficher(msg, ROUGE, statut=statut)
-            self.champ.selectAll()
-            self.champ.setFocus()
-            if not arrete:
-                QApplication.beep()
             return
 
         # NVIDIA en echec (cle refusee, reseau) : on ne laisse pas l'utilisateur sans reponse

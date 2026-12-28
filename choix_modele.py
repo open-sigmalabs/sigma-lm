@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from config import CATEGORIES_NIM_SIGMA, MINI4_CLE
+from config import CATEGORIES_NIM_SIGMA
 
 
 @dataclass(frozen=True)
@@ -46,12 +46,6 @@ def resoudre(
                 "Colab non démarré",
             )
         return Decision("local", "Sigma Flex 4 · Colab")
-    if choix == MINI4_CLE:
-        if en_ligne_interdit:
-            return _refus("L'envoi en ligne est interdit par ton entreprise.", "Envoi interdit")
-        if reseau_coupe:
-            return _refus("Le réseau est coupé : impossible d'utiliser ce modèle.", "Réseau coupé")
-        return Decision("en_ligne", "Sigma Mini 4 · OVHcloud")
     if choix in CATEGORIES_NIM_SIGMA:
         if en_ligne_interdit:
             return _refus("L'envoi en ligne est interdit par ton entreprise.", "Envoi interdit")

@@ -291,13 +291,6 @@ class PanneauMenu(QFrame):
         )
         self._rangee(dans, "Créer une image…", "image")
         self._rangee(dans, "Rechercher sur le web", "globe")
-        self._rangee(
-            dans,
-            "Capturer une zone de l'écran…  (Ctrl+Maj+S)",
-            "capture",
-            "Capturer l'écran…",
-            raccourci="Ctrl+Maj+S",
-        )
         self._rangee(dans, "Skill pour la prochaine question", "ampoule")
         self._rangee(dans, "Exporter la conversation…", "export", "Exporter")
         corps.addWidget(carte)
@@ -357,16 +350,6 @@ class PanneauMenu(QFrame):
         # --- systeme
         sous_systeme = self._sous_menu("Système")
         actions_sys = sous_systeme.actions() if sous_systeme is not None else []
-        auto = next(
-            (
-                a
-                for a in actions_sys
-                if self._source(a).startswith("Vérifier les mises à jour au démarrage")
-            ),
-            None,
-        )
-        if auto is not None:
-            self._ajouter_interrupteur(corps, auto, self._source(auto))
         for debut, ic in (
             ("Mettre à jour vers", "actualiser"),
             ("Rechercher une mise à jour…", "actualiser"),
@@ -376,7 +359,6 @@ class PanneauMenu(QFrame):
             act = next((a for a in actions_sys if self._source(a).startswith(debut)), None)
             if act is not None:
                 self._ajouter(corps, act, self._source(act), ic)
-        self._rangee(corps, "Montrer la barre", "barre")
         corps.addStretch(1)
 
         # --- pied : liens discrets

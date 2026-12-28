@@ -211,13 +211,17 @@ class Cloud:
                 "ici, sur ta machine) :\n\n> " + dernier[:600].replace("\n", "\n> ")
             )
         libre = self.sans_cle()
-        nom = "OVHcloud" if libre else "NVIDIA"
+        nom = "NVIDIA"
+        if libre:
+            nom = "OVHcloud ou Kilo" if self.cloud_kilo() else "OVHcloud"
         avertissement = (
             "OVHcloud (Europe) indique ne pas conserver les échanges ; évite quand même "
             "les données sensibles"
             if libre
             else routeur_nim.AVERTISSEMENT
         )
+        if libre and self.cloud_kilo():
+            avertissement += " ; les fournisseurs derrière Kilo peuvent enregistrer les messages"
         question = (
             f"### Utiliser un modèle en ligne ({nom}) ?\n\n{motif}\n\n"
             f"Quota : **{routeur_nim.texte_quota(etat)}**.\n\n"
@@ -360,7 +364,7 @@ class Cloud:
         niveau = self._niveau()["libelle"]
         table = attente.get("table")
         if self.sans_cle():
-            niveau += " · gratuit OVHcloud"
+            niveau += " · gratuit"
         self._note_routage = niveau + (
             " · pseudonymisé" if table is not None and len(table) else ""
         )

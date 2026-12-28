@@ -14,7 +14,6 @@ import transitions
 from dialogue_colab import DialogueColab
 from dialogue_accueil import DialogueAccueil
 from dialogue_statut import DialogueStatut
-import dialogue_tor
 from dialogue_base import (
     _BOUTONS,
     _CHAMPS,
@@ -68,6 +67,7 @@ from PySide6.QtWidgets import (
 
 from barre_telechargement import BarreGoogle
 import colab_sigma
+import dialogue_tor
 import en_fond
 import filtre_pii
 import icones
@@ -374,6 +374,8 @@ class DialogueReglages(_DialogueCarte):
         self.case_filtre_pii.toggled.connect(lambda actif: self._basculer_filtre(bool(actif)))
         filtre.addWidget(self.case_filtre_pii)
 
+        dialogue_tor.ajouter_bloc(self, page)
+
         pack = self._bloc(page, "Réglages avancés — pack Confidentialité renforcée (~107 Mo)")
         self.label_pack_pii = QLabel(
             "Pack installé."
@@ -406,7 +408,6 @@ class DialogueReglages(_DialogueCarte):
         avert = QLabel(f"Confidentialité : {routeur_nim.AVERTISSEMENT}")
         avert.setWordWrap(True)
         cles.addWidget(avert)
-        dialogue_tor.ajouter_bloc(self, page)
         page.addStretch(1)
         return page
 
@@ -501,14 +502,12 @@ class DialogueReglages(_DialogueCarte):
             lambda actif: self.fen.reglages.setValue("cloud_libre", bool(actif))
         )
         entretien.addWidget(case_libre)
-        self.case_maj_auto = QCheckBox("Vérifier les mises à jour au démarrage")
-        self.case_maj_auto.setChecked(
-            str(self.fen.reglages.value("maj_auto", True)).lower() in ("true", "1")
+        case_kilo = QCheckBox("Utiliser aussi Kilo en secours (peut enregistrer les messages)")
+        case_kilo.setChecked(self.fen.cloud_kilo_coche())
+        case_kilo.toggled.connect(
+            lambda actif: self.fen.reglages.setValue("cloud_kilo", bool(actif))
         )
-        self.case_maj_auto.toggled.connect(
-            lambda actif: self.fen.reglages.setValue("maj_auto", bool(actif))
-        )
-        entretien.addWidget(self.case_maj_auto)
+        entretien.addWidget(case_kilo)
         self.btn_maj = self._bouton("Rechercher une mise à jour…", "secondaire")
         self.btn_maj.clicked.connect(self._verifier_maj)
         entretien.addWidget(self.btn_maj, alignment=Qt.AlignLeft)

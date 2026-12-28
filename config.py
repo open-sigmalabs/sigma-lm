@@ -143,6 +143,33 @@ NOMS_MODELES = (
     ("nemotron-3.5-super", "Sigma Super 3.5"),
     ("nemotron-3-ultra", "Sigma Ultra 3"),
 )
+# Modeles des services gratuits sans cle. L'ordre est l'ordre de preference.
+NOMS_LIBRES = (
+    ("gpt-oss-120b", "Sigma Atlas 120"),
+    ("llama-3_3-70b", "Sigma Orion 70"),
+    ("llama-3.3-70b", "Sigma Orion 70"),
+    ("qwen3.5-397b", "Sigma Titan 397"),
+    ("qwen3.8-27b", "Sigma Vega 3.8"),
+    ("qwen3.6-35b", "Sigma Vega 35"),
+    ("qwen3.6-27b", "Sigma Vega 3.6"),
+    ("qwen3-32b", "Sigma Vega 32"),
+    ("mistral-small", "Sigma Brise 24"),
+    ("gemma-4-26b", "Sigma Flex 4"),
+    ("gpt-oss-20b", "Sigma Spark 20"),
+    ("qwen3.5-9b", "Sigma Comet 9"),
+    ("mistral-nemo", "Sigma Brise 12"),
+    ("mistral-7b", "Sigma Brise 7"),
+    ("nemotron-3-ultra", "Sigma Ultra 3"),
+    ("nemotron-3.5-super", "Sigma Super 3.5"),
+    ("nemotron-3.5-lightning", "Sigma Lite 3.5"),
+    ("nemotron-3-nano-omni", "Sigma Pico Omni 3"),
+    ("nemotron-3-nano", "Sigma Pico 3"),
+    ("nemotron3-nano", "Sigma Pico 3"),
+    ("deepseek", "Sigma Abyss 4"),
+    ("laguna", "Sigma Lagune 2"),
+    ("kilo-auto", "Sigma Nova Auto"),
+    ("openrouter/free", "Sigma Nova Relais"),
+)
 NOM_MODELE_DEFAUT = "Sigma"
 EDITEUR_MODELE = "open-sigmalabs"
 
@@ -154,16 +181,8 @@ MODELES_SIGMA = (
     ("lite_3.5", "Sigma Lite 3.5", "Nvidia"),
     ("super_3.5", "Sigma Super 3.5", "Nvidia"),
     ("ultra_3", "Sigma Ultra 3", "Nvidia"),
-    ("mini_4", "Sigma Mini 4", "OVHcloud"),
 )
 CATEGORIES_NIM_SIGMA = {"lite_3.5": "rapide", "super_3.5": "generaliste", "ultra_3": "profond"}
-# Sigma Mini 4 : un seul fournisseur dans le selecteur, et un 2e selecteur pour l'effort.
-MINI4_CLE = "mini_4"
-EFFORTS_MINI4 = (
-    ("small", "Small", ""),
-    ("medium", "Medium", ""),
-    ("high", "High", ""),
-)
 
 
 def modele_sigma_valide(valeur):
@@ -184,7 +203,7 @@ def libelle_modele_sigma(valeur):
 def nom_modele(modele=""):
     """Nom public du modele (Sigma Nano 3, Sigma Flex 4...), « Sigma » par defaut."""
     texte = str(modele or "").lower()
-    for motif, nom in NOMS_MODELES:
+    for motif, nom in NOMS_MODELES + NOMS_LIBRES:
         if motif in texte:
             return nom
     return NOM_MODELE_DEFAUT
@@ -195,6 +214,11 @@ def identite_modele(modele=""):
     nom = nom_modele(modele)
     import langue
 
+    # modele d'un autre editeur : le nom Sigma, sans pretendre l'avoir entraine
+    if nom in {n for _m, n in NOMS_LIBRES} - {n for _m, n in NOMS_MODELES}:
+        if langue.est_fr():
+            return f"Tu t'appelles {nom}, un modèle proposé dans Sigma par {EDITEUR_MODELE}."
+        return f"Your name is {nom}, a model offered in Sigma by {EDITEUR_MODELE}."
     if langue.est_fr():
         return (
             f"Tu t'appelles {nom}. Tu es un grand modèle de langage entraîné par {EDITEUR_MODELE}."

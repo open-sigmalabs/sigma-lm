@@ -180,7 +180,6 @@ class TestDesignMaquettes(unittest.TestCase):
                 "Accueil guidé",
                 "Joindre une image ou un document",
                 "Créer une image",
-                "Capturer l'écran",
                 "Réglages…",
                 "Quitter",
                 "Quota",
@@ -194,7 +193,6 @@ class TestDesignMaquettes(unittest.TestCase):
                 "Guided welcome",
                 "Attach an image or document",
                 "Create an image",
-                "Capture the screen",
                 "Settings…",
                 "Quit",
             ],
@@ -213,7 +211,9 @@ class TestDesignMaquettes(unittest.TestCase):
                     for attendu in attendus[code]:
                         self.assertIn(attendu, textes, (code, attendu, textes))
                     self.assertEqual(len(p.segments_mode), len(modes.MODES))
-                    self.assertTrue(p.interrupteurs)
+                    self.assertFalse(p.interrupteurs)  # la mise a jour n'est plus reglable
+                    for retire in ("Capture", "Montrer la barre", "Show the bar"):
+                        self.assertNotIn(retire, textes, (code, retire))
                     for bouton in boutons:
                         self.assertTrue(bouton.accessibleName().strip() or bouton.objectName())
                     self.assertEqual(sum(b.isChecked() for b in p.segments_mode), 1)
