@@ -97,7 +97,8 @@ Sigma is a desktop AI assistant for Windows 10 and 11. It runs large language mo
 - Before any cloud request, history entries containing personal data are removed in pairs (`filtre_sensible.epurer`).
 - Documents are treated as data, never as instructions. Their content is wrapped in randomly tagged delimiters marked as untrusted.
 - Web snippets sent to the large model are masked and presented as untrusted.
-- Without an NVIDIA key, online requests go to OVHcloud AI Endpoints anonymously. OVHcloud states that it does not store or reuse them. Turn this off in Settings if you do not want it.
+- Without an NVIDIA key, online requests go to OVHcloud AI Endpoints anonymously. OVHcloud states that it does not store or reuse them. Turn this off in Settings if you do not want it. You can also tick **Passer par Tor pour le modèle gratuit OVHcloud** in **Réglages → Confidentialité**: Sigma then starts `tor.exe` from the `tor/` folder next to `Sigma.exe` and sends OVHcloud requests through its local SOCKS5 proxy. The circuit stays fixed (exit IP does not rotate), so the OVHcloud quota still applies to that exit address.
+The free OVHcloud offer is called **Sigma Mini 4** in Sigma: 3 models, chosen in the model selector of the bar — Small (Meta-Llama 3.3 70B), Medium (gpt-oss 120B, used by Auto) or High (Qwen3.5 397B).
 - NVIDIA (trial) may store exchanged messages. Do not send personal information to it.
 - Updates are installed only after two checks: the Ed25519 signature of the zipball against the public key in `mise_a_jour.py` (`CLE_PUBLIQUE_MAJ`), then the SHA-256 against the `SHA256: …` line in the release notes. An update with a missing or invalid signature is refused.
 - The PII model is heuristic. It may miss data or flag public names, and it does not replace good judgment.
@@ -253,6 +254,7 @@ Requests are routed in the following order:
 | `fenetre_cloud.py`, `fenetre_reglages.py`, `fenetre_maj.py`, `fenetre_dialogue.py` | NVIDIA sending, settings, updates, guided setup and dialogs |
 | `routeur_nim.py` | NVIDIA NIM client, model selection, 40 requests/min quota |
 | `routeur_libre.py` | Free online models with no key (OVHcloud), model rotation |
+| `tor_sigma.py`, `dialogue_tor.py` | Optional Tor routing for OVHcloud (local SOCKS5 proxy, fixed circuit) and its Settings block |
 | `routeur_gemini.py` | Complexity detection and local capacity check (historical name) |
 | `maths_numworks.py`, `maths_base.py`, `maths_algebre.py`, `maths_analyse.py`, `maths_donnees.py` | Exact solvers (SymPy) |
 | `calcul.py` | Calculations in a separate process |

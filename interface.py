@@ -305,11 +305,11 @@ class _Choix(QPushButton):
     def __init__(self, titre, detail, actif, verrou):
         super().__init__(titre)
         self.detail, self.actif, self.verrou = detail, actif, verrou
-        self.setFixedHeight(52)
+        self.setFixedHeight(52 if detail else 36)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setAttribute(Qt.WA_Hover)
         self.setCursor(Qt.ArrowCursor if verrou else Qt.PointingHandCursor)
-        self.setAccessibleName(f"{titre} : {detail}")
+        self.setAccessibleName(f"{titre} : {detail}" if detail else titre)
         self.setEnabled(not verrou)
 
     def paintEvent(self, _):
@@ -335,12 +335,16 @@ class _Choix(QPushButton):
         police.setWeight(QFont.Medium)
         p.setFont(police)
         p.setPen(titre)
-        p.drawText(QRectF(44, y - 19, self.width() - 52, 19), Qt.AlignVCenter, self.text())
-        police.setPixelSize(13)
-        police.setWeight(QFont.Normal)
-        p.setFont(police)
-        p.setPen(doux)
-        p.drawText(QRectF(44, y + 1, self.width() - 52, 18), Qt.AlignVCenter, self.detail)
+        if self.detail:
+            p.drawText(QRectF(44, y - 19, self.width() - 52, 19), Qt.AlignVCenter, self.text())
+        else:
+            p.drawText(QRectF(44, y - 10, self.width() - 52, 20), Qt.AlignVCenter, self.text())
+        if self.detail:
+            police.setPixelSize(13)
+            police.setWeight(QFont.Normal)
+            p.setFont(police)
+            p.setPen(doux)
+            p.drawText(QRectF(44, y + 1, self.width() - 52, 18), Qt.AlignVCenter, self.detail)
 
 
 class MenuChoix(QFrame):

@@ -277,10 +277,10 @@ class Sigma(
         )
         self.b_fermer.clicked.connect(self.close)
         self.b_fermer.setToolTip("Quitter")
-
         self.b_choix = Bouton(self, "choix", "Auto", fond=FOND, fond_survol=GRIS)
         self.b_choix.setToolTip("Modèle en ligne")
         self.b_choix.clicked.connect(lambda _=False: self.choisir_en_ligne_menu())
+        self._creer_selecteur_effort()
 
         self.b_pause = Bouton(
             self,
@@ -619,7 +619,7 @@ class Sigma(
                 verifier_circuit_api()
                 cle = self.cle_nim()
                 sans_notes = self._preparer_envoi(messages)
-                libre = not cle and self.cloud_libre()
+                libre = self.cloud_libre() and (not cle or modele_sigma_valide(getattr(self, "modele_sigma", "auto")) == "mini_4")
                 choix = None if self.modele_nim in ("", "auto") else self.modele_nim
                 image = routeur_nim._a_image(sans_notes)
                 # 5.8 : le 550B, sauf vision ; repli generaliste garde pour la session
@@ -630,8 +630,8 @@ class Sigma(
                 if libre:
                     modele = routeur_libre.FOURNISSEUR
                     sortie_longueur = routeur_libre.repondre(
-                        sans_notes, stop, temperature, rein, file.put
-                    )
+                        sans_notes, stop, temperature, rein, file.put,
+                        via_tor=self.tor_actif(), niveau=self.effort_libre())
                 for essai in range(0 if libre else 3):
                     modele = choix or routeur_nim.modele_pour(categorie or "generaliste")
                     texte_recu = False

@@ -18,15 +18,37 @@ from typing import Iterator
 
 import config
 import journal
+import tor_sigma
 
 BASE = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1"
 FOURNISSEUR = "OVHcloud"
-# ordre de preference ; la liste reelle est lue sur /models (les noms changent)
-PREFERENCES = ("gpt-oss-120b", "llama-3_3-70b", "qwen3", "mistral", "gpt-oss-20b")
-SECOURS = ("gpt-oss-120b", "Meta-Llama-3_3-70B-Instruct", "gpt-oss-20b")
-# fragments de nom (« qwen3guard ») et mots entiers (« -vl- »)
-_EXCLUS = ("embed", "whisper", "guard", "diffusion", "coder", "rerank")
-_EXCLUS_MOTS = {"vl", "tts", "bge", "omni"}
+NOM = "Sigma Mini 4"
+EFFORTS = ("small", "medium", "high")
+EFFORT_DEFAUT = "medium"
+# Les 3 modeles de Sigma Mini 4 : (palier, motif dans /models, nom de secours)
+MODELES_MINI_4 = (
+    ("small", "llama-3_3-70b", "Meta-Llama-3_3-70B-Instruct"),
+    ("medium", "gpt-oss-120b", "gpt-oss-120b"),
+    ("high", "qwen3.5-397b", "Qwen3.5-397B-A17B"),
+)
+# Ordre de repli de chaque niveau d'effort (le modele du palier passe en premier).
+_REPLI = {
+    "small": (
+        "Meta-Llama-3_3-70B-Instruct",
+        "gpt-oss-120b",
+        "Qwen3.5-397B-A17B",
+    ),
+    "medium": (
+        "gpt-oss-120b",
+        "Meta-Llama-3_3-70B-Instruct",
+        "Qwen3.5-397B-A17B",
+    ),
+    "high": (
+        "Qwen3.5-397B-A17B",
+        "gpt-oss-120b",
+        "Meta-Llama-3_3-70B-Instruct",
+    ),
+}
 PAUSE_429 = 60.0
 
 _verrou = threading.Lock()
@@ -38,45 +60,64 @@ def _entetes() -> dict[str, str]:
     return {"Content-Type": "application/json", "User-Agent": "SigmaBarre/2.0"}
 
 
-def _choisir(noms: list[str]) -> list[str]:
-    """Les modeles de discussion, dans l'ordre de preference."""
-    utiles = [
-        n
-        for n in noms
-        if not any(x in n.lower() for x in _EXCLUS) and not _EXCLUS_MOTS & set(n.lower().split("-"))
-    ]
-    choisis: list[str] = []
-    for motif in PREFERENCES:
-        choisis += [n for n in utiles if motif in n.lower() and n not in choisis]
-    return choisis
+def niveau_valide(niveau) -> str:
+    """Ramene un niveau d'effort inconnu sur le niveau par defaut (medium)."""
+    return niveau if niveau in EFFORTS else EFFORT_DEFAUT
 
 
-def modeles(timeout: float = 8.0) -> list[str]:
+def _choisir(noms: list[str], niveau: str = EFFORT_DEFAUT) -> list[str]:
+    """Les modeles de Sigma Mini 4 presents dans /models, tries pour le palier."""
+    presents: dict[str, str] = {}
+    for _palier, motif, secours in MODELES_MINI_4:
+        for nom in noms:
+            if motif in str(nom).lower():
+                presents[secours] = nom
+                break
+    return [presents[s] for s in _REPLI[niveau_valide(niveau)] if s in presents]
+
+
+def modeles(timeout: float = 8.0, via_tor: bool = False, niveau: str = EFFORT_DEFAUT) -> list[str]:
     global _liste
+    niveau = niveau_valide(niveau)
     with _verrou:
-        if _liste[1] and time.monotonic() - _liste[0] < 3600:
-            return list(_liste[1])
-    try:
-        req = urllib.request.Request(BASE + "/models", headers=_entetes())
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            donnees = json.load(resp)
-        noms = _choisir([str(m["id"]) for m in donnees.get("data", [])])
-    except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException) as exc:
-        journal.exception("routeur_libre_modeles", exc)
-        noms = []
-    if not noms:
-        return list(SECOURS)
-    with _verrou:
-        _liste = (time.monotonic(), noms)
-    return list(noms)
+        bruts = list(_liste[1]) if _liste[1] and time.monotonic() - _liste[0] < 3600 else None
+    if bruts is None:
+        try:
+            req = urllib.request.Request(BASE + "/models", headers=_entetes())
+            with _ouvrir(req, timeout, via_tor) as resp:
+                donnees = json.load(resp)
+            bruts = [str(m["id"]) for m in donnees.get("data", [])]
+        except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException) as exc:
+            journal.exception("routeur_libre_modeles", exc)
+            bruts = []
+        if bruts:
+            with _verrou:
+                _liste = (time.monotonic(), bruts)
+    choisis = _choisir(bruts, niveau) if bruts else []
+    return choisis or list(_REPLI[niveau])
+
+
+def _ouvrir(req, timeout: float, via_tor: bool = False):
+    """Ouvre la requete : par Tor (SOCKS5 local) si demande, sinon en direct."""
+    if via_tor:
+        return tor_sigma.urlopen(req, timeout=timeout)
+    return urllib.request.urlopen(req, timeout=timeout)
 
 
 def demander_libre(
-    messages: list[dict], stop: threading.Event, temperature: float | None = None
+    messages: list[dict],
+    stop: threading.Event,
+    temperature: float | None = None,
+    via_tor: bool = False,
+    niveau: str = EFFORT_DEFAUT,
 ) -> Iterator[str]:
     """Streame une reponse, en changeant de modele tant que rien n'a ete recu."""
+    niveau = niveau_valide(niveau)
+    if via_tor:
+        tor_sigma.assurer_pret()
     maintenant = time.monotonic()
-    candidats = [m for m in modeles() if _en_pause.get(m, 0.0) <= maintenant]
+    liste = modeles(via_tor=True, niveau=niveau) if via_tor else modeles(niveau=niveau)
+    candidats = [m for m in liste if _en_pause.get(m, 0.0) <= maintenant]
     for modele in candidats:
         if stop.is_set():
             return
@@ -100,7 +141,7 @@ def demander_libre(
         )
         recu = False
         try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
+            with _ouvrir(req, 60, via_tor) as resp:
                 for ligne_brute in resp:
                     if stop.is_set():
                         return
@@ -132,12 +173,14 @@ def demander_libre(
     )
 
 
-def repondre(messages, stop, temperature, rein, envoyer) -> int:
+def repondre(
+    messages, stop, temperature, rein, envoyer, via_tor: bool = False, niveau: str = EFFORT_DEFAUT
+) -> int:
     """Envoie la reponse a l'interface, donnees personnelles remises en place."""
     if any(isinstance(m.get("content"), list) or m.get("images") for m in messages):
         raise RuntimeError("Une image demande une clé NVIDIA.")
     longueur = 0
-    for morceau in demander_libre(messages, stop, temperature):
+    for morceau in demander_libre(messages, stop, temperature, via_tor=via_tor, niveau=niveau):
         affiche = rein.pousser(morceau) if rein else morceau
         longueur += len(affiche or "")
         envoyer(("texte", affiche))

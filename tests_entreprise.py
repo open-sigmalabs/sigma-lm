@@ -109,6 +109,12 @@ class TestChoixModele(unittest.TestCase):
             autorise = not interdit and not coupe and cle and not refus
             self.assertEqual(d.action, "en_ligne" if autorise else "refus")
 
+    def test_sigma_mini_4_sans_cle_nvidia(self):
+        d = self.resoudre("mini_4", cle_presente=False)
+        self.assertEqual((d.action, d.categorie_nim), ("en_ligne", None))
+        self.assertEqual(self.resoudre("mini_4", en_ligne_interdit=True).action, "refus")
+        self.assertEqual(self.resoudre("mini_4", reseau_coupe=True).action, "refus")
+
     def test_modeles_locaux(self):
         self.assertTrue(self.resoudre("nano_3").sans_colab)
         self.assertEqual(self.resoudre("flex_4", colab_pret=False).statut, "Colab non démarré")

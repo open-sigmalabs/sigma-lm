@@ -95,3 +95,6 @@ verif_formules.png
 skills/
 mode_journal.jsonl
 .sauvegarde_coding/
+
+# Tor Expert Bundle (binaire 32 bits, place a cote de Sigma)
+/tor/

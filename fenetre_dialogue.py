@@ -14,6 +14,7 @@ import transitions
 from dialogue_colab import DialogueColab
 from dialogue_accueil import DialogueAccueil
 from dialogue_statut import DialogueStatut
+import dialogue_tor
 from dialogue_base import (
     _BOUTONS,
     _CHAMPS,
@@ -405,6 +406,7 @@ class DialogueReglages(_DialogueCarte):
         avert = QLabel(f"Confidentialité : {routeur_nim.AVERTISSEMENT}")
         avert.setWordWrap(True)
         cles.addWidget(avert)
+        dialogue_tor.ajouter_bloc(self, page)
         page.addStretch(1)
         return page
 

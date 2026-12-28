@@ -154,8 +154,16 @@ MODELES_SIGMA = (
     ("lite_3.5", "Sigma Lite 3.5", "Nvidia"),
     ("super_3.5", "Sigma Super 3.5", "Nvidia"),
     ("ultra_3", "Sigma Ultra 3", "Nvidia"),
+    ("mini_4", "Sigma Mini 4", "OVHcloud"),
 )
 CATEGORIES_NIM_SIGMA = {"lite_3.5": "rapide", "super_3.5": "generaliste", "ultra_3": "profond"}
+# Sigma Mini 4 : un seul fournisseur dans le selecteur, et un 2e selecteur pour l'effort.
+MINI4_CLE = "mini_4"
+EFFORTS_MINI4 = (
+    ("small", "Small", ""),
+    ("medium", "Medium", ""),
+    ("high", "High", ""),
+)
 
 
 def modele_sigma_valide(valeur):
